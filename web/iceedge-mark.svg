@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 104" fill="none">
+  <title>IceEdge hockey crest</title>
+  <defs>
+    <linearGradient id="ice" x1="13" y1="7" x2="81" y2="92" gradientUnits="userSpaceOnUse"><stop stop-color="#e9faff"/><stop offset=".48" stop-color="#77ceff"/><stop offset="1" stop-color="#367fea"/></linearGradient>
+    <linearGradient id="night" x1="48" y1="14" x2="48" y2="88" gradientUnits="userSpaceOnUse"><stop stop-color="#1b3954"/><stop offset="1" stop-color="#091221"/></linearGradient>
+  </defs>
+  <path d="M48 3 89 21 82 73 48 100 14 73 7 21Z" fill="url(#ice)"/>
+  <path d="m48 9 35 16-6 45-29 23-29-23-6-45Z" fill="url(#night)"/>
+  <path d="m48 14 30 14-2 13-28-17-27 42-3-37Z" fill="#9cdfff" opacity=".12"/>
+  <path d="m24 27 25-6-3 8-6 2-8 24 7-2-3 9-25 6 3-9 7-2 8-24-7 2Z" fill="url(#ice)"/>
+  <path d="m53 20 23 6-3 8-15-4-3 9 14 4-3 8-14-4-3 9 16 4-3 9-25-7Z" fill="#eafaff"/>
+  <path d="m25 72 20 11 26-12M25 71l-6-3-2 5 7 4M71 70l6-3 2 5-7 4" stroke="url(#ice)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="48" cy="75" rx="6" ry="2.5" fill="#87d9ff"/>
+  <path d="M42 75v3c0 3 12 3 12 0v-3" fill="#438bb8"/>
+  <path d="m12 43-7 3m9 6-10 4m12 6-7 3" stroke="#83d6ff" stroke-width="2" stroke-linecap="round"/>
+</svg>

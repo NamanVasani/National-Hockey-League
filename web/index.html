@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Live NHL pregame win probabilities powered by official NHL data.">
+  <meta name="theme-color" content="#090c12">
+  <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
+  <title>{{PAGE_TITLE}} — IceEdge NHL</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+  <script src="/motion.js" defer></script>
+</head>
+<body class="dashboard-page" data-page="{{PAGE_KEY}}">
+  <a class="skip-link" href="#top">Skip to page content</a>
+  <aside class="sidebar" aria-label="Primary navigation">
+    <a class="sidebar-brand" href="/"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL MATCH CENTER</small></span></a>
+    <span class="nav-caption">Your hockey, all here</span>
+    <nav>
+      <a href="/" data-nav><span aria-hidden="true">⌂</span> Dashboard</a>
+      <a href="/live" data-nav><span aria-hidden="true">◉</span> Live scores</a>
+      <a href="/predictions" data-nav><span aria-hidden="true">◇</span> Match predictions</a>
+      <a href="/my-team" data-nav><span aria-hidden="true">♡</span> Will my team win?</a>
+      <a href="/schedule" data-nav><span aria-hidden="true">◷</span> Match schedule</a>
+      <a href="/performance" data-nav><span aria-hidden="true">▥</span> Performance</a>
+      <a href="/archive" data-nav><span aria-hidden="true">▤</span> Season archive</a>
+      <a href="/teams" data-nav><span aria-hidden="true">⚑</span> Team records</a>
+    </nav>
+    <div class="sidebar-bottom"><span class="pulse-dot"></span><span>Connected to the ice<small>Live scores · automatic updates</small></span></div>
+  </aside>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="aurora aurora-one" aria-hidden="true"></div>
+  <div class="aurora aurora-two" aria-hidden="true"></div>
+
+  <div class="world-ticker" aria-label="Platform status">
+    <div class="ticker-track">
+      <span>Live NHL intelligence</span><i></i><span>32 verified clubs</span><i></i>
+      <span>Official league feed</span><i></i><span>Live score + win probability</span><i></i>
+      <span aria-hidden="true">Live NHL intelligence</span><i aria-hidden="true"></i>
+      <span aria-hidden="true">32 verified clubs</span><i aria-hidden="true"></i>
+      <span aria-hidden="true">Official league feed</span><i aria-hidden="true"></i>
+      <span aria-hidden="true">Live score + win probability</span><i aria-hidden="true"></i>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="IceEdge home">
+      <img class="iceedge-mark" src="/iceedge-mark.svg" alt="">
+      <span><strong>ICE</strong>EDGE<small>Global hockey intelligence</small></span>
+    </a>
+    <div class="header-actions">
+      <form class="club-search" id="club-search" role="search"><span aria-hidden="true">⌕</span><input id="club-query" type="search" placeholder="Find your team" list="club-options" aria-label="Find an NHL team"><datalist id="club-options"></datalist><button type="submit" aria-label="Search team records">↵</button></form>
+      <details class="notification-menu"><summary aria-label="Match updates">♧<span class="notification-dot" hidden></span></summary><div class="header-popover"><strong>From the ice</strong><div id="match-notifications">Open Live Matches for the latest score and goal updates.</div></div></details>
+      <div class="header-status">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span><strong>System online</strong><small id="utc-clock">UTC · --:--:--</small></span>
+      </div>
+      <details class="profile-menu"><summary><span class="profile-avatar">IE</span><span>Hockey fan<small>Your account</small></span><b>⌄</b></summary><div class="header-popover"><strong>IceEdge member</strong><p>Your secure hockey dashboard.</p><p><a href="/verify-email">Verify my email</a></p><p><a href="/api/auth/google?link=1">Connect Google</a> · <a href="/api/auth/apple?link=1">Connect Apple</a></p><button id="motion-toggle" class="signout-button" type="button" aria-pressed="false">Pause animation</button> <button id="signout" class="signout-button" type="button">Sign out ↗</button></div></details>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="dashboard-heading"><div><p class="section-kicker" id="page-kicker">NHL MATCH CENTER</p><h1>{{PAGE_HEADING}}</h1><p class="page-intro">{{PAGE_DESCRIPTION}}</p></div><span class="date-pill" id="dashboard-date">NHL game center</span></div>
+    <div id="page-message" class="message" role="status" aria-live="polite"></div>
+    <!-- page:dashboard -->
+    <section class="arena-stage" id="arena" aria-label="IceEdge original motion story">
+      <canvas class="arena-canvas" id="arena-canvas" aria-hidden="true"></canvas>
+      <div class="arena-badge" aria-hidden="true"><i></i><span>ICEEDGE ORIGINAL</span><b>THE RINK WAKES</b></div>
+        <div class="scene-intro" id="scene-intro"><p class="overline">A MOTION STORY</p><h2>The rink<br><em>comes alive.</em></h2><p>A player. A puck. One clean shot.</p></div>
+      <div class="arena-caption"><span id="arena-phase">The rink wakes</span><small>Original animation · not a live match or prediction</small></div>
+      <div class="arena-progress" aria-hidden="true"><i></i></div>
+      <button class="arena-motion" id="arena-toggle" type="button" aria-pressed="false">Pause animation</button>
+    </section>
+    <!-- /page -->
+    <!-- page:live -->
+    <section class="live-center panel" id="live-center" aria-labelledby="live-title">
+      <div class="live-center-head">
+        <div><p class="section-kicker">On the gameboard</p><h2 id="live-title">Live scores & results</h2></div>
+        <div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="live-updated">Connecting…</strong></div>
+      </div>
+      <div class="live-rink" aria-hidden="true"><i class="red-line"></i><i class="blue-line one"></i><i class="blue-line two"></i><span class="live-puck"></span></div>
+      <label class="live-date-picker"><span>Game day</span><input id="live-date" type="date" aria-label="Live and previous game day"></label>
+      <div id="live-message" class="message" role="status" aria-live="polite"></div>
+      <div id="live-games" class="live-games"></div>
+    </section>
+    <!-- /page -->
+    <!-- page:my-team -->
+    <section class="single-module" id="match-lab">
+      <article class="lab-card panel">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">01 · Match lab</p>
+            <h2>Will my team win?</h2>
+          </div>
+          <span class="verified-chip"><i></i> Teams verified</span>
+        </div>
+
+        <form id="prediction-form">
+          <div class="team-picker">
+            <label><span>Away club</span><select id="away-team" required aria-label="Away club"></select></label>
+            <div class="at-symbol" aria-hidden="true"><span>@</span></div>
+            <label><span>Home club</span><select id="home-team" required aria-label="Home club"></select></label>
+          </div>
+          <div class="form-bottom">
+            <label class="date-field"><span>NHL game day</span><input id="game-date" type="date" required></label>
+            <button class="predict-button" type="submit"><span>Run prediction</span><b>→</b></button>
+          </div>
+        </form>
+
+        <div id="prediction-message" class="message" role="status" aria-live="polite"></div>
+        <article id="prediction-result" class="prediction-result" hidden aria-label="Prediction result">
+          <div class="result-topline"><span>IceEdge forecast</span><small>Pregame estimate · not a guarantee</small></div>
+          <div class="result-grid">
+            <div class="probability-ring" id="probability-ring">
+              <div><strong id="winner-probability">—</strong><span>win chance</span></div>
+            </div>
+            <div class="winner-copy">
+              <p>Projected winner</p>
+              <h3 id="winner-name">—</h3>
+              <div class="probability-bars">
+                <div><span id="away-label">Away</span><b id="away-value">—</b></div>
+                <div class="track"><i id="away-bar"></i></div>
+                <div><span id="home-label">Home</span><b id="home-value">—</b></div>
+                <div class="track home-track"><i id="home-bar"></i></div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </article>
+
+    </section>
+    <!-- /page -->
+    <!-- page:predictions -->
+    <section class="live-center panel" aria-labelledby="prediction-title">
+      <div class="section-head"><div><p class="section-kicker">Today’s match picks</p><h2 id="prediction-title">Match predictions</h2></div><a class="module-inline-link" href="/my-team">Will my team win? ↗</a></div>
+      <p class="archive-intro">Today’s pregame picks stay recorded. In-game estimates update as the match changes. Future-day picks are not shown early.</p>
+      <label class="live-date-picker"><span>Prediction day</span><input id="live-date" type="date" aria-label="Match prediction game day"></label>
+      <div id="live-message" class="message" role="status" aria-live="polite"></div>
+      <div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="live-updated">Connecting…</strong></div>
+      <div id="prediction-games" class="live-games"></div>
+    </section>
+    <!-- /page -->
+    <!-- page:schedule -->
+    <section class="single-module">
+      <article class="gameboard-card panel" id="gameboard">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Official fixtures</p>
+            <h2>Match schedule</h2>
+          </div>
+          <span class="feed-chip">Official feed</span>
+        </div>
+        <form id="schedule-form" class="schedule-form">
+          <label><span>NHL game day</span><input id="schedule-date" type="date" required></label>
+          <button type="submit" aria-label="Load match schedule">Load <b>↻</b></button>
+        </form>
+        <div class="fixture-navigation"><button type="button" id="schedule-prev">← Previous day</button><button type="button" id="schedule-today">Today</button><button type="button" id="schedule-next">Next day →</button></div>
+        <div id="schedule-message" class="message schedule-message" role="status" aria-live="polite"></div>
+        <div id="schedule-list" class="schedule-list"></div>
+      </article>
+    </section>
+    <!-- /page -->
+    <!-- page:performance -->
+    <section class="analytics-grid" id="performance" aria-label="Hockey analytics">
+      <article class="analytics-card"><div class="chart-heading"><h3>Overall recorded accuracy</h3><span>ⓘ</span></div><div class="chart-number" id="trend-value">—</div><div class="chart-plot" id="accuracy-chart"><p class="empty-state">Loading scored predictions…</p></div><p class="chart-caption">Settled pregame picks across recorded days · pending games excluded</p></article>
+      <article class="analytics-card"><div class="chart-heading"><h3>Goals on the board</h3><span>↗</span></div><div class="chart-number" id="goals-value">—</div><div class="chart-plot" id="goals-chart"><p class="empty-state">Loading match scores…</p></div><p class="chart-caption" id="goals-caption">Selected game day</p></article>
+    </section>
+
+    <section class="panel" aria-labelledby="performance-title">
+      <div class="section-head"><div><p class="section-kicker">The results behind the picks</p><h2 id="performance-title">Pregame prediction performance</h2></div></div>
+      <label class="live-date-picker"><span>Prediction day</span><input id="live-date" type="date" aria-label="Prediction performance game day"></label>
+      <div id="live-message" class="message" role="status" aria-live="polite"></div>
+      <div class="live-control"><strong id="live-updated">Connecting…</strong></div>
+      <div class="daily-score-wrap" aria-labelledby="daily-score-title">
+        <div class="ledger-head">
+          <div><p class="section-kicker">Daily performance</p><h3 id="daily-score-title">Prediction score</h3></div>
+          <p id="daily-score-date">Today’s frozen pregame picks</p>
+        </div>
+        <div class="daily-score" id="daily-score">
+          <article><span>Success points</span><strong id="success-points">0</strong></article>
+          <article><span>Failure points</span><strong id="failure-points">0</strong></article>
+          <article><span>Pending</span><strong id="pending-points">0</strong></article>
+          <article><span>Accuracy</span><strong id="daily-accuracy">—</strong></article>
+        </div>
+        <div id="score-history" class="score-history" aria-label="Previous daily prediction scores"></div>
+      </div>
+      <div class="prediction-ledger-wrap">
+        <div class="ledger-head">
+          <div><p class="section-kicker">Pregame truth ledger</p><h3>Prediction record</h3></div>
+          <p>Frozen before results. Live estimates never change this record.</p>
+        </div>
+        <div class="prediction-ledger" role="region" aria-label="Pregame prediction results" tabindex="0">
+          <table>
+            <thead><tr><th>Match</th><th>Pregame prediction</th><th>Current / final</th><th>True / false</th></tr></thead>
+            <tbody id="prediction-ledger-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <!-- /page -->
+    <!-- page:archive -->
+    <section class="history-center panel" id="team-history" aria-labelledby="history-title">
+      <div class="section-head history-head">
+        <div><p class="section-kicker">03 · All previous games</p><h2 id="history-title">Complete game archive</h2></div>
+        <span class="feed-chip">Full seasons · from 2025–26</span>
+      </div>
+      <p class="archive-intro">Choose a season to see all matches played—preseason, regular season and playoffs. Every team, score and win or loss, with the newest game days first.</p>
+      <div id="archive-seasons" class="archive-seasons" aria-label="Choose an NHL season"></div>
+      <div id="archive-message" class="message" role="status" aria-live="polite"></div>
+      <div id="archive-summary" class="archive-summary" hidden></div>
+      <div id="archive-games" class="archive-season-games" role="region" tabindex="0" aria-label="All matches for the selected NHL season"></div>
+      <a class="module-inline-link" href="/teams">Explore individual team records and standings ↗</a>
+    </section>
+    <!-- /page -->
+    <!-- page:teams -->
+    <section class="panel" id="team-history" aria-labelledby="history-title">
+      <div class="section-head"><div><p class="section-kicker">Your club, in focus</p><h2 id="history-title">Team records & standings</h2></div><a class="module-inline-link" href="/archive">All season matches ↗</a></div>
+      <article class="analytics-card"><div class="chart-heading"><h3>Recent club form</h3><a href="/teams">↗</a></div><div class="chart-number" id="form-value">—</div><div class="form-chart" id="club-form"></div><p class="chart-caption" id="form-caption">Choose a club in team records</p></article>
+      <form id="history-form" class="history-form">
+        <label><span>Choose club</span><select id="history-team" required aria-label="History team"></select></label>
+        <button type="submit">Load full record <b>↻</b></button>
+      </form>
+      <div id="history-message" class="message" role="status" aria-live="polite"></div>
+      <div id="history-stats" class="history-stats" hidden></div>
+      <div class="history-table-wrap" role="region" aria-label="Completed games" tabindex="0">
+        <table>
+          <thead><tr><th>Date</th><th>Season</th><th>Venue</th><th>Opponent</th><th>Score</th><th>Result</th></tr></thead>
+          <tbody id="history-games"></tbody>
+        </table>
+      </div>
+    </section>
+    <!-- /page -->
+  </main>
+  <footer>
+    <div class="footer-brand"><strong>ICE</strong>EDGE <span>／ NHL PREGAME INTELLIGENCE</span></div>
+    <div class="footer-meta">
+      <span id="refresh-status">Awaiting data sync</span>
+      <span>Probabilities are estimates, not betting advice.</span>
+    </div>
+  </footer>
+
+</body>
+</html>

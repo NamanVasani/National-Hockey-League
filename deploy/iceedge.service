@@ -1,0 +1,22 @@
+[Unit]
+Description=IceEdge NHL live website and daily prediction worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=iceedge
+Group=iceedge
+WorkingDirectory=/srv/iceedge
+ExecStart=/srv/iceedge/.venv/bin/python /srv/iceedge/production.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/iceedge/data
+
+[Install]
+WantedBy=multi-user.target

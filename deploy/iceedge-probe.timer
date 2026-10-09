@@ -1,0 +1,10 @@
+[Unit]
+Description=Check IceEdge readiness every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Unit=iceedge-probe.service
+
+[Install]
+WantedBy=timers.target

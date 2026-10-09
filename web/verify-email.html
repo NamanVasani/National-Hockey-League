@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090c12">
+  <title>Verify your email — IceEdge NHL</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/verify-email.js" defer></script>
+</head>
+<body class="login-page">
+  <a class="skip-link" href="#verification-card">Skip to email verification</a>
+  <main class="verification-shell auth-card" id="verification-card">
+    <p class="overline">Your IceEdge account</p>
+    <h1>Verify your email</h1>
+    <p id="verification-account">Checking your account…</p>
+    <p>Only confirm if you created this account. Verification never signs you in or connects a Google or Apple account.</p>
+    <form id="verification-confirm" hidden><button type="submit">Confirm my email</button></form>
+    <form id="verification-resend" hidden><button type="submit">Send a verification email</button></form>
+    <p id="verification-message" class="auth-message" role="status" aria-live="polite"></p>
+    <p><a id="verification-login" href="/login?next=/verify-email" hidden>Sign in to your account</a></p>
+    <p><a href="/">Back to the dashboard</a></p>
+  </main>
+</body>
+</html>

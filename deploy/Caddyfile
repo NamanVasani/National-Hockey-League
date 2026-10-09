@@ -1,0 +1,8 @@
+# Set ICEEDGE_DOMAIN to your registered hostname in Caddy's service environment.
+{$ICEEDGE_DOMAIN} {
+    request_body {
+        max_size 8KB
+    }
+    reverse_proxy 127.0.0.1:8000
+    header Strict-Transport-Security "max-age=31536000"
+}

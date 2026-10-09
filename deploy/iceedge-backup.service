@@ -1,0 +1,15 @@
+[Unit]
+Description=IceEdge private backup and scratch recovery check
+
+[Service]
+Type=oneshot
+User=iceedge
+Group=iceedge
+WorkingDirectory=/srv/iceedge
+ExecStart=/srv/iceedge/.venv/bin/python operations.py backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/iceedge/data/backups

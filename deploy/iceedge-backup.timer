@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly IceEdge backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+Unit=iceedge-backup.service
+
+[Install]
+WantedBy=timers.target

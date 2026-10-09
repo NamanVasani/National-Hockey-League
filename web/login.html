@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Sign in to IceEdge NHL live intelligence.">
+  <meta name="theme-color" content="#090c12">
+  <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
+  <title>Access IceEdge — NHL Live Intelligence</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/login.js" defer></script>
+  <script src="/motion.js" defer></script>
+</head>
+<body class="login-page">
+  <a class="skip-link" href="#auth-card">Skip to sign in</a>
+  <div class="noise" aria-hidden="true"></div>
+  <div class="login-rink" aria-hidden="true"><i></i><i></i><span></span><b></b></div>
+  <main class="login-shell">
+    <section class="login-story" aria-labelledby="login-heading">
+      <a class="brand login-brand" href="/login" aria-label="IceEdge sign in"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span><strong>ICE</strong>EDGE<small>Global hockey intelligence</small></span></a>
+      <h1 class="visually-hidden" id="login-heading">Sign in to IceEdge</h1>
+      <section class="arena-stage" id="arena" aria-label="IceEdge original motion story">
+        <canvas class="arena-canvas" id="arena-canvas" aria-hidden="true"></canvas>
+        <div class="arena-badge" aria-hidden="true"><i></i><span>ICEEDGE ORIGINAL</span><b>THE RINK WAKES</b></div>
+        <div class="scene-intro" id="scene-intro"><p class="overline">A MOTION STORY</p><h2>The rink<br><em>comes alive.</em></h2><p>A player. A puck. One clean shot.</p></div>
+        <div class="arena-caption"><span id="arena-phase">The rink wakes</span><small>Original animation · not a live match or prediction</small></div>
+        <div class="arena-progress" aria-hidden="true"><i></i></div>
+        <button class="arena-motion" id="arena-toggle" type="button" aria-pressed="false">Pause animation</button>
+      </section>
+    </section>
+
+    <section class="auth-card" id="auth-card" aria-labelledby="auth-title">
+      <div class="auth-top"><span><i></i> Secure access</span><b>IE / 01</b></div>
+      <h2 id="auth-title">Welcome back</h2>
+      <p id="auth-caption">Sign in to enter the live center.</p>
+      <div class="social-login" aria-label="Social sign in">
+        <a id="google-login" href="/api/auth/google"><span>G</span> Continue with Google</a>
+        <a id="apple-login" class="apple-login" href="/api/auth/apple"><span>●</span> Continue with Apple</a>
+      </div>
+      <div class="auth-divider"><span>or use your email</span></div>
+      <form id="auth-form">
+        <label><span>Email address</span><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required></label>
+        <label><span>Password</span><input id="auth-password" type="password" autocomplete="current-password" placeholder="10+ characters" minlength="10" maxlength="128" required></label>
+        <button id="auth-submit" type="submit">Sign in <b>→</b></button>
+      </form>
+      <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
+      <button id="auth-toggle" class="auth-toggle" type="button">New to IceEdge? Create an account</button>
+      <p class="auth-footnote">Probabilities are estimates—not betting advice or guaranteed outcomes.</p>
+    </section>
+  </main>
+</body>
+</html>
