@@ -241,6 +241,13 @@ def check_wsgi_accounts_and_social_callbacks():
                 assert html.count('aria-current="page"') == 1
                 assert '<!-- page:' not in html and '{{PAGE_' not in html
             assert request('GET', '/not-a-page', cookie=cookie).status.startswith('404')
+            service.predictor.live_predictions = Mock(return_value=[])
+            with patch.object(app, 'current_game_day', return_value=date(2026, 11, 20)):
+                assert request('GET', '/api/estimates?date=2026-10-07', cookie=cookie).status.startswith('400')
+                assert not service.predictor.live_predictions.called
+                assert request('GET', '/api/estimates?date=2026-10-08', cookie=cookie).status.startswith('200')
+                service.predictor.live_predictions.assert_called_once_with(date(2026, 10, 8), True)
+                assert request('GET', '/api/live?date=2026-10-08', cookie=cookie).status.startswith('400')
             status = request('GET', '/api/status', cookie=cookie)
             assert json.loads(status.body)['archive_seasons'][0]['season'] == 20252026
             archive = request('GET', '/api/archive?season=20252026', cookie=cookie)
@@ -292,6 +299,8 @@ def check_wsgi_accounts_and_social_callbacks():
 def check_game_archive():
     predictor = object.__new__(app.Predictor)
     predictor._cache_lock = threading.Lock()
+    predictor._feed_lock = threading.RLock()
+    predictor._feed_retry = {}
     predictor._archive_cache = {}
     predictor.latest_season = 20262027
     predictor.names_by_id = {4: 'Philadelphia Flyers', 14: 'Tampa Bay Lightning', 9: 'Ottawa Senators',
@@ -378,9 +387,14 @@ def check_game_archive():
 
 
 def check_pending_final_scores():
+    class PerformanceClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 10, 9, 1, 30, tzinfo=timezone.utc)
+
     with TemporaryDirectory() as directory, patch.object(auth, 'DB_PATH', Path(directory) / 'test.sqlite3'):
         for game_id in (1, 2, 3):
-            auth.record_prediction(game_id, {'game_date': '2026-10-06', 'away': 'AAA', 'home': 'BBB',
+            auth.record_prediction(game_id, {'game_date': '2026-10-08', 'away': 'AAA', 'home': 'BBB',
                 'away_name': 'Away Team', 'home_name': 'Home Team', 'winner': 'BBB',
                 'winner_name': 'Home Team', 'home_probability': .6}, 'FUT')
         predictor = SimpleNamespace(game_count=0, refreshed_at=None, scoreboard=lambda _day: games)
@@ -389,7 +403,7 @@ def check_pending_final_scores():
             'homeTeam': {'abbrev': 'BBB', 'score': home}} for i, away, home in
             ((1, None, 3), (2, 2, 2), (3, 1, 3))]
         try:
-            with patch.object(app, 'datetime', OvernightClock), patch.object(app, 'fetch_scores', return_value=games):
+            with patch.object(app, 'datetime', PerformanceClock), patch.object(app, 'fetch_scores', return_value=games):
                 scores = server.prediction_scores()
             assert scores['total']['scored'] == 1 and scores['total']['pending'] == 2
             assert scores['total']['accuracy'] == 1
@@ -398,15 +412,16 @@ def check_pending_final_scores():
             assert app.final_game_winner(games[0]) is None and app.final_game_winner(games[1]) is None
             predictor = object.__new__(app.Predictor)
             predictor._cache_lock, predictor._live_cache = threading.Lock(), {}
+            predictor._feed_lock, predictor._feed_retry = threading.RLock(), {}
             predictor.scoreboard = Mock(return_value=[games[0]])
             try:
-                predictor.live_predictions(date(2026, 10, 6))
+                predictor.live_predictions(date(2026, 10, 8))
                 raise AssertionError('Missing final score became a result in the estimate endpoint')
             except RuntimeError as error:
                 assert 'final scores' in str(error)
             assert auth.prediction_snapshot(1)['actual_winner'] is None
             games[0]['awayTeam']['score'] = 1
-            with patch.object(app, 'datetime', OvernightClock), patch.object(app.time, 'monotonic', return_value=server._score_cache[0] + 16):
+            with patch.object(app, 'datetime', PerformanceClock), patch.object(app.time, 'monotonic', return_value=server._score_cache[0] + 16):
                 updated = server.prediction_scores()
             assert updated['total']['scored'] == 2 and updated['total']['pending'] == 1
         finally:

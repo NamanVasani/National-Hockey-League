@@ -534,6 +534,8 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
   .footer-meta { flex-direction:column; gap:6px; }
   .scene-intro { top:20%; left:6%; }
   .scene-intro h2 { font-size:clamp(30px,7vw,44px); }
+  .dashboard-page .scene-intro { top:64px; min-height:0; }
+  .dashboard-page .scene-intro h2 { margin:10px 0; }
   .arena-caption { left:6%; bottom:80px; max-width:88%; }
   .arena-motion { right:20px; bottom:20px; }
   .verification-shell { width:calc(100% - 28px); margin:24px auto; padding:24px; }
@@ -550,8 +552,7 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
   .arena-caption { font-size:12px; }
 }
 @media(max-height:500px) {
-  .dashboard-page .scene-intro { min-height:178px; }
-  .dashboard-page .scene-intro { top:8%; }
+  .dashboard-page .scene-intro { top:64px; min-height:0; }
   .dashboard-page .scene-intro h2 { margin:8px 0; font-size:clamp(24px,7vh,36px); }
   .dashboard-page .scene-intro>p:last-child,.dashboard-page .arena-caption small { display:none; }
   .dashboard-page .arena-caption { bottom:24px; max-width:calc(90% - 170px); }

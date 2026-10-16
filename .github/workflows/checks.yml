@@ -19,6 +19,7 @@ jobs:
       - run: python test_live_operations.py
       - run: python test_request_quality.py
       - run: python test_security.py
+      - run: python test_capacity.py
       - run: python test_email_verification.py
       - run: python test_model_validation.py
       - run: python local_load_check.py

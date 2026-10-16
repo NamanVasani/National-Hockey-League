@@ -11,6 +11,7 @@ WorkingDirectory=/srv/iceedge
 ExecStart=/srv/iceedge/.venv/bin/python /srv/iceedge/production.py
 Restart=on-failure
 RestartSec=5
+LimitNOFILE=65536
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true

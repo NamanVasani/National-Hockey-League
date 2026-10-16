@@ -26,6 +26,8 @@ class Element {
 }
 
 async function checkPage(route, page) {
+  assert.equal(page.html.includes('id="motion-toggle"'), page.key === 'dashboard',
+    'Only pages with the motion story should show its pause control');
   const controls = Object.fromEntries([...page.html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => ['#' + id, new Element()]));
   const today = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York', year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const teams = [{abbreviation: 'WPG', name: 'Winnipeg Jets'}, {abbreviation: 'DET', name: 'Detroit Red Wings'}];
@@ -37,7 +39,8 @@ async function checkPage(route, page) {
   const calls = [];
   const context = {
     console, Date, URLSearchParams, setInterval() {}, window: {location: {search: '', assign() {}}},
-    document: {body: {dataset: {page: page.key}}, hidden: false,
+    document: {body: {dataset: {page: page.key,
+      performanceStart: page.html.match(/data-performance-start="([^"]+)"/)[1]}}, hidden: false,
       querySelector: selector => selector === '.notification-dot' ? new Element() : controls[selector] || null,
       createElement: tag => new Element(tag), createElementNS: (_ns, tag) => new Element(tag),
       createTextNode: text => { const e = new Element('text'); e.textContent = text; return e; },
@@ -99,11 +102,166 @@ async function checkPage(route, page) {
       /Current live prediction/);
   }
   if (page.key === 'my-team') assert.ok(controls['#prediction-form'].events.submit);
-  if (page.key === 'performance') assert.equal(controls['#daily-accuracy'].textContent, '75.0%');
+  if (page.key === 'performance') {
+    assert.equal(controls['#daily-accuracy'].textContent, '75.0%');
+    assert.equal(controls['#live-date'].min, '2026-10-08');
+  }
   if (page.key === 'archive') assert.equal(controls['#archive-seasons'].children.length, 2);
+  return {context, controls, game};
+}
+
+function pendingResponses(context) {
+  const pending = [];
+  context.fetch = url => new Promise((resolve, reject) => {
+    pending.push({url, reject, reply: payload => resolve({ok: true, status: 200, json: async () => payload})});
+  });
+  return pending;
+}
+
+async function checkSelectionRequests() {
+  const older = '2026-10-08', selected = '2026-10-09';
+  for (const route of ['/schedule', '/live', '/teams']) {
+    const {context, controls, game} = await checkPage(route, pages[route]);
+    const requests = pendingResponses(context);
+    const load = route === '/schedule' ? context.loadSchedule : route === '/live' ? context.loadLive : context.loadTeamHistory;
+    const first = load(route === '/teams' ? 'WPG' : older);
+    const latest = load(route === '/teams' ? 'DET' : selected);
+    assert.equal(requests.length, 2, route + ' dropped a new selection while loading');
+    if (route !== '/teams') {
+      await load(selected, true);
+      assert.equal(requests.length, 2, 'Polling must wait for the selected request');
+    }
+    const payload = name => ({games: [{...game, away_name: name, season: 20262027,
+      game_date: selected, result: 'W'}], team_name: name,
+      polled_at: new Date().toISOString(), refresh_seconds: 15});
+    requests[1].reply(payload('Latest selection'));
+    await latest;
+    requests[0].reply(payload('Outdated selection'));
+    await first;
+    const content = route === '/schedule' ? controls['#schedule-list'] : route === '/live' ? controls['#live-games'] : controls['#history-message'];
+    assert.match(content.textContent, /Latest selection/);
+    assert.doesNotMatch(content.textContent, /Outdated selection/);
+
+    const staleFailure = load(route === '/teams' ? 'WPG' : older);
+    const success = load(route === '/teams' ? 'DET' : selected);
+    requests[3].reply(payload('Latest selection'));
+    await success;
+    requests[2].reject(new Error('Outdated request failed'));
+    await staleFailure;
+    const message = controls[route === '/schedule' ? '#schedule-message' : route === '/live' ? '#live-message' : '#history-message'];
+    assert.doesNotMatch(message.textContent, /Outdated request failed/);
+    assert.match(content.textContent, /Latest selection/);
+
+    const failure = load(route === '/teams' ? 'WPG' : older);
+    requests[4].reject(new Error('Selected request failed'));
+    await failure;
+    assert.match(message.textContent, /Selected request failed/);
+    const results = controls[route === '/schedule' ? '#schedule-list' : route === '/live' ? '#live-games' : '#history-games'];
+    assert.equal(results.children.length, 0, 'Do not show another selection after a failed request');
+    if (route === '/teams') assert.equal(controls['#form-value'].textContent, '—');
+    if (route === '/schedule') {
+      controls['#schedule-date'].value = '';
+      controls['#schedule-next'].events.click();
+      assert.match(controls['#schedule-date'].value, /^\d{4}-\d{2}-\d{2}$/);
+      requests[5].reply({games: []});
+      await new Promise(setImmediate);
+    } else if (route === '/live') {
+      const count = requests.length;
+      controls['#live-date'].value = '';
+      controls['#live-date'].events.change();
+      assert.match(controls['#live-date'].value, /^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(requests.length, count, 'An empty day must not trigger an invalid request');
+    }
+  }
+
+  const {context, controls, game} = await checkPage('/performance', pages['/performance']);
+  const requests = pendingResponses(context);
+  const old = context.loadLive(older);
+  requests[0].reply({games: [game], polled_at: new Date().toISOString(), refresh_seconds: 15});
+  await new Promise(setImmediate);
+  assert.equal(requests[1].url, '/api/predictions');
+  const latest = context.loadLive(selected);
+  requests[2].reply({games: [], polled_at: new Date().toISOString(), refresh_seconds: 15});
+  await new Promise(setImmediate);
+  requests[3].reply({days: [{date: selected, success_points: 1, failure_points: 3, pending: 0, accuracy: .25}]});
+  await latest;
+  requests[1].reply({days: [{date: older, success_points: 3, failure_points: 1, pending: 0, accuracy: .75}]});
+  await old;
+  assert.equal(controls['#daily-accuracy'].textContent, '25.0%');
+  assert.match(controls['#live-message'].textContent, new RegExp(selected));
+}
+
+async function checkPerformanceCutoff() {
+  const {context, controls} = await checkPage('/performance', pages['/performance']);
+  const days = Array.from({length: 8}, (_, i) => ({date: `2026-10-${String(8 + i).padStart(2, '0')}`,
+    success_points: 1, failure_points: 0, pending: 0, accuracy: 1}));
+  const requested = [];
+  const fetch = context.fetch;
+  context.fetch = async url => {
+    requested.push(url);
+    return url === '/api/predictions' ? {ok: true, status: 200, json: async () => ({days})} : fetch(url);
+  };
+  await context.loadLive('2026-10-07');
+  assert.equal(requested[0], '/api/estimates?date=2026-10-08');
+  assert.equal(controls['#live-date'].value, '2026-10-08');
+  assert.equal(controls['#score-history'].children.length, 8, 'Keep all current-model dates available');
+  assert.match(controls['#score-history'].textContent, /Oct 8/);
+}
+
+async function checkBundledLiveScores() {
+  const {context, controls, game} = await checkPage('/performance', pages['/performance']);
+  const requests = pendingResponses(context);
+  const loading = context.loadLive('2026-10-13');
+  requests[0].reply({games: [game], polled_at: new Date().toISOString(), refresh_seconds: 15,
+    feed_stale: true, data_age_seconds: 22,
+    prediction_scores: {days: [{date: '2026-10-13', success_points: 9, failure_points: 7,
+      pending: 0, accuracy: 9 / 16}]}});
+  await loading;
+  assert.equal(requests.length, 1, 'A live poll must not fetch scores separately when bundled');
+  assert.equal(controls['#daily-accuracy'].textContent, '56.3%');
+  assert.match(controls['#live-message'].textContent, /Live feed delayed.*22 seconds ago/);
+}
+
+async function checkSignInForm() {
+  const html = fs.readFileSync('web/login.html', 'utf8');
+  const controls = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => ['#' + id, new Element()]));
+  controls['#auth-submit'].firstChild = new Element('text');
+  controls['#auth-email'].value = 'website-check@example.test';
+  controls['#auth-password'].value = 'isolated-test-password';
+  const locations = [];
+  const context = {URLSearchParams, document: {querySelector: selector => controls[selector]},
+    window: {location: {search: '?next=/verify-email', hash: '#token=synthetic-token', assign: url => locations.push(url)}},
+    fetch: async () => ({ok: true, json: async () => ({google: false, apple: false})})};
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync('web/login.js', 'utf8'), context);
+  await controls['#google-login'].events.click({preventDefault() {}});
+  assert.match(controls['#auth-message'].textContent, /Google sign-in is currently unavailable/);
+  assert.equal(locations.length, 0);
+  controls['#auth-toggle'].events.click();
+  assert.equal(controls['#auth-password'].autocomplete, 'new-password');
+  context.fetch = async (url, options) => {
+    assert.equal(url, '/api/auth/signup');
+    assert.equal(JSON.parse(options.body).email, 'website-check@example.test');
+    return {ok: false, json: async () => ({error: 'An account already exists.'})};
+  };
+  await controls['#auth-form'].events.submit({preventDefault() {}});
+  assert.equal(controls['#auth-submit'].disabled, false);
+  assert.equal(controls['#auth-message'].textContent, 'An account already exists.');
+  controls['#auth-toggle'].events.click();
+  assert.equal(controls['#auth-password'].autocomplete, 'current-password');
+  context.fetch = async url => {
+    assert.equal(url, '/api/auth/login');
+    return {ok: true, json: async () => ({})};
+  };
+  await controls['#auth-form'].events.submit({preventDefault() {}});
+  assert.deepEqual(locations, ['/verify-email#token=synthetic-token']);
 }
 
 (async () => {
   for (const [route, page] of Object.entries(pages)) await checkPage(route, page);
-  console.log('All eight pages initialize; fixtures and live scores contain no predictions: OK');
+  await checkSelectionRequests();
+  await checkPerformanceCutoff();
+  await checkBundledLiveScores();
+  await checkSignInForm();
+  console.log('Eight pages, latest selections, delayed scores/errors, and sign-in/signup UI: OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

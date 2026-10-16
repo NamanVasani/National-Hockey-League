@@ -59,7 +59,10 @@ betting recommendation. Treat results as current only when the printed data cuto
 Until a confirmed starter feed is added, goalie form uses the team's most recent starting goalie.
 
 The browser polls every 15 seconds while visible. Live Scores (/live) shows scores, periods,
-clocks and goals only. Match Schedule (/schedule) browses past and future fixtures without picks.
+clocks and goals. Prediction/performance polling includes the saved score ledger in the same response.
+The standard `python app.py` command now uses Waitress. See `deploy/README.md` for the isolated
+20000-session check and the remaining public-hosting validation.
+Match Schedule (/schedule) browses past and future fixtures without picks.
 Match Predictions (/predictions) shows saved pregame picks and changing in-game estimates.
 Will My Team Win? (/my-team) preserves the custom matchup predictor. Estimates use a separate
 score/time/goal-state ML model trained on historical play-by-play, not the pregame model.

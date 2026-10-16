@@ -152,6 +152,8 @@ def check_daily_live_retry():
 def check_fixture_is_not_a_prediction():
     predictor = object.__new__(app.Predictor)
     predictor._cache_lock = threading.Lock()
+    predictor._feed_lock = threading.RLock()
+    predictor._feed_retry = {}
     predictor._fixture_cache = {}
     predictor.names = {'DET': 'Detroit Red Wings', 'WPG': 'Winnipeg Jets'}
     predictor.predict = Mock(side_effect=AssertionError('Fixture invoked prediction'))

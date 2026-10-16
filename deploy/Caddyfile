@@ -3,6 +3,16 @@
     request_body {
         max_size 8KB
     }
-    reverse_proxy 127.0.0.1:8000
+    encode zstd gzip
+    @assets path /app.css /app.js /login.js /verify-email.js /motion.js /arena.js /iceedge-mark.svg /arena-realistic.png /arena-player.png /ice-poster.png /ice-motion.mp4 /ice-goal.mp4 /ice-goal-poster.png /iceedge-cinematic.mp4 /iceedge-cinematic-poster.png /logos/*.svg
+    handle @assets {
+        root * /srv/iceedge/web
+        header Cache-Control "public, max-age=300"
+        header X-Content-Type-Options nosniff
+        file_server
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8000
+    }
     header Strict-Transport-Security "max-age=31536000"
 }

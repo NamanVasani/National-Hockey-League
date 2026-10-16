@@ -29,8 +29,14 @@ by the service account. Set `ICEEDGE_PUBLIC_ORIGIN=https://YOUR_DOMAIN`.
 
 Use `iceedge.service` as the systemd service. It restarts the Waitress server after failures and runs
 the daily worker independently of browser traffic. Run one process; it serves eight request threads.
+The normal `python app.py` command uses the same Waitress settings on port 8000. The origin allows
+1024 channels and uses poll rather than select; the service file sets a 65536 file-descriptor limit.
 Use `Caddyfile` for HTTPS, set `ICEEDGE_DOMAIN` in Caddy's service environment, point DNS to the
 server, and permit ports 80/443. Validate the Caddyfile before reloading it. Keep port 8000 private.
+The explicit public-asset matcher serves images, scripts and video from `/srv/iceedge/web` through
+Caddy, with compression where applicable and a five-minute public cache. Give Caddy read access
+to that public directory only. Pages, account routes, data and model files stay behind the backend;
+authenticated responses retain `no-store`. Purge the asset cache for urgent static-file updates.
 [Caddy provisions HTTPS for qualifying domains](https://caddyserver.com/docs/automatic-https).
 
 Verify `/health` returns `{"status":"ok"}` over HTTPS. Check signup/login/logout, live games,
@@ -168,3 +174,32 @@ certify real-device accessibility or browser compatibility. Safari desktop archi
 checked locally, along with narrow-window login and account-verification states; real phones and
 other browser engines remain unverified. The prepared GitHub workflow
 includes these checks but still needs an actual remote CI run.
+
+
+## Match traffic check — October 14, 2026
+
+`python test_capacity.py` checks 20000 admitted viewer identities, rate enforcement, viewers sharing
+one IP, additive migrations, reads during writes, session revocation, one concurrent feed refresh,
+bounded delayed responses and the combined predictions/score response. Schema initialization uses
+SQLite `user_version`; WAL lets readers continue during ordinary writes. Existing SQLite backup
+and restore tools remain the supported way to copy a live database, including WAL-backed data.
+
+Prediction and performance pages now make one API request every 15 seconds: 20000 active viewers
+produce about 1333 polling requests/second. Rate controls use verified user identities for signed-in
+viewers and IPs for anonymous requests; signup/login and verification retain stricter controls.
+Failed upstream refreshes back off for 15 seconds; live data over 60 seconds old is rejected.
+Delayed data is labelled, and stale states do not create new private live-evaluation observations.
+
+`python match_load_check.py` uses production WSGI routes and the real checkpoint, a temporary
+20000-session database, a synthetic 16-game feed, two 15-second polling windows and an NHL outage
+on every refresh after warmup. It binds port 0 and does not hit the running site or real accounts.
+The local run completed all 40000 requests with HTTP 200, zero failures, p95 latency including
+queueing of 10.7 ms, and 20425 responses labelled delayed. It limits in-flight origin requests to 256,
+so it tests active polling sessions, not 20000 simultaneous origin connections. Combined generator
+and origin peak RSS was about 430 MB. Evidence: `data/evaluations/match_load_report.json`.
+
+This short backend test excludes public TLS/CDN, initial page/media bursts, separate client machines
+and daily retraining. Validate Caddy on the chosen host and run a sustained test through the public
+proxy with synchronized arrivals, slow upstream responses and retraining before certifying public
+capacity. Local macOS poll tests emitted Waitress priority-event warnings on ordinary HTTP closes
+without failed responses; verify logs on the target operating system as well.

@@ -11,7 +11,7 @@
   <script src="/app.js" defer></script>
   <script src="/motion.js" defer></script>
 </head>
-<body class="dashboard-page" data-page="{{PAGE_KEY}}">
+<body class="dashboard-page" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
   <a class="skip-link" href="#top">Skip to page content</a>
   <aside class="sidebar" aria-label="Primary navigation">
     <a class="sidebar-brand" href="/"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL MATCH CENTER</small></span></a>
@@ -55,7 +55,7 @@
         <span class="pulse-dot" aria-hidden="true"></span>
         <span><strong>System online</strong><small id="utc-clock">UTC · --:--:--</small></span>
       </div>
-      <details class="profile-menu"><summary><span class="profile-avatar">IE</span><span>Hockey fan<small>Your account</small></span><b>⌄</b></summary><div class="header-popover"><strong>IceEdge member</strong><p>Your secure hockey dashboard.</p><p><a href="/verify-email">Verify my email</a></p><p><a href="/api/auth/google?link=1">Connect Google</a> · <a href="/api/auth/apple?link=1">Connect Apple</a></p><button id="motion-toggle" class="signout-button" type="button" aria-pressed="false">Pause animation</button> <button id="signout" class="signout-button" type="button">Sign out ↗</button></div></details>
+      <details class="profile-menu"><summary><span class="profile-avatar">IE</span><span>Hockey fan<small>Your account</small></span><b>⌄</b></summary><div class="header-popover"><strong>IceEdge member</strong><p>Your secure hockey dashboard.</p><p><a href="/verify-email">Verify my email</a></p><p><a href="/api/auth/google?link=1">Connect Google</a> · <a href="/api/auth/apple?link=1">Connect Apple</a></p><!-- page:dashboard --><button id="motion-toggle" class="signout-button" type="button" aria-pressed="false">Pause animation</button><!-- /page --> <button id="signout" class="signout-button" type="button">Sign out ↗</button></div></details>
     </div>
   </header>
 

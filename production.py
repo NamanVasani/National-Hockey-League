@@ -1,11 +1,17 @@
 """Serve the existing routes through Waitress, without duplicating route logic."""
 
 import atexit
+import sys
 from email.message import Message
 from http import HTTPStatus
 from urllib.parse import quote
 
 from app import (AppHandler, LocalServer, configured_predictor, configure_environment)
+
+SERVER_OPTIONS = {'host': '127.0.0.1', 'port': 8000, 'threads': 8,
+    'trusted_proxy': '127.0.0.1', 'trusted_proxy_headers': {'x-forwarded-for'},
+    'max_request_body_size': 8192, 'channel_timeout': 30,
+    'connection_limit': 1024, 'asyncore_use_poll': sys.platform != 'darwin'}
 
 
 class WSGIHandler(AppHandler):
@@ -39,11 +45,11 @@ class WSGIHandler(AppHandler):
         self.send_header('Content-Length', str(len(body)))
 
 
-def create_application(start_worker=True):
+def create_application(start_worker=True, data_dir=None, model_path=None, port=8000):
     configure_environment()
-    service = LocalServer(('127.0.0.1', 8000), AppHandler, configured_predictor(),
+    service = LocalServer(('127.0.0.1', port), AppHandler, configured_predictor(data_dir, model_path),
                           bind_and_activate=False)
-    service.server_port = 8000
+    service.server_port = port
     atexit.register(service.server_close)
     if start_worker:
         service.start_worker()
@@ -57,6 +63,4 @@ def create_application(start_worker=True):
 
 if __name__ == '__main__':
     from waitress import serve
-    serve(create_application(), host='127.0.0.1', port=8000, threads=8,
-          trusted_proxy='127.0.0.1', trusted_proxy_headers={'x-forwarded-for'},
-          max_request_body_size=8192, channel_timeout=30)
+    serve(create_application(), **SERVER_OPTIONS)

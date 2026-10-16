@@ -1,5 +1,74 @@
 # Project status and launch path
 
+## Match capacity and October 13 picks — October 14, 2026
+
+The October 13 pregame ledger finished 9/16 correct (56.25%). Seven misses had estimated
+winner probabilities of only 51–62%. Original frozen picks remain intact. A season-carry
+Elo trial, selected on earlier validation loss across three chronological folds, scored
+58.12% versus the reference 58.24% on 3930 games and was not promoted. Details are private
+under `data/evaluations/oct13_postmortem.json` and `seasonal_trial.json`.
+
+Capacity fixes initialize the SQLite schema once by version and use WAL, validate sessions
+once per request, count authenticated users separately when they share an IP, admit 20000
+viewer identities within bounded rate tracking, coalesce match feed refreshes with bounded
+delayed-data fallback and retry backoff, and bundle prediction scores into one live poll.
+Delayed data is labelled. Post-start captures are excluded from genuine pregame scoring;
+stale feed states do not create new private live-evaluation observations. Local startup
+uses the same Waitress configuration as production; port 8000 remains fixed. Caddy's
+production asset whitelist offloads public media and enables a five-minute shared cache.
+
+Eight Python suites and browser regressions pass. The isolated 20000-session HTTP run
+completed 40000 polling requests, zero failures, p95 10.7 ms including queueing, with
+forced NHL refresh failures and labelled cached responses. It uses the real route/model
+path, synthetic matches/accounts, and at most 256 in-flight origin requests. Combined
+generator/origin RSS was about 430 MB. It is not a sustained public-hosting, TLS/CDN,
+initial-media, retraining or 20000-origin-connection certificate. Hosting is still
+unconfigured; target-machine Caddy validation and a sustained public load test remain.
+
+## Website checks and fixes - Oct 10, 2026
+
+Rapid date changes could be ignored while Live Scores, Match Predictions, Performance or
+Match Schedule were loading. Team-record responses could also arrive out of order. The
+shared website script now keeps the latest selection, ignores obsolete results/errors,
+and protects delayed performance-score updates. Automatic polling still waits for an
+active request. Results for a previous selection are cleared when a new selection loads.
+
+Clearing a live-day field now restores its selected day; schedule navigation uses today
+when its date field is empty. The profile animation control appears only on the dashboard,
+where the motion story actually connects it. Existing responsive CSS remains in place.
+
+Validation: all four JavaScript self-checks pass. The page check now exercises all eight
+modules, concurrent date/team changes, delayed score responses, stale errors, selected
+request failures, empty date fields, and sign-in/signup/provider-unavailable UI. The
+request-quality, account-security and email-verification Python suites also pass,
+including 256 isolated concurrent requests and HTML accessibility semantics.
+
+Additional website checks: Safari displayed all eight modules with real local content
+in desktop and narrowed layouts. Resizing the test window and page zoom exercised the
+420px header reflow and phone-width cards/forms; this is not a physical-phone test.
+Sign-in, sign-up and email-verification forms fit the narrow layout. Keyboard navigation
+reached Team Records through the horizontally scrolling mobile navigation. A real custom
+prediction returned its probability and caveat; selecting a previous performance day
+loaded that day's recorded score. Animation pause/play changed its state correctly.
+
+The dashboard opening text overlapped its caption on a narrow screen. Dashboard-only
+CSS now starts the text below the badge and reduces its heading margins; short layouts
+also avoid an oversized text panel. Safari visual checks verified the correction.
+All four JavaScript checks and git diff --check pass after the website changes.
+
+Account-security and email-verification suites passed again using isolated test data.
+An additional isolated HTTPS-origin login returned Secure, HttpOnly and SameSite=Strict
+cookie flags, and rejected an unrelated Origin. These checks do not verify public TLS
+or real provider/email delivery.
+
+Launch blockers: no public origin/domain or hosting target is configured; Google and
+Apple sign-in are unavailable without provider credentials; email delivery is unavailable
+without SMTP or Resend configuration. The verification page reports that limitation.
+No public deployment or account/provider setup was performed. Cross-browser engines and
+physical iPhone/Android behavior remain unverified. An optional Playwright browser-test
+request awaits the user's choice. Deployment steps remain in deploy/README.md.
+
+
 ## Local completion and prediction provenance - Oct 10, 2026
 
 New pregame picks now record the checksum verified when their model was loaded. The

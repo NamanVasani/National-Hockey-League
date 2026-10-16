@@ -145,7 +145,7 @@ def test_account_and_session_roundtrip():
             auth.end_session(token)
             assert auth.user_from_session(token) is None
             prediction = {
-                'game_date': '2026-10-05', 'away': 'DET', 'home': 'WPG',
+                'game_date': '2026-10-08', 'away': 'DET', 'home': 'WPG',
                 'away_name': 'Detroit Red Wings', 'home_name': 'Winnipeg Jets',
                 'winner': 'WPG', 'winner_name': 'Winnipeg Jets',
                 'home_probability': .57,
@@ -156,7 +156,7 @@ def test_account_and_session_roundtrip():
             result = auth.finalize_prediction(2026020001, 'WPG')
             assert result['correct'] == 1
             assert auth.prediction_history()[0]['predicted_winner'] == 'WPG'
-            prediction['game_date'] = '2026-10-06'
+            prediction['game_date'] = '2026-10-09'
             prediction['winner'] = 'DET'
             prediction['winner_name'] = 'Detroit Red Wings'
             auth.record_prediction(2026020002, prediction, 'FUT')
@@ -167,11 +167,33 @@ def test_account_and_session_roundtrip():
                 'success_points': 1, 'failure_points': 1, 'scored': 2,
                 'pending': 1, 'accuracy': .5,
             }
-            through_october_5 = auth.prediction_scoreboard(through_date='2026-10-05')
-            assert [day['date'] for day in through_october_5['days']] == ['2026-10-05']
+            through_october_8 = auth.prediction_scoreboard(through_date='2026-10-08')
+            assert [day['date'] for day in through_october_8['days']] == ['2026-10-08']
             refreshed = {**prediction, 'winner': 'WPG', 'winner_name': 'Winnipeg Jets'}
             auth.refresh_pending_prediction(2026020003, refreshed)
             assert auth.prediction_snapshot(2026020003)['predicted_winner'] == 'WPG'
+            prediction['game_date'] = '2026-10-10'
+            auth.record_prediction(2026020004, prediction, 'FUT')
+            auth.finalize_prediction(2026020004, 'DET')
+            with auth._db() as connection:
+                connection.execute("UPDATE prediction_snapshots SET excluded_from_performance = 1 WHERE game_date IN (?, ?)",
+                                   ('2026-10-09', '2026-10-10'))
+            excluded = auth.prediction_scoreboard()
+            assert [day['date'] for day in excluded['days']] == ['2026-10-08']
+            assert excluded['total'] == {
+                'success_points': 1, 'failure_points': 0, 'scored': 1,
+                'pending': 0, 'accuracy': 1.0,
+            }
+            assert len(auth.prediction_history()) == 4
+            assert auth.record_prediction(2026020002, prediction, 'OFF')['excluded_from_performance'] == 1
+            assert auth.prediction_scoreboard() == excluded
+            # Newly imported or reopened older games never enter current-model performance.
+            for game_id, old_day in enumerate(('2026-10-04', '2026-10-05', '2026-10-06', '2026-10-07'), start=10):
+                old_prediction = {**prediction, 'game_date': old_day}
+                auth.record_prediction(game_id, old_prediction, 'FUT')
+                auth.finalize_prediction(game_id, 'DET')
+            assert auth.prediction_scoreboard() == excluded
+            assert auth.prediction_scoreboard(through_date='2026-10-07')['days'] == []
             try:
                 auth._verified_apple_profile('not-a-token', 'client', 'nonce')
             except auth.AuthError:

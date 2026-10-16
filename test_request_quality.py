@@ -96,6 +96,8 @@ def check_semantics():
 def check_historical_shootout_score():
     predictor = object.__new__(app.Predictor)
     predictor._cache_lock = threading.Lock()
+    predictor._feed_lock = threading.RLock()
+    predictor._feed_retry = {}
     predictor._history_cache = {}
     predictor.latest_season = 20262027
     predictor.names = {'WPG': 'Winnipeg Jets', 'PIT': 'Pittsburgh Penguins'}

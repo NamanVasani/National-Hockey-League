@@ -1,6 +1,7 @@
 """Hardened local-only web app for the NHL pregame prediction model."""
 
 import argparse
+import errno
 from http.cookies import SimpleCookie
 import hashlib
 import hmac
@@ -43,7 +44,7 @@ SCHEDULE_CACHE_SECONDS = 60
 LIVE_CACHE_SECONDS = 15
 HISTORY_CACHE_SECONDS = 300
 LEARNING_RETRY_SECONDS = 600
-MAX_RATE_BUCKETS = 10000
+MAX_RATE_BUCKETS = 100000
 SESSION_COOKIE = 'ie_session'
 OAUTH_COOKIE = 'ie_oauth'
 FINAL_STATES = {'OFF', 'FINAL'}
@@ -72,7 +73,7 @@ PAGE_ROUTES = {
     '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
     '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
     '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
-    '/performance': ('performance', 'Performance', 'Prediction performance', 'Daily success, failure and the original pregame prediction record.'),
+    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
     '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
     '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
 }
@@ -84,7 +85,8 @@ def render_page(path):
     html = re.sub(r'<!-- page:([a-z-]+) -->(.*?)<!-- /page -->',
                   lambda match: match[2] if match[1] == key else '', html, flags=re.S)
     for placeholder, value in {'PAGE_KEY': key, 'PAGE_TITLE': title,
-                               'PAGE_HEADING': heading, 'PAGE_DESCRIPTION': description}.items():
+                               'PAGE_HEADING': heading, 'PAGE_DESCRIPTION': description,
+                               'PERFORMANCE_START_DATE': auth.PERFORMANCE_START_DATE}.items():
         html = html.replace('{{' + placeholder + '}}', value)
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
@@ -236,6 +238,57 @@ class Predictor:
         self._scores_cache = {}
         self._fixture_cache = {}
         self._cache_lock = threading.Lock()
+        self._feed_lock = threading.RLock()
+        self._feed_retry = {}
+
+    def _shared_feed(self, name, key, lifetime, refresh):
+        cache = getattr(self, name)
+        retry_key = (name, key)
+        now = time.monotonic()
+        with self._cache_lock:
+            cached = cache.get(key)
+            if cached and now - cached[0] < lifetime:
+                return cached[1]
+            retry = self._feed_retry.get(retry_key)
+            if retry and now < retry[0]:
+                if cached and now - cached[0] <= max(lifetime, 60):
+                    return cached[1]
+                raise RuntimeError(retry[1])
+        # A slow refresh occupies one caller; other viewers can use recent observed data.
+        recent = cached and now - cached[0] <= max(lifetime, 60)
+        if not self._feed_lock.acquire(blocking=not bool(recent)):
+            return cached[1]
+        try:
+            now = time.monotonic()
+            with self._cache_lock:
+                cached = cache.get(key)
+                if cached and now - cached[0] < lifetime:
+                    return cached[1]
+                retry = self._feed_retry.get(retry_key)
+                if retry and now < retry[0]:
+                    if cached and now - cached[0] <= max(lifetime, 60):
+                        return cached[1]
+                    raise RuntimeError(retry[1])
+            try:
+                value = refresh()
+            except RuntimeError as error:
+                with self._cache_lock:
+                    if retry_key not in self._feed_retry and len(self._feed_retry) >= 128:
+                        self._feed_retry.pop(next(iter(self._feed_retry)))
+                    self._feed_retry[retry_key] = (time.monotonic() + LIVE_CACHE_SECONDS, str(error))
+                if cached and time.monotonic() - cached[0] <= max(lifetime, 60):
+                    return cached[1]
+                raise
+            with self._cache_lock:
+                if key not in cache and len(cache) >= 128:
+                    expired = next(iter(cache))
+                    cache.pop(expired)
+                    self._feed_retry.pop((name, expired), None)
+                cache[key] = (time.monotonic(), value)
+                self._feed_retry.pop(retry_key, None)
+            return value
+        finally:
+            self._feed_lock.release()
 
     def predict(self, home, away, game_date):
         home, away = str(home).upper(), str(away).upper()
@@ -293,16 +346,8 @@ class Predictor:
         return predictions
 
     def scoreboard(self, game_date):
-        key = str(game_date)
-        now = time.monotonic()
-        with self._cache_lock:
-            cached = self._scores_cache.get(key)
-            if cached and now - cached[0] < LIVE_CACHE_SECONDS:
-                return cached[1]
-        games = fetch_scores(game_date)
-        with self._cache_lock:
-            self._scores_cache[key] = (now, games)
-        return games
+        return self._shared_feed('_scores_cache', str(game_date), LIVE_CACHE_SECONDS,
+                                 lambda: fetch_scores(game_date))
 
     def fixtures(self, game_date, live=False):
         """Official match details only: no forecasting, snapshot writes or learning gate."""
@@ -311,49 +356,44 @@ class Predictor:
         if scheduled < date(2025, 7, 1) or scheduled > today + timedelta(days=MAX_FUTURE_DAYS):
             raise ValueError('Browse NHL fixtures from the 2025–26 season through the next year.')
         key = (scheduled.isoformat(), live)
-        now = time.monotonic()
-        with self._cache_lock:
-            cached = self._fixture_cache.get(key)
-            if cached and now - cached[0] < (LIVE_CACHE_SECONDS if live else SCHEDULE_CACHE_SECONDS):
-                return cached[1]
-        source = (fetch_scores(scheduled, regular_season_only=False) if live else
-                  fetch_schedule(scheduled, regular_season_only=False))
-        games = []
-        for game in source:
-            if game['gameType'] not in (1, 2, 3):
-                continue
-            away, home = game['awayTeam'], game['homeTeam']
-            final = game['gameState'] in FINAL_STATES
-            if final and final_game_winner(game) is None:
-                raise RuntimeError('Official final scores are temporarily incomplete. Retry shortly.')
-            clock = game.get('clock') or {}
-            goals = game.get('goals') or []
-            goal = goals[-1] if goals else None
-            def team_name(team):
-                place = (team.get('placeName') or {}).get('default', '')
-                common = (team.get('commonName') or team.get('name') or {}).get('default', '')
-                return ((place + ' ' + common).strip() if place else
-                        self.names.get(team['abbrev']) or common or team['abbrev'])
-            games.append({
-                'game_id': int(game['id']), 'game_date': game.get('gameDate', scheduled.isoformat()),
-                'game_type': {1: 'Preseason', 2: 'Regular season', 3: 'Playoffs'}[game['gameType']],
-                'state': 'OFF' if final else game['gameState'],
-                'away': away['abbrev'], 'home': home['abbrev'],
-                'away_name': team_name(away), 'home_name': team_name(home),
-                'away_score': int(away.get('score') or 0), 'home_score': int(home.get('score') or 0),
-                'start_time_utc': str(game['startTimeUTC']),
-                'period': int(game.get('period') or 0),
-                'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
-                'clock': str(clock.get('timeRemaining') or ''),
-                'venue': (game.get('venue') or {}).get('default', ''),
-                'latest_goal': None if not goal else {
-                    'team': goal.get('teamAbbrev'), 'scorer': (goal.get('name') or {}).get('default'),
-                    'period': goal.get('period'), 'time': goal.get('timeInPeriod'),
-                },
-            })
-        with self._cache_lock:
-            self._fixture_cache = {key: (now, games)}
-        return games
+        def refresh():
+            source = (fetch_scores(scheduled, regular_season_only=False) if live else
+                      fetch_schedule(scheduled, regular_season_only=False))
+            games = []
+            for game in source:
+                if game['gameType'] not in (1, 2, 3):
+                    continue
+                away, home = game['awayTeam'], game['homeTeam']
+                final = game['gameState'] in FINAL_STATES
+                if final and final_game_winner(game) is None:
+                    raise RuntimeError('Official final scores are temporarily incomplete. Retry shortly.')
+                clock = game.get('clock') or {}
+                goals = game.get('goals') or []
+                goal = goals[-1] if goals else None
+                def team_name(team):
+                    place = (team.get('placeName') or {}).get('default', '')
+                    common = (team.get('commonName') or team.get('name') or {}).get('default', '')
+                    return ((place + ' ' + common).strip() if place else
+                            self.names.get(team['abbrev']) or common or team['abbrev'])
+                games.append({
+                    'game_id': int(game['id']), 'game_date': game.get('gameDate', scheduled.isoformat()),
+                    'game_type': {1: 'Preseason', 2: 'Regular season', 3: 'Playoffs'}[game['gameType']],
+                    'state': 'OFF' if final else game['gameState'],
+                    'away': away['abbrev'], 'home': home['abbrev'],
+                    'away_name': team_name(away), 'home_name': team_name(home),
+                    'away_score': int(away.get('score') or 0), 'home_score': int(home.get('score') or 0),
+                    'start_time_utc': str(game['startTimeUTC']),
+                    'period': int(game.get('period') or 0),
+                    'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
+                    'clock': str(clock.get('timeRemaining') or ''),
+                    'venue': (game.get('venue') or {}).get('default', ''),
+                    'latest_goal': None if not goal else {
+                        'team': goal.get('teamAbbrev'), 'scorer': (goal.get('name') or {}).get('default'),
+                        'period': goal.get('period'), 'time': goal.get('timeInPeriod'),
+                    },
+                })
+            return games
+        return self._shared_feed('_fixture_cache', key, LIVE_CACHE_SECONDS if live else SCHEDULE_CACHE_SECONDS, refresh)
 
     def live_predictions(self, game_date, forecasts_ready=True):
         scheduled = date.fromisoformat(str(game_date))
@@ -361,101 +401,94 @@ class Predictor:
         if scheduled > today:
             raise ValueError('Use the schedule board for future predictions.')
         cache_key = (scheduled.isoformat(), forecasts_ready)
-        now = time.monotonic()
-        with self._cache_lock:
-            cached = self._live_cache.get(cache_key)
-            if cached and now - cached[0] < LIVE_CACHE_SECONDS:
-                return cached[1]
-        games = []
-        for game in self.scoreboard(scheduled):
-            away, home = game['awayTeam'], game['homeTeam']
-            state = 'OFF' if game['gameState'] in FINAL_STATES else game['gameState']
-            if state == 'OFF' and final_game_winner(game) is None:
-                raise RuntimeError('Official final scores are temporarily incomplete. Retry shortly.')
-            if state == 'FUT' and not forecasts_ready:
-                games.append({
-                    'game_id': int(game['id']), 'game_date': str(game['gameDate']), 'state': state,
-                    'start_time_utc': str(game['startTimeUTC']), 'home': home['abbrev'],
-                    'away': away['abbrev'], 'home_name': self.names[home['abbrev']],
-                    'away_name': self.names[away['abbrev']], 'away_score': 0, 'home_score': 0,
-                    'forecasts_ready': False, 'pregame_result': 'pending',
+        def refresh():
+            games = []
+            source = self.scoreboard(scheduled)
+            observed = getattr(self, '_scores_cache', {}).get(str(scheduled))
+            source_fresh = observed is None or time.monotonic() - observed[0] < LIVE_CACHE_SECONDS
+            for game in source:
+                away, home = game['awayTeam'], game['homeTeam']
+                state = 'OFF' if game['gameState'] in FINAL_STATES else game['gameState']
+                if state == 'OFF' and final_game_winner(game) is None:
+                    raise RuntimeError('Official final scores are temporarily incomplete. Retry shortly.')
+                if state == 'FUT' and not forecasts_ready:
+                    games.append({
+                        'game_id': int(game['id']), 'game_date': str(game['gameDate']), 'state': state,
+                        'start_time_utc': str(game['startTimeUTC']), 'home': home['abbrev'],
+                        'away': away['abbrev'], 'home_name': self.names[home['abbrev']],
+                        'away_name': self.names[away['abbrev']], 'away_score': 0, 'home_score': 0,
+                        'forecasts_ready': False, 'pregame_result': 'pending',
+                    })
+                    continue
+                snapshot = auth.prediction_snapshot(game['id'])
+                if snapshot:
+                    prediction = {
+                        'home': snapshot['home'], 'away': snapshot['away'],
+                        'home_name': snapshot['home_name'], 'away_name': snapshot['away_name'],
+                        'game_date': snapshot['game_date'],
+                    }
+                else:
+                    prediction = self.predict(home['abbrev'], away['abbrev'], today.isoformat())
+                    prediction['game_date'] = game['gameDate']
+                    captured_state = ('AFTER_START' if state == 'FUT' and
+                        pd.Timestamp(game['startTimeUTC']) <= pd.Timestamp.now(tz='UTC') else state)
+                    snapshot = auth.record_prediction(game['id'], prediction, captured_state)
+                prediction.update({
+                    'home_probability': float(snapshot['home_probability']),
+                    'away_probability': 1 - float(snapshot['home_probability']),
+                    'winner': snapshot['predicted_winner'],
+                    'winner_name': snapshot['predicted_winner_name'],
                 })
-                continue
-            snapshot = auth.prediction_snapshot(game['id'])
-            if snapshot:
-                prediction = {
-                    'home': snapshot['home'], 'away': snapshot['away'],
-                    'home_name': snapshot['home_name'], 'away_name': snapshot['away_name'],
-                    'game_date': snapshot['game_date'],
-                }
-            else:
-                prediction = self.predict(home['abbrev'], away['abbrev'], today.isoformat())
-                prediction['game_date'] = game['gameDate']
-                snapshot = auth.record_prediction(game['id'], prediction, state)
-            prediction.update({
-                'home_probability': float(snapshot['home_probability']),
-                'away_probability': 1 - float(snapshot['home_probability']),
-                'winner': snapshot['predicted_winner'],
-                'winner_name': snapshot['predicted_winner_name'],
-            })
-            clock = game.get('clock') or {}
-            period = int(game.get('period') or 0)
-            seconds = int(clock.get('secondsRemaining') or 0)
-            away_score, home_score = int(away.get('score') or 0), int(home.get('score') or 0)
-            pregame_winner, pregame_winner_name = prediction['winner'], prediction['winner_name']
-            home_probability, model_sha256 = live_home_probability(
-                prediction['home_probability'], home_score, away_score, period, seconds, state, include_version=True)
-            if (model_sha256 and period >= 1 and 'secondsRemaining' in clock
-                    and (game.get('periodDescriptor') or {}).get('periodType') != 'SO'):
-                auth.record_live_estimate(int(game['id']), str(game['gameDate']), state,
-                    period, seconds, home_score, away_score, home_probability, model_sha256)
-            live_winner = home['abbrev'] if home_probability >= .5 else away['abbrev']
-            live_winner_name = prediction['home_name'] if home_probability >= .5 else prediction['away_name']
-            goals = game.get('goals') or []
-            last_goal = goals[-1] if goals else None
-            if state == 'OFF':
-                actual_winner = final_game_winner(game)
-                snapshot = auth.finalize_prediction(game['id'], actual_winner)
-            pregame_result = ('pending' if state != 'OFF' else
-                              ('not_scored' if snapshot['correct'] is None else
-                               ('true' if snapshot['correct'] else 'false')))
-            games.append({
-                **prediction,
-                'game_id': int(game['id']), 'state': state,
-                'start_time_utc': str(game['startTimeUTC']),
-                'away_score': away_score, 'home_score': home_score,
-                'period': period, 'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
-                'clock': str(clock.get('timeRemaining') or ''),
-                'clock_running': bool(clock.get('running')),
-                'home_probability': home_probability,
-                'away_probability': 1 - home_probability,
-                'pregame_winner': pregame_winner, 'pregame_winner_name': pregame_winner_name,
-                'pregame_result': pregame_result,
-                'winner': live_winner, 'winner_name': live_winner_name,
-                'latest_goal': None if not last_goal else {
-                    'team': last_goal.get('teamAbbrev'),
-                    'scorer': (last_goal.get('name') or {}).get('default'),
-                    'period': last_goal.get('period'),
-                    'time': last_goal.get('timeInPeriod'),
-                },
-                'estimate_kind': 'pregame' if state == 'FUT' else (
-                    'final' if state == 'OFF' else 'live'),
-            })
-        with self._cache_lock:
-            self._live_cache = {cache_key: (now, games)}
-        return games
+                clock = game.get('clock') or {}
+                period = int(game.get('period') or 0)
+                seconds = int(clock.get('secondsRemaining') or 0)
+                away_score, home_score = int(away.get('score') or 0), int(home.get('score') or 0)
+                pregame_winner, pregame_winner_name = prediction['winner'], prediction['winner_name']
+                home_probability, model_sha256 = live_home_probability(
+                    prediction['home_probability'], home_score, away_score, period, seconds, state, include_version=True)
+                if (source_fresh and model_sha256 and period >= 1 and 'secondsRemaining' in clock
+                        and (game.get('periodDescriptor') or {}).get('periodType') != 'SO'):
+                    auth.record_live_estimate(int(game['id']), str(game['gameDate']), state,
+                        period, seconds, home_score, away_score, home_probability, model_sha256)
+                live_winner = home['abbrev'] if home_probability >= .5 else away['abbrev']
+                live_winner_name = prediction['home_name'] if home_probability >= .5 else prediction['away_name']
+                goals = game.get('goals') or []
+                last_goal = goals[-1] if goals else None
+                if state == 'OFF':
+                    actual_winner = final_game_winner(game)
+                    snapshot = auth.finalize_prediction(game['id'], actual_winner)
+                pregame_result = ('pending' if state != 'OFF' else
+                                  ('not_scored' if snapshot['correct'] is None else
+                                   ('true' if snapshot['correct'] else 'false')))
+                games.append({
+                    **prediction,
+                    'game_id': int(game['id']), 'state': state,
+                    'start_time_utc': str(game['startTimeUTC']),
+                    'away_score': away_score, 'home_score': home_score,
+                    'period': period, 'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
+                    'clock': str(clock.get('timeRemaining') or ''),
+                    'clock_running': bool(clock.get('running')),
+                    'home_probability': home_probability,
+                    'away_probability': 1 - home_probability,
+                    'pregame_winner': pregame_winner, 'pregame_winner_name': pregame_winner_name,
+                    'pregame_result': pregame_result,
+                    'winner': live_winner, 'winner_name': live_winner_name,
+                    'latest_goal': None if not last_goal else {
+                        'team': last_goal.get('teamAbbrev'),
+                        'scorer': (last_goal.get('name') or {}).get('default'),
+                        'period': last_goal.get('period'),
+                        'time': last_goal.get('timeInPeriod'),
+                    },
+                    'estimate_kind': 'pregame' if state == 'FUT' else (
+                        'final' if state == 'OFF' else 'live'),
+                })
+            return games
+        return self._shared_feed('_live_cache', cache_key, LIVE_CACHE_SECONDS, refresh)
 
     def _archive_today(self):
         today = current_game_day().isoformat()
-        now = time.monotonic()
-        with self._cache_lock:
-            cached = self._archive_cache.get('today')
-            if cached and cached[1]['date'] == today and now - cached[0] < 60:
-                return cached[1]['games']
-        games = fetch_scores(today, regular_season_only=False)
-        with self._cache_lock:
-            self._archive_cache['today'] = (now, {'date': today, 'games': games})
-        return games
+        return self._shared_feed('_archive_cache', ('today', today), 60,
+                                 lambda: fetch_scores(today, regular_season_only=False))
 
     def archive_seasons(self):
         latest = self.latest_season
@@ -625,6 +658,7 @@ class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, handler, predictor, bind_and_activate=True):
+        self._worker_stop = threading.Event()
         super().__init__(address, handler, bind_and_activate=bind_and_activate)
         self.predictor = predictor
         self._request_times = defaultdict(deque)
@@ -637,7 +671,6 @@ class LocalServer(ThreadingHTTPServer):
         self._live_learning_running = False
         self._last_live_attempt = -LEARNING_RETRY_SECONDS
         self._score_cache = (0.0, None)
-        self._worker_stop = threading.Event()
         self._prepared_dates = set()
         self._refresh_after_learning = False
         self._last_evaluation_signature = None
@@ -967,7 +1000,10 @@ class AppHandler(BaseHTTPRequestHandler):
         return {key: value.value for key, value in cookie.items()}
 
     def _user(self):
-        return auth.user_from_session(self._cookies().get(SESSION_COOKIE))
+        if not getattr(self, '_auth_checked', False):
+            self._request_user = auth.user_from_session(self._cookies().get(SESSION_COOKIE))
+            self._auth_checked = True
+        return self._request_user
 
     def _base_url(self):
         return os.getenv('ICEEDGE_PUBLIC_ORIGIN', '').rstrip('/') or f"http://{self.headers.get('Host')}"
@@ -990,6 +1026,7 @@ class AppHandler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(length))
 
     def _request_allowed(self):
+        self._auth_checked = False
         if not self._allowed_host():
             self._json(421, {'error': 'Invalid host.'})
             return False
@@ -1002,10 +1039,12 @@ class AppHandler(BaseHTTPRequestHandler):
                 and origin and origin != self._base_url()):
             self._json(403, {'error': 'Invalid request origin.'})
             return False
-        if urlparse(self.path).path.startswith('/api/') and self.server.rate_limited(
-                self.client_address[0]):
-            self._json(429, {'error': 'Too many requests. Try again in one minute.'})
-            return False
+        if urlparse(self.path).path.startswith('/api/'):
+            user = self._user()
+            address = 'user:' + user['id'] if user else self.client_address[0]
+            if self.server.rate_limited(address):
+                self._json(429, {'error': 'Too many requests. Try again in one minute.'})
+                return False
         return True
 
     def do_GET(self):
@@ -1135,8 +1174,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     raise ValueError('Exactly one date parameter is required.')
                 game_date = date.fromisoformat(query['date'][0])
                 today = current_game_day()
-                if game_date > today or game_date < today - timedelta(days=30):
-                    raise ValueError('The live board supports today and the last 30 days.')
+                earliest = (date.fromisoformat(auth.PERFORMANCE_START_DATE) if parsed.path == '/api/estimates'
+                            else today - timedelta(days=30))
+                if game_date > today or game_date < earliest:
+                    raise ValueError(f'Choose a game day from {earliest} through {today}.')
                 forecasts_ready, forecast_message = True, ''
                 if parsed.path == '/api/estimates' and game_date == today:
                     try:
@@ -1145,6 +1186,12 @@ class AppHandler(BaseHTTPRequestHandler):
                         forecasts_ready, forecast_message = False, str(exc)
                 games = (self.server.predictor.live_predictions(game_date, forecasts_ready)
                          if parsed.path == '/api/estimates' else self.server.predictor.fixtures(game_date, live=True))
+                predictor = self.server.predictor
+                feed_entries = ([getattr(predictor, '_live_cache', {}).get((game_date.isoformat(), forecasts_ready)),
+                                 getattr(predictor, '_scores_cache', {}).get(game_date.isoformat())]
+                                if parsed.path == '/api/estimates' else
+                                [getattr(predictor, '_fixture_cache', {}).get((game_date.isoformat(), True))])
+                age = max((time.monotonic() - entry[0] for entry in feed_entries if entry), default=0)
                 self._json(200, {
                     'games': games,
                     'forecast_message': forecast_message,
@@ -1152,6 +1199,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     'refreshed_at': self.server.predictor.refreshed_at,
                     'polled_at': datetime.now(timezone.utc).isoformat(),
                     'refresh_seconds': LIVE_CACHE_SECONDS,
+                    'data_age_seconds': round(age, 1),
+                    'feed_stale': age >= LIVE_CACHE_SECONDS,
+                    **({'prediction_scores': self.server.prediction_scores()}
+                       if parsed.path == '/api/estimates' else {}),
                 })
             elif parsed.path == '/api/predictions':
                 if not self._user():
@@ -1350,15 +1401,14 @@ def parse_args():
 
 
 if __name__ == '__main__':
-    configure_environment()
+    from production import SERVER_OPTIONS, create_application
+    from waitress import serve
     args = parse_args()
-    predictor = configured_predictor(args.data_dir, args.model)
-    server = LocalServer((args.host, args.port), AppHandler, predictor)
-    server.start_worker()
-    print(f'NHL Predictor ready at http://{args.host}:{args.port}')
+    logging.basicConfig(level=logging.INFO)
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.server_close()
+        serve(create_application(data_dir=args.data_dir, model_path=args.model, port=args.port),
+              **{**SERVER_OPTIONS, 'host': args.host, 'port': args.port})
+    except OSError as error:
+        if error.errno == errno.EADDRINUSE:
+            raise SystemExit(f'Port {args.port} is already in use. Open the existing server or stop it before restarting.') from None
+        raise

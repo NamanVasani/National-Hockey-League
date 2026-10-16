@@ -13,6 +13,7 @@ import smtplib
 import sqlite3
 import ssl
 import time
+import threading
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -25,6 +26,10 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 DB_PATH = Path(os.getenv('ICEEDGE_DB', Path(__file__).resolve().parent / 'data' / 'iceedge.sqlite3'))
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+\Z')
 SESSION_DAYS = 30
+DB_SCHEMA_VERSION = 1
+_schema_lock = threading.Lock()
+# The current model's performance history begins on its launch day.
+PERFORMANCE_START_DATE = '2026-10-08'
 PROVIDERS = {
     'google': {
         'authorize': 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -50,48 +55,55 @@ def _db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
     try:
-        DB_PATH.chmod(0o600)
         connection.row_factory = sqlite3.Row
         connection.execute('PRAGMA foreign_keys = ON')
-        # Serialize additive migrations, including concurrent first requests.
-        connection.execute('BEGIN IMMEDIATE')
-        connection.execute('''CREATE TABLE IF NOT EXISTS users (
-            id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL,
-            password_hash TEXT NOT NULL, created_at TEXT NOT NULL)''')
-        if 'email_verified_at' not in {row[1] for row in connection.execute('PRAGMA table_info(users)')}:
-            connection.execute('ALTER TABLE users ADD COLUMN email_verified_at TEXT')
-        connection.execute('''CREATE TABLE IF NOT EXISTS email_verifications (
-            user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
-            expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)''')
-        connection.execute('''CREATE TABLE IF NOT EXISTS sessions (
-            token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at TEXT NOT NULL,
-            FOREIGN KEY (user_id) REFERENCES users(id))''')
-        connection.execute('''CREATE TABLE IF NOT EXISTS social_identities (
-            provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL,
-            PRIMARY KEY (provider, subject), FOREIGN KEY (user_id) REFERENCES users(id))''')
-        connection.execute('''CREATE TABLE IF NOT EXISTS oauth_flows (
-            state_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, nonce TEXT NOT NULL,
-            expires_at TEXT NOT NULL, linking_session TEXT,
-            FOREIGN KEY (linking_session) REFERENCES sessions(token_hash) ON DELETE CASCADE)''')
-        connection.execute('''CREATE TABLE IF NOT EXISTS prediction_snapshots (
-            game_id INTEGER PRIMARY KEY, game_date TEXT NOT NULL,
-            away TEXT NOT NULL, home TEXT NOT NULL,
-            away_name TEXT NOT NULL, home_name TEXT NOT NULL,
-            predicted_winner TEXT NOT NULL, predicted_winner_name TEXT NOT NULL,
-            home_probability REAL NOT NULL, captured_at TEXT NOT NULL,
-            captured_state TEXT NOT NULL, actual_winner TEXT, correct INTEGER,
-            model_sha256 TEXT)''')
-        if 'model_sha256' not in {row[1] for row in connection.execute('PRAGMA table_info(prediction_snapshots)')}:
-            connection.execute('ALTER TABLE prediction_snapshots ADD COLUMN model_sha256 TEXT')
-        connection.execute('''CREATE TABLE IF NOT EXISTS live_estimates (
-            game_id INTEGER NOT NULL, bucket INTEGER NOT NULL, game_date TEXT NOT NULL,
-            period INTEGER NOT NULL, seconds_remaining INTEGER NOT NULL,
-            home_score INTEGER NOT NULL, away_score INTEGER NOT NULL,
-            home_probability REAL NOT NULL CHECK(home_probability BETWEEN 0 AND 1),
-            model_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL, home_win INTEGER,
-            PRIMARY KEY(game_id, bucket))''')
-        connection.commit()
+        if connection.execute('PRAGMA user_version').fetchone()[0] < DB_SCHEMA_VERSION:
+            with _schema_lock:
+                if connection.execute('PRAGMA user_version').fetchone()[0] < DB_SCHEMA_VERSION:
+                    DB_PATH.chmod(0o600)
+                    connection.execute('PRAGMA journal_mode = WAL')
+                    # Serialize additive migrations, including concurrent first requests.
+                    connection.execute('BEGIN IMMEDIATE')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS users (
+                        id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, salt TEXT NOT NULL,
+                        password_hash TEXT NOT NULL, created_at TEXT NOT NULL)''')
+                    if 'email_verified_at' not in {row[1] for row in connection.execute('PRAGMA table_info(users)')}:
+                        connection.execute('ALTER TABLE users ADD COLUMN email_verified_at TEXT')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS email_verifications (
+                        user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
+                        expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
+                        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS sessions (
+                        token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at TEXT NOT NULL,
+                        FOREIGN KEY (user_id) REFERENCES users(id))''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS social_identities (
+                        provider TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL,
+                        PRIMARY KEY (provider, subject), FOREIGN KEY (user_id) REFERENCES users(id))''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS oauth_flows (
+                        state_hash TEXT PRIMARY KEY, provider TEXT NOT NULL, nonce TEXT NOT NULL,
+                        expires_at TEXT NOT NULL, linking_session TEXT,
+                        FOREIGN KEY (linking_session) REFERENCES sessions(token_hash) ON DELETE CASCADE)''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS prediction_snapshots (
+                        game_id INTEGER PRIMARY KEY, game_date TEXT NOT NULL,
+                        away TEXT NOT NULL, home TEXT NOT NULL,
+                        away_name TEXT NOT NULL, home_name TEXT NOT NULL,
+                        predicted_winner TEXT NOT NULL, predicted_winner_name TEXT NOT NULL,
+                        home_probability REAL NOT NULL, captured_at TEXT NOT NULL,
+                        captured_state TEXT NOT NULL, actual_winner TEXT, correct INTEGER,
+                        model_sha256 TEXT)''')
+                    if 'model_sha256' not in {row[1] for row in connection.execute('PRAGMA table_info(prediction_snapshots)')}:
+                        connection.execute('ALTER TABLE prediction_snapshots ADD COLUMN model_sha256 TEXT')
+                    if 'excluded_from_performance' not in {row[1] for row in connection.execute('PRAGMA table_info(prediction_snapshots)')}:
+                        connection.execute('ALTER TABLE prediction_snapshots ADD COLUMN excluded_from_performance INTEGER NOT NULL DEFAULT 0')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS live_estimates (
+                        game_id INTEGER NOT NULL, bucket INTEGER NOT NULL, game_date TEXT NOT NULL,
+                        period INTEGER NOT NULL, seconds_remaining INTEGER NOT NULL,
+                        home_score INTEGER NOT NULL, away_score INTEGER NOT NULL,
+                        home_probability REAL NOT NULL CHECK(home_probability BETWEEN 0 AND 1),
+                        model_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL, home_win INTEGER,
+                        PRIMARY KEY(game_id, bucket))''')
+                    connection.execute(f'PRAGMA user_version = {DB_SCHEMA_VERSION}')
+                    connection.commit()
         with connection:
             yield connection
     finally:
@@ -355,7 +367,7 @@ def issue_session(user_id):
 
 
 def user_from_session(token):
-    if not token:
+    if not isinstance(token, str) or not FLOW_TOKEN.fullmatch(token):
         return None
     with _db() as connection:
         row = connection.execute('''SELECT users.id, users.email, sessions.expires_at
@@ -474,7 +486,8 @@ def prediction_history(limit=100):
 
 def prediction_scoreboard(limit=None, through_date=None):
     """Count one success or failure point for each honestly scored pregame pick."""
-    rows = prediction_history(limit)
+    rows = [row for row in prediction_history(limit)
+            if row['game_date'] >= PERFORMANCE_START_DATE and not row['excluded_from_performance']]
     if through_date:
         rows = [row for row in rows if row['game_date'] <= str(through_date)]
     days = {}
