@@ -1,0 +1,185 @@
+[
+  {
+    "sport": "football",
+    "kind": "athlete",
+    "file": "sport-art/football-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: transparent animation sprite sheet for a sports website, NOT a poster. Create ONE wide 4-column by 2-row regular grid, exactly EIGHT full-body photographic poses of Cristiano Ronaldo, consistent recognizable face and athletic anatomy, Portugal red number 7 jersey, green shorts, red socks and football boots. Every equal-size cell has generous transparent padding, the same camera distance and matching natural stadium lighting. No panel lines, no captions, no labels, no floor, no background, no ball. Read cells left to right, top row then bottom row: 1 walking to the right; 2 running right with a clear forward stride; 3 left foot planted preparing a powerful right-foot shot, right leg drawn back; 4 striking right leg fully extended to the right at ankle height; 5 natural follow-through of that right-foot strike; 6 turning into his famous Siuuu celebration leap, arms beginning to spread; 7 landing in the iconic front-facing Siuuu pose, legs apart, arms extended down and outward; 8 joyful front-facing fist-pump celebration. All poses completely inside their own cells; no limbs or shoes crossing into neighboring cells, no cropped heads or feet. Photographic skin, realistic cloth folds and human facial detail, not a robot, not a mannequin, not an illustration or a video-game render. Consistent adult person and exact jersey colors in all eight cells. Truly transparent alpha background. Intended canvas crop geometry: four equally spaced columns, two equal rows; landscape 2:1 sheet if possible."
+  },
+  {
+    "sport": "football",
+    "kind": "stadium",
+    "file": "sport-art/football-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. A lush vividly green striped football pitch inside a packed international football stadium at twilight. A fully visible white football goal and realistic white net on the right, opening centered at x=86%, y=65%, net bottom near y=84%. Goal mouth faces left toward the empty central pitch, with believable three-quarter perspective. Warm floodlights and deep emerald shadows. Fans joyfully celebrating a goal. Keep visible grassy foreground through the bottom edge."
+  },
+  {
+    "sport": "basketball",
+    "kind": "athlete",
+    "file": "sport-art/basketball-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same recognizable real adult athlete in every cell, same camera distance, lighting and uniform. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor or background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet if possible. Subject: Michael Jordan in the iconic red Chicago number 23 basketball jersey, matching red shorts, white basketball sneakers. Poses: 1 ready athletic stance; 2 running/dribbling stance with low right hand but NO ball; 3 planting for takeoff with both arms gathering upward, NO ball; 4 jumping with right arm raised straight above head in his iconic one-handed finishing pose, NO ball; 5 right arm completing a dunk overhead with knees bent in the air, NO ball; 6 landing after the dunk; 7 joyful powerful right fist pump; 8 standing and celebrating with both arms raised. No hoop or basketball in the image; those are animated separately. Truly transparent alpha background.",
+    "revision_prompt": "Keep all eight Michael Jordan photographic poses, the same identity, red Chicago 23 uniform, pose order, and transparent background. Repair the layout only: every subject must sit entirely within an equally spaced 4-column by 2-row cell with at least 12% transparent padding on every side. Restore the entire raised hand in the top-right jumping pose; it must not touch or cross the top edge. No cut-off heads, hands or shoes. Cleanly remove every floating colored or white edge speckle from the transparent background. Preserve realistic photographic anatomy, not a drawing."
+  },
+  {
+    "sport": "basketball",
+    "kind": "stadium",
+    "file": "sport-art/basketball-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. A packed indoor basketball arena with rich warm maple hardwood and tasteful warm orange reflections. On the right a fully visible professional transparent basketball backboard, orange rim and white hanging net, the rim centered at x=86%, y=39%. The hoop must be basketball-regulation height with perspective consistent with a player in the foreground. Unobstructed left and central hardwood for a player to approach and jump. Fans celebrating in the grandstands, natural flashes and bright overhead lights, no player or basketball anywhere."
+  },
+  {
+    "sport": "tennis",
+    "kind": "athlete",
+    "file": "sport-art/tennis-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same recognizable real adult athlete in every cell, same camera distance, lighting and uniform. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor or background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet if possible. Subject: tennis legend Roger Federer with recognizable face and short dark hair, classic white tennis polo and white shorts, white wristband and tennis shoes, holding a realistic black tennis racket with visible strings in the right hand. Poses: 1 ready split-step stance; 2 moving to the right to meet the ball; 3 loading a one-handed backhand with racket drawn back; 4 elegant fully extended one-handed backhand strike to the right; 5 natural backhand follow-through high and open; 6 recovering upright after the winning shot; 7 signature clenched left fist pump while holding racket in right hand; 8 arms raised in winning celebration with racket in hand. No tennis ball or net in the image, animated separately. Truly transparent alpha background.",
+    "revision_prompt": "Preserve the same eight photoreal Roger Federer poses, identity, white tennis uniform and all tennis rackets in the same order. Clean the alpha cutouts: remove the floating white grain, disconnected white patches, red/yellow flecks and background debris around the athletes. Leave only the eight clean human silhouettes with their complete rackets and shoes. Give every pose 10% transparent padding inside its own equal-size cell of the regular 4-column by 2-row grid, especially the racket in the top-right cell and heads along the top edge. Entire background truly transparent; no floor or backdrop, no labels. Do not turn this into an illustration."
+  },
+  {
+    "sport": "tennis",
+    "kind": "stadium",
+    "file": "sport-art/tennis-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. An elegant packed night-session tennis stadium with a charcoal-black hard court and subtle deep green surrounds, white court lines, premium floodlights and a bright cheering crowd in the upper grandstands. A regulation tennis net divides the near-left and far-right playing halves in three-quarter side perspective; net near x=68%, y=58%. Far-right court near x=86%, y=78% clearly open for a winning backhand landing. Sporty lime-green accents on non-branded court furniture. No players, tennis balls, words or marks."
+  },
+  {
+    "sport": "volleyball",
+    "kind": "athlete",
+    "file": "sport-art/volleyball-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same recognizable real adult athlete in every cell, same camera distance, lighting and uniform. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor or background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet if possible. Subject: Brazilian volleyball legend Giba, recognizable adult curly dark hair, athletic build, Brazil yellow number 7 volleyball jersey with green trim, blue shorts, white knee pads and indoor shoes. Poses: 1 ready low receive stance; 2 two-step attack approach moving right; 3 planting both feet and swinging arms back; 4 powerful vertical jump with right elbow cocked high for a spike; 5 right arm fully extended overhead hitting a spike to the right; 6 landing softly on bent knees; 7 joyful raised fist celebration; 8 two arms raised celebrating the winning point. No ball or net in the image, animated separately. Truly transparent alpha background."
+  },
+  {
+    "sport": "volleyball",
+    "kind": "stadium",
+    "file": "sport-art/volleyball-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. A packed indoor volleyball arena with attractive medium blue perimeter and a warm pale wood playing court. A regulation volleyball net is seen in a strong side-to-three-quarter perspective, dividing left attacking side and right receiving side; the nearest post and net top near x=68%, y=42%, with the right court floor clearly visible around x=86%, y=82% for a winning spike. White boundary lines, detailed taut net, blue poles with yellow accents. Enthusiastic human crowd celebrating. No players or ball."
+  },
+  {
+    "sport": "rugby",
+    "kind": "athlete",
+    "file": "sport-art/rugby-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same recognizable real adult athlete in every cell, same camera distance, lighting and uniform. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor or background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet if possible. Subject: rugby legend Jonah Lomu, powerful muscular Polynesian adult man with his recognizable face and close cropped hair, classic all-black New Zealand rugby jersey number 11, black shorts and socks, rugby cleats. Poses: 1 ready forward stance; 2 strong run to the right carrying a white rugby ball tucked in his left arm; 3 sprinting right with the ball tightly cradled; 4 low diving forward reach to the right extending the rugby ball for the try; 5 low crouch with right hand placing the rugby ball firmly down on the grass line, but no ground is rendered; 6 rising back to his feet after the try, empty hands; 7 powerful clenched-fist celebration; 8 triumphant raised arms facing camera. Only poses 2,3,4,5 include one held rugby ball. No posts or field. Truly transparent alpha background.",
+    "revision_prompt": "Preserve the same eight Jonah Lomu photographic poses, face, black New Zealand 11 rugby uniform and carried rugby balls, in the same order. Repair sprite layout: exactly four equal columns and two equal rows. The top-right diving athlete must be fully contained in the fourth cell, including both legs, boots, hands and rugby ball, with clear transparent padding all around, and must not overlap the neighboring running athlete. Scale that diving pose down within its cell if necessary. All other seven athletes also have transparent padding. Remove floating edge speckles. Entire image background remains genuinely transparent. No other people or background."
+  },
+  {
+    "sport": "rugby",
+    "kind": "stadium",
+    "file": "sport-art/rugby-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. An international rugby union ground at dusk with natural green turf, white try line across the right foreground around x=84%, y=84%, and tall white H-shaped rugby posts beyond it on the right. Near-black and warm dark-brown tones in the stadium structure and surrounding stands, warm amber floodlights, realistic grass remains green. Packed joyous human spectators and flags. A clear empty running lane across the center-left turf to the try line, no athletes or ball."
+  },
+  {
+    "sport": "table-tennis",
+    "kind": "athlete",
+    "file": "sport-art/table-tennis-athlete-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same recognizable real adult athlete in every cell, same camera distance, lighting and uniform. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor or background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet if possible. Subject: table-tennis legend Ma Long, recognizable Chinese adult athlete with short black hair, red China table-tennis jersey and black shorts, white indoor shoes, a realistic red-and-black table-tennis paddle held in his right hand. Poses: 1 low ready stance; 2 quick sidestep to the right; 3 loading a forehand with right arm drawn back; 4 powerful forehand stroke extended to the right at waist height; 5 complete natural forehand follow-through across the body; 6 resetting his feet after the winning point; 7 his iconic clenched-fist celebration with right-hand paddle; 8 jubilant raised arms. No ball or table in the image, animated separately. Truly transparent alpha background."
+  },
+  {
+    "sport": "table-tennis",
+    "kind": "stadium",
+    "file": "sport-art/table-tennis-stadium-v1.png",
+    "tool": "built-in image_gen",
+    "prompt": "Use case: photorealistic-natural. Asset type: wide 16:9 photographic stadium background for compositing a realistic animated athlete into a sports website. Cinematic eye-level sideline camera, professional sports photography, realistic materials and scale, crisp playing surface in foreground, full cheering human crowd with raised arms and flags in the upper stands, dramatic arena lights. A genuinely photographed-looking environment, not a game render or drawing. The playing area is EMPTY: no athletes, no ball, no graphics, no text, no readable sponsor signs, no watermarks. Leave the central-left playing area unobstructed for an animated athlete. The finishing target is on the far RIGHT of the composition, around 86% image width. Wide landscape 16:9, ideally 1600x900 or matching ratio. A packed professional indoor table-tennis arena with charcoal black flooring, tasteful warm white and mandarin-orange accent lighting, a realistic blue tournament table across the central and right foreground. Camera is low three-quarter side view looking along the table from near-left end to far-right end. The near playing end around x=48%, y=78%, center net around x=69%, y=62%, far-right table end around x=88%, y=60%. Real white table-edge lines and fine taut net. Leave open space left of the table for an athlete. Human spectators in stands cheering with raised arms. No athletes, paddles or balls."
+  },
+  {
+    "sport": "tennis",
+    "kind": "opponent",
+    "file": "sport-art/tennis-athlete-v1.png (rows 3-4)",
+    "tool": "built-in image_gen (Codex CLI), 2026-11-18",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic poses arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row. Same adult male professional tennis player in every cell (a generic athlete, not a real or famous person), seen FROM BEHIND, back to the camera, as a TV broadcast camera behind the near baseline sees the near-side player; same camera distance, lighting and outfit. Navy blue tennis shirt, white shorts, white cap, tennis shoes, black racket in right hand. Generous transparent padding in every cell; entire head, hands, racket and shoes inside its own cell. No captions, no grid lines, no watermarks, no floor, no shadow, no background. Real skin, muscles and fabric; never robots, mannequins, cartoons or game renders. Landscape 2:1 sheet. Poses (all from behind): 1 ready stance knees bent; 2 split step slightly airborne; 3 forehand serve-return backswing; 4 forehand strike; 5 forehand follow-through; 6 lunging to his left reaching for a ball and missing; 7 standing watching the ball pass, hands on hips; 8 walking back slowly, head down. No tennis ball or net. Truly transparent alpha background.",
+    "post": "alpha < 60 dropped (130 for tennis), small/edge fragments removed per cell, each cell padded to a square and placed in rows 3-4 under the legend's original 8 poses"
+  },
+  {
+    "sport": "table-tennis",
+    "kind": "opponent",
+    "file": "sport-art/table-tennis-athlete-v1.png (rows 3-4)",
+    "tool": "built-in image_gen (Codex CLI), 2026-11-18",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic figures arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row, one figure per cell. All figures are generic adult professional athletes (not real or famous people, no recognizable faces of celebrities), same camera distance and soft arena lighting in every cell. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no numbers on the grid, no grid lines, no watermarks, no floor, no cast shadow, no background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. No logos or sponsor marks. Landscape 2:1 sheet. Truly transparent alpha background. Subject: the SAME generic male table tennis player in every cell, seen FROM BEHIND (back to the camera, as a broadcast camera behind his end of the table sees him), short black hair, plain royal blue short-sleeve playing shirt, black shorts, white socks, indoor shoes, red-rubber table tennis paddle in his right hand. Poses (all from behind, slightly three-quarter so the paddle is visible): 1 low ready stance knees bent, paddle in front; 2 short serve with left hand tossing (no ball drawn); 3 forehand topspin backswing, paddle low to his right; 4 forehand topspin contact, arm extended forward; 5 forehand follow-through, paddle high near his head; 6 lunging far to his left reaching with backhand and missing, off balance; 7 standing upright looking down, hands on hips; 8 walking away slowly to the left, paddle hanging. No ball, no table, no net.",
+    "post": "alpha < 60 dropped (130 for tennis), small/edge fragments removed per cell, each cell padded to a square and placed in rows 3-4 under the legend's original 8 poses"
+  },
+  {
+    "sport": "basketball",
+    "kind": "team",
+    "file": "sport-art/basketball-athlete-v1.png (rows 3-4)",
+    "tool": "built-in image_gen (Codex CLI), 2026-11-18",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic figures arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row, one figure per cell. All figures are generic adult professional athletes (not real or famous people, no recognizable faces of celebrities), same camera distance and soft arena lighting in every cell. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no numbers on the grid, no grid lines, no watermarks, no floor, no cast shadow, no background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. No logos or sponsor marks. Landscape 2:1 sheet. Truly transparent alpha background. Subject: four different generic basketball players, two poses each. Cells 1\u20132: TEAMMATE A, tall athlete in a plain red basketball jersey and red shorts with white trim, facing the camera: 1 running forward on the wing, 2 both arms raised celebrating. Cells 3\u20134: TEAMMATE B, different face and hair, same plain red jersey and shorts, facing camera three-quarter: 3 jogging and pointing forward, 4 clapping hands celebrating. Cells 5\u20136: DEFENDER C in a plain white basketball jersey and white shorts with navy trim, seen from behind three-quarter (back mostly to camera): 5 low defensive stance arms wide, 6 jumping vertically with right arm fully raised high trying to block a shot. Cells 7\u20138: DEFENDER D, different build, same white kit, seen from behind three-quarter: 7 backpedaling in defense, 8 standing with hands on head in disbelief. No basketball in the image.",
+    "post": "alpha < 60 dropped (130 for tennis), small/edge fragments removed per cell, each cell padded to a square and placed in rows 3-4 under the legend's original 8 poses"
+  },
+  {
+    "sport": "volleyball",
+    "kind": "team",
+    "file": "sport-art/volleyball-athlete-v1.png (rows 3-4)",
+    "tool": "built-in image_gen (Codex CLI), 2026-11-18",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic figures arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row, one figure per cell. All figures are generic adult professional athletes (not real or famous people, no recognizable faces of celebrities), same camera distance and soft arena lighting in every cell. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no numbers on the grid, no grid lines, no watermarks, no floor, no cast shadow, no background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. No logos or sponsor marks. Landscape 2:1 sheet. Truly transparent alpha background. Subject: four different generic indoor volleyball players, two poses each. Cells 1\u20132: SETTER in a plain yellow volleyball jersey with green trim and blue shorts, knee pads, facing the camera: 1 ready stance, 2 setting the ball with both hands above forehead (no ball drawn). Cells 3\u20134: TEAMMATE in the same plain yellow jersey and blue shorts, facing the camera: 3 low defensive ready crouch, 4 jumping with both fists up celebrating. Cells 5\u20136: BLOCKER A in a plain royal blue jersey and white shorts, seen FROM BEHIND (back to camera): 5 standing ready at the net with hands at shoulder height, 6 jumping high to block with both arms fully extended straight up. Cells 7\u20138: BLOCKER B, different build, same blue jersey and white shorts, seen FROM BEHIND: 7 standing ready hands up, 8 jumping block with both arms raised. No ball, no net.",
+    "post": "alpha < 60 dropped (130 for tennis), small/edge fragments removed per cell, each cell padded to a square and placed in rows 3-4 under the legend's original 8 poses"
+  },
+  {
+    "sport": "rugby",
+    "kind": "team",
+    "file": "sport-art/rugby-athlete-v1.png (rows 3-4)",
+    "tool": "built-in image_gen (Codex CLI), 2026-11-18",
+    "prompt": "Use case: photorealistic-natural. Asset type: one transparent animation sprite sheet for a sports website. Exactly EIGHT full-body photographic figures arranged as a perfectly regular 4-column, 2-row grid, read left to right then next row, one figure per cell. All figures are generic adult professional athletes (not real or famous people, no recognizable faces of celebrities), same camera distance and soft arena lighting in every cell. Generous transparent padding in every cell; entire head, hands, equipment and shoes inside its own cell. No captions, no numbers on the grid, no grid lines, no watermarks, no floor, no cast shadow, no background. Real skin, muscles and jersey fabric; never robots, mannequins, cartoons or game renders. No logos or sponsor marks. Landscape 2:1 sheet. Truly transparent alpha background. Subject: four different generic rugby union players, two poses each, all full body with boots. Cells 1\u20132: SUPPORT RUNNER in a plain all-black rugby jersey, black shorts and black socks (no emblems), three-quarter facing the camera: 1 sprinting toward the right in support, 2 both arms raised celebrating a try. Cells 3\u20134: SECOND SUPPORT RUNNER, different build, same plain black kit: 3 running toward the right, 4 clapping and shouting celebrating. Cells 5\u20136: DEFENDER C in a plain red-and-white hooped rugby jersey, white shorts and red socks, seen three-quarter from behind (back mostly to the camera): 5 sprinting to the right chasing, 6 diving horizontally forward to the right with arms outstretched making a tackle attempt, body fully airborne. Cells 7\u20138: DEFENDER D, different build, same red-and-white hooped kit: 7 running across to the right, 8 lying on the grass face down after a missed tackle. No rugby ball in the image.",
+    "post": "alpha < 60 dropped (130 for tennis), small/edge fragments removed per cell, each cell padded to a square and placed in rows 3-4 under the legend's original 8 poses"
+  },
+  {
+    "sport": "volleyball",
+    "kind": "blocker-reactions",
+    "file": "sport-art/volleyball-athlete-v1.png (cells 14-15)",
+    "tool": "Codex built-in image generation",
+    "prompt": "Exactly FOUR full-body photographic poses in a 4x1 grid of the SAME generic adult male volleyball player as the reference bottom row (royal blue shirt, white shorts, black knee pads, white shoes), seen FROM BEHIND: 1 just landed looking down-left; 2 hands on hips, head down; 3 hands on head; 4 walking away. Transparent background, no floor, shadow, ball, net or text. Poses 2 and 3 were used."
+  },
+  {
+    "sport": "basketball",
+    "kind": "defender-row5",
+    "file": "sport-art/basketball-athlete-v1.png (cells 16-19)",
+    "tool": "Codex built-in image generation",
+    "prompt": "FOUR poses of the SAME generic defender as the reference (dark skin, white jersey/shorts with navy trim, grey sneakers), seen FROM BEHIND: low defensive stance arms spread; slide step right; off balance after a crossover; jogging away toward the basket. Transparent background."
+  },
+  {
+    "sport": "rugby",
+    "kind": "tackler-row5",
+    "file": "sport-art/rugby-athlete-v1.png (cells 16-19)",
+    "tool": "Codex built-in image generation",
+    "prompt": "FOUR poses of the SAME generic player as the reference dive (dark brown hair, red-and-white hooped jersey, white shorts, red socks): lying face down after a missed dive; pushing up; kneeling in frustration; standing hands on hips. Transparent background."
+  },
+  {
+    "sport": "basketball",
+    "kind": "help-defender-row6",
+    "file": "sport-art/basketball-athlete-v1.png (cells 20-23)",
+    "tool": "Codex built-in image generation",
+    "prompt": "FOUR poses of the SAME generic light-skinned defender as the reference (white jersey/shorts with navy trim), seen FROM BEHIND: just landed after contesting; hands on hips; hand on head; walking away. Transparent background."
+  },
+  {
+    "sport": "rugby",
+    "kind": "faller-row6",
+    "file": "sport-art/rugby-athlete-v1.png (cells 20-23)",
+    "tool": "Codex built-in image generation",
+    "prompt": "FOUR poses of the SAME generic ginger-haired player as the reference (red-and-white hoops): pushing up from the ground; kneeling; standing hands on hips; walking right. Transparent background."
+  },
+  {
+    "sport": "basketball",
+    "kind": "generic-hero",
+    "file": "sport-art/basketball-athlete-v1.png (rows 1-2, cells 0-7)",
+    "tool": "Codex built-in image generation, 2026-11-24",
+    "prompt": "Eight-pose 4x2 transparent sheet of a GENERIC fictional athlete (must not resemble any real or famous player; no real team names, logos or sponsor marks), same poses and order as the earlier hero sheet. Replaces the real-athlete tribute at the user's request (2026-11-24)."
+  },
+  {
+    "sport": "tennis",
+    "kind": "generic-hero",
+    "file": "sport-art/tennis-athlete-v1.png (rows 1-2, cells 0-7)",
+    "tool": "Codex built-in image generation, 2026-11-24",
+    "prompt": "Eight-pose 4x2 transparent sheet of a GENERIC fictional athlete (must not resemble any real or famous player; no real team names, logos or sponsor marks), same poses and order as the earlier hero sheet. Replaces the real-athlete tribute at the user's request (2026-11-24)."
+  },
+  {
+    "sport": "volleyball",
+    "kind": "generic-hero",
+    "file": "sport-art/volleyball-athlete-v1.png (rows 1-2, cells 0-7)",
+    "tool": "Codex built-in image generation, 2026-11-24",
+    "prompt": "Eight-pose 4x2 transparent sheet of a GENERIC fictional athlete (must not resemble any real or famous player; no real team names, logos or sponsor marks), same poses and order as the earlier hero sheet. Replaces the real-athlete tribute at the user's request (2026-11-24)."
+  }
+]

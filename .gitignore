@@ -20,3 +20,10 @@ data/active_model.json
 data/backups/
 data/live/
 data/evaluations/
+
+data/sports/
+data/goals/
+data/research/nhl_plateau/vendor/
+
+# Private runtime data, logs, backups, research and deployment bundles never go to the repository.
+data/*

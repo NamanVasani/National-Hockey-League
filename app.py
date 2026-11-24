@@ -16,28 +16,34 @@ import tempfile
 import threading
 import time
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
 import joblib
 import pandas as pd
 
 import auth
+from sports import SPORTS, SportsHub, selection
+from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
+from html import escape
 from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
                         refresh_completed_games as refresh_live_model)
 from NHL import (assemble_dataset, build_goalie_features, build_team_features, load_and_clean,
-                 predict_matchup, train_and_evaluate)
+                 predict_matchup, train_and_evaluate, promotion_quality)
 from update_data import (current_season, fetch_schedule, fetch_scores, fetch_standings,
                          fetch_team_schedule, fetch_season_games, validate_season,
-                         update, atomic_csv, atomic_json)
+                         update, atomic_csv, atomic_json, PREGAME_STATES)
+from update_data import fetch_json, WEB_API_BASE
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / 'web'
+SPORT_FILMS = ()  # video films removed (2026-11-24): every sport uses its live canvas animation
 MAX_REQUEST_BYTES = 8 * 1024
 MAX_FUTURE_DAYS = 365
 SCHEDULE_CACHE_SECONDS = 60
@@ -67,7 +73,23 @@ def final_game_winner(game):
     return home['abbrev'] if scores[1] > scores[0] else away['abbrev']
 
 
+def recorded_predictions(payload):
+    """Join frozen picks onto results without recreating historical forecasts."""
+    snapshots = {row['game_id']: row for row in auth.prediction_history(None)}
+    games = []
+    for game in payload['games']:
+        snapshot = snapshots.get(game['game_id'])
+        eligible = snapshot and snapshot['captured_state'] == 'FUT' and not snapshot['excluded_from_performance']
+        result = ('not_scored' if not eligible else 'pending' if snapshot['correct'] is None else
+                  'true' if snapshot['correct'] else 'false')
+        games.append({**game, 'pregame': snapshot if snapshot and snapshot['captured_state'] == 'FUT' else None,
+                      'pregame_result': result})
+    return {**payload, 'games': games}
+
+
 PAGE_ROUTES = {
+    '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
+    '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
     '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
     '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
     '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
@@ -75,13 +97,50 @@ PAGE_ROUTES = {
     '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
     '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
     '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
+    '/model': ('model', 'Model & data', 'Behind the prediction', 'The model, its historical check, and the data behind this sport.'),
     '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
 }
 
 
-def render_page(path):
+def sport_return_destination(value):
+    if not isinstance(value, str) or len(value) > 1000 or '\\' in value or any(ord(c) < 32 for c in value):
+        return None
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        return None
+    query = parse_qs(parsed.query)
+    if parsed.scheme or parsed.netloc or parsed.fragment or parsed.path not in PAGE_ROUTES:
+        return None
+    if set(query) - {'sport', 'competition', 'day', 'team', 'season'} or any(len(v) != 1 for v in query.values()):
+        return None
+    sport = query.get('sport', [None])[0]
+    if sport not in SPORTS or sport == 'nhl':
+        return None
+    if 'competition' in query and query['competition'][0] not in ('auto', *dict(SPORTS[sport]['competitions'])):
+        return None
+    if 'team' in query and not re.fullmatch(r'[A-Za-z0-9_-]{1,50}', query['team'][0]):
+        return None
+    if 'season' in query and not re.fullmatch(r'20\d{2}', query['season'][0]):
+        return None
+    if 'day' in query:
+        try:
+            date.fromisoformat(query['day'][0])
+        except ValueError:
+            return None
+    return parsed.path + '?' + urlencode({key: value[0] for key, value in query.items()})
+
+
+def render_page(path, sport='nhl', competition=None, automatic=False, current=None):
+    config, competition = selection(sport, competition)
     key, title, heading, description = PAGE_ROUTES[path]
     html = (WEB_DIR / 'index.html').read_text(encoding='utf-8')
+    fixed_goals = sport == 'nhl' and key in ('goal-prediction', 'goal-performance') and (PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
+    if fixed_goals:
+        from nhl_fixed_pair import page_html
+        html = re.sub(r'<!-- page:' + key + r' -->(.*?)<!-- /page -->',
+                      lambda match: '<!-- page:' + key + ' -->' + page_html() + '<!-- /page -->', html, flags=re.S)
+        heading, description = ('Goal predictions' if key == 'goal-prediction' else 'Goal prediction performance'), ''
     html = re.sub(r'<!-- page:([a-z-]+) -->(.*?)<!-- /page -->',
                   lambda match: match[2] if match[1] == key else '', html, flags=re.S)
     for placeholder, value in {'PAGE_KEY': key, 'PAGE_TITLE': title,
@@ -90,6 +149,127 @@ def render_page(path):
         html = html.replace('{{' + placeholder + '}}', value)
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
+    options = ''.join(f'<a href="{path}?sport={key}" aria-checked="{str(key == sport).lower()}"><span>{escape(meta["name"])}</span><small>{"Selected" if key == sport else "Switch sport"}</small></a>' for key, meta in SPORTS.items())
+    switch = f'<details class="sport-menu"><summary aria-label="Choose sport"><img src="/sport-icons/{sport}.svg" alt=""><strong>{escape(config["name"])}</strong><span aria-hidden="true">⌄</span></summary><div class="sport-options" aria-label="Sports">{options}</div></details>'
+    choices = ''.join(f'<option value="{escape(code)}" {"selected" if code == competition and not automatic else ""}>{escape(label)}</option>' for code, label in config['competitions'])
+    if sport != 'nhl':
+        automatic_label = "Automatic · " + dict(config["competitions"])[competition] if automatic else "Current competition · automatic"
+        choices = f'<option value="auto" {"selected" if automatic else ""}>{escape(automatic_label)}</option>' + choices
+    note = f'<p id="current-competition-note" class="current-competition-note" role="status">{escape((current or {}).get("message", "Finding the current competition…"))}</p>' if automatic and sport != 'nhl' else ''
+    selector = f'<label class="competition-control"><span>Competition</span><select id="competition-switch" aria-label="Choose competition">{choices}</select>{note}</label>' if sport != 'nhl' else ''
+    html = html.replace('{{SPORT_SWITCH}}', switch).replace('{{COMPETITION_SWITCH}}', selector)
+    html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
+    html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
+    if sport != 'nhl':
+        html = html.replace('/app.js', '/sport-app.js').replace('/motion.js', '/sport-motion.js')
+        html = html.replace('<div id="prediction-games"', '<div id="prediction-coverage" class="message" role="status" aria-live="polite"></div><div id="prediction-games"')
+        html = html.replace('/sport-ui.js?v=2', '/sport-ui.js?v=7').replace('/sports.css?v=1', '/sports.css?v=5').replace('/sport-app.js?v=multisport-2', '/sport-app.js?v=multisport-6')
+        html = html.replace('<div id="score-history"', '<div id="sport-performance-evidence" class="sport-performance-evidence" aria-live="polite"></div><div id="score-history"')
+        html = html.replace('/sport-motion.js?v=multisport-1', '/sport-motion.js?v=human-v1')
+        if sport == 'football':
+            html = html.replace('/sport-motion.js?v=human-v1', '/football-motion.js?v=turf-human-3')
+            html = html.replace('</head>', '<link rel="stylesheet" href="/football-story.css?v=1"></head>')
+            html = html.replace('<div class="arena-progress"', '<div class="football-outro" aria-hidden="true"><img src="/sport-icons/football.svg" alt=""><strong>ICEEDGE</strong><span>FOOTBALL</span><small>READ THE MOMENT</small></div><div class="arena-progress"')
+        if (key == 'dashboard' and sport in SPORT_FILMS
+                and all((WEB_DIR / 'sport-films' / f'{sport}.{suffix}').is_file() for suffix in ('mp4', 'jpg'))):
+            film_version = (WEB_DIR / 'sport-films' / f'{sport}.mp4').stat().st_mtime_ns
+            film = (f'<section class="sport-film-stage panel" aria-label="{escape(config["name"])} cinematic">'
+                    f'<video id="sport-film" controls muted loop playsinline preload="metadata" '
+                    f'poster="/sport-films/{sport}.jpg" aria-label="Six-second {escape(config["name"])} animation">'
+                    f'<source src="/sport-films/{sport}.mp4?v={film_version}" type="video/mp4"></video>'
+                    '<p class="sport-film-caption">AI-generated sports animation · not live match footage</p></section>')
+            html = re.sub(r'<section class="arena-stage".*?</section>', film, html, count=1, flags=re.S)
+            html = re.sub(r'/football-motion.js\?[^"\s]+|/sport-motion.js\?[^"\s]+', '/sport-video.js?v=1', html)
+        # No animation on the football, basketball, tennis and volleyball dashboards (user request 2026-11-24):
+        # drop the scene, its script, its stylesheet and the pause button. NHL keeps its animation.
+        board = ('<section class="live-center panel" aria-labelledby="today-title">'
+                 '<div class="section-head"><div><p class="section-kicker">Today at a glance</p><h2 id="today-title">Today’s games &amp; picks</h2></div>'
+                 '<a class="module-inline-link" href="/goal-prediction">Score picks ↗</a></div>'
+                 '<p class="archive-intro">Every game today with our predicted winner, win chance and the live score. Updates every 30 seconds.</p>'
+                 '<label class="live-date-picker"><span>Game day</span><input id="live-date" type="date" aria-label="Dashboard game day"></label>'
+                 '<div id="live-message" class="message" role="status" aria-live="polite"></div>'
+                 '<div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="live-updated">Connecting…</strong></div>'
+                 '<div id="prediction-games" class="live-games"></div></section>') if key == 'dashboard' else ''
+        html = re.sub(r'<section class="arena-stage".*?</section>\s*', lambda _: board, html, count=1, flags=re.S)
+        html = re.sub(r'<script src="/(?:sport|football)-motion\.js\?[^"]*" defer></script>\s*', '', html)
+        html = html.replace('<link rel="stylesheet" href="/football-story.css?v=1">', '')
+        html = re.sub(r'<button id="motion-toggle"[^>]*>[^<]*</button>\s*', '', html)
+        html = html.replace('/iceedge-mark.svg', f'/sport-icons/{sport}.svg')
+        replacements = {
+            'Original animation · not a live match or prediction': 'Generic animated scene · not match footage or a prediction',
+            'Your edge on the ice.': config['tagline'],
+            'Live NHL intelligence': config['name'] + ' intelligence',
+            '32 verified clubs': 'Competition participants',
+            'Official league feed': 'Public score feed',
+            'Live score + win probability': 'Live scores · pregame probabilities',
+            'Find an NHL team': 'Find a ' + config['noun'],
+            'Open Live Matches for the latest score and goal updates.': 'Open Live Scores for the latest match updates.',
+            'NHL MATCH CENTER': config['name'].upper() + ' MATCH CENTER',
+            'NHL game center': config['name'] + ' match center', 'IceEdge NHL': 'IceEdge ' + config['name'],
+            'Your hockey, all here': 'Your ' + config['name'].lower() + ', all here',
+            'Global hockey intelligence': config['name'] + ' intelligence',
+            'Connected to the ice': 'Connected to the game', 'From the ice': 'From the game',
+            'Hockey fan': config['name'] + ' fan', 'Your secure hockey dashboard.': 'Your secure sports dashboard.',
+            'THE RINK WAKES': config['surface'].upper() + ' IN MOTION',
+            'The rink<br><em>comes alive.</em>': config['story'].replace(' comes ', '<br><em>comes ') + '</em>',
+            'A player. A puck. One clean shot.': config['action'], 'The rink wakes': config['story'],
+            'Live scores · automatic updates': 'Scores · fixtures · predictions',
+            'NHL game day': 'Match day · UTC', 'upcoming NHL fixtures': 'upcoming ' + config['name'].lower() + ' fixtures',
+            'Live NHL pregame win probabilities powered by official NHL data.': config['name'] + ' scores, fixtures and match probabilities.',
+            'Hockey analytics': config['name'] + ' analytics', 'NHL PREGAME INTELLIGENCE': config['name'].upper() + ' MATCH INTELLIGENCE',
+            'Full seasons · from 2025–26': 'Recorded competition history', 'Choose an NHL season': 'Choose an archive year',
+            'All matches for the selected NHL season': 'All recorded matches for the selected competition year',
+            'Official fixtures': 'Competition fixtures', 'Official feed': 'Match feed', 'Teams verified': 'Competition participants',
+            'Goals on the board': 'Sets on the board' if sport in ('tennis', 'volleyball', 'table-tennis') else 'Points on the board' if sport in ('basketball', 'rugby') else 'Goals on the board',
+            'Today’s pregame picks stay recorded. In-game estimates update as the match changes. Future-day picks are not shown early.': 'Pregame picks are frozen before play. Final results are scored only against recorded picks. Live prediction models are evaluated separately.',
+            'Choose a season to see all matches played—preseason, regular season and playoffs. Every team, score and win or loss, with the newest game days first.': 'Choose a year to explore completed matches available in this competition’s collected history. Coverage follows the connected source.',
+            'Team records & standings': 'Recorded team results',
+            'Performance since ' + auth.PERFORMANCE_START_DATE + ', when the model changed.': 'Performance of predictions recorded before play in this competition.',
+        }
+        if sport == 'football':
+            replacements['Original animation · not a live match or prediction'] = '3D animated scene · generic players · not a live match'
+        if config['noun'] == 'player':
+            replacements.update({'Will my team win?': 'Will my player win?', 'Will My Team Win?': 'Will My Player Win?',
+                'Team records': 'Player records', 'team records': 'player records', 'Team Records': 'Player Records',
+                'Your team, in focus': 'Your player, in focus', 'Your club, in focus': 'Your player, in focus',
+                'Recent club form': 'Recent player form', 'Choose club': 'Choose player',
+                'Away club': 'Player 1', 'Home club': 'Player 2', 'Find your team': 'Find your player',
+                'Find an NHL team': 'Find a player', 'Recorded team results': 'Recorded player results',
+                'favourite team': 'favourite player'})
+        for old, new in replacements.items():
+            html = html.replace(old, new)
+        # No Dashboard page for football, basketball, tennis and volleyball (user request 2026-11-24): drop its menu
+        # entry and send the logo links to Live scores. NHL is unchanged.
+        html = re.sub(r'\s*<a href="/" data-nav[^>]*>.*?</a>', '', html, count=1, flags=re.S)
+        html = html.replace('class="sidebar-brand" href="/"', 'class="sidebar-brand" href="/live"').replace('class="brand" href="/"', 'class="brand" href="/live"')
+        html = re.sub(r'href="(/(?:live|predictions|my-team|schedule|performance|archive|teams|model|goal-prediction|goal-performance)?)"',
+                      lambda match: f'href="{match[1]}?sport={sport}&amp;competition={"auto" if automatic else competition}"', html)
+    if key in ('goal-prediction', 'goal-performance'):
+        if key == 'goal-performance' and sport == 'nhl':
+            html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
+                '<option value="goal-count" selected>Archived whole-goal estimates</option>')
+            html = html.replace('data-page="goal-performance"',
+                f'data-page="goal-performance" data-goal-tracking-start="{NHL_GOAL_PERFORMANCE_START}"')
+            html = html.replace('aria-label="Goal performance match day" required',
+                f'aria-label="Goal performance match day" min="{NHL_GOAL_PERFORMANCE_START}" required')
+            html = html.replace('Historical model check', 'Exact-score policy and archived results')
+            html = html.replace('Exact-score results for pregame and genuinely observed live forecasts.',
+                'Strict exact-score model status and preserved earlier goal-count results.')
+        if sport == 'nhl':
+            html = html.replace('Live goal & point predictions', 'Live goal predictions')
+            html = html.replace('<p class="archive-intro">',
+                '<section id="goal-trial" class="daily-score-wrap" aria-label="Experimental five-hour trial" aria-live="polite"></section><p class="archive-intro">', 1)
+            html = html.replace('Your teams. One predicted final score. Follow live matches as the score changes.',
+                'Exact-score forecasts require verified player inputs and a validated model.')
+            html = html.replace('Integer final-score predictions for actual fixtures, updated with the live game.',
+                'Verified player inputs, exact-score probability and expected goal error.')
+        html = re.sub(r'<script src="/(?:app|sport-app)\.js[^"\s]*" defer></script>',
+                      '<script src="/goal-app.js?v=19" defer></script>', html)
+        html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
+        html = html.replace('<span>Match day</span>', '<span>' + ('NHL game day · New York' if sport == 'nhl' else 'Match day · UTC') + '</span>')
+    if fixed_goals:
+        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=1')
+        html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
 
 
@@ -189,6 +369,7 @@ class Predictor:
         model_path = local_path(model_path, 'Model path')
         bundle, self.model_sha256 = verified_model_bundle(model_path)
         game, teams, goalies, team_info = load_and_clean(data_dir)
+        self.home_prior = float(teams.loc[teams['HoA'] == 'home', 'won'].mean())
         self.data_dir, self.model_path = data_dir, model_path
         self.game_ids = set(game['game_id'].astype(int))
         self.game_count = len(self.game_ids)
@@ -238,8 +419,12 @@ class Predictor:
         self._scores_cache = {}
         self._fixture_cache = {}
         self._cache_lock = threading.Lock()
-        self._feed_lock = threading.RLock()
+        self._feed_lock = defaultdict(threading.RLock)
         self._feed_retry = {}
+        self._input_checked = {}
+        self._input_failures = set()
+        self._quality_checked = None
+        self.data_quality_status = None
 
     def _shared_feed(self, name, key, lifetime, refresh):
         cache = getattr(self, name)
@@ -254,9 +439,11 @@ class Predictor:
                 if cached and now - cached[0] <= max(lifetime, 60):
                     return cached[1]
                 raise RuntimeError(retry[1])
-        # A slow refresh occupies one caller; other viewers can use recent observed data.
+        # A slow historical feed must not block a different date's live refresh.
+        with self._cache_lock:
+            feed_lock = self._feed_lock[retry_key]
         recent = cached and now - cached[0] <= max(lifetime, 60)
-        if not self._feed_lock.acquire(blocking=not bool(recent)):
+        if not feed_lock.acquire(blocking=not bool(recent)):
             return cached[1]
         try:
             now = time.monotonic()
@@ -288,7 +475,7 @@ class Predictor:
                 self._feed_retry.pop(retry_key, None)
             return value
         finally:
-            self._feed_lock.release()
+            feed_lock.release()
 
     def predict(self, home, away, game_date):
         home, away = str(home).upper(), str(away).upper()
@@ -320,8 +507,6 @@ class Predictor:
 
     def scheduled_predictions(self, game_date, refresh_snapshots=False):
         scheduled = parse_live_date(game_date)
-        if (scheduled - self.data_cutoff).days > 3:
-            raise ValueError('Live data is stale for this date. Run update_data.py and retrain first.')
         cache_key = scheduled.isoformat()
         now = time.monotonic()
         with self._cache_lock:
@@ -329,20 +514,31 @@ class Predictor:
             if cached and not refresh_snapshots and now - cached[0] < SCHEDULE_CACHE_SECONDS:
                 return cached[1]
         predictions = []
+        failed = False
         for game in fetch_schedule(scheduled):
             if pd.Timestamp(game['startTimeUTC']) <= pd.Timestamp.now(tz='UTC'):
                 continue
-            prediction = self.predict(
-                game['homeTeam']['abbrev'], game['awayTeam']['abbrev'], scheduled.isoformat())
+            auth.record_reference(game['id'], {'start_time_utc': game['startTimeUTC']},
+                                  self.home_prior, 'fixed_home_prior_v1')
+            try:
+                prediction = self.predict(
+                    game['homeTeam']['abbrev'], game['awayTeam']['abbrev'], scheduled.isoformat())
+            except (RuntimeError, ValueError):
+                failed = True
+                logging.getLogger(__name__).exception('Pregame prediction for %s will retry', game['id'])
+                continue
             prediction.update({'game_id': int(game['id']),
                                'start_time_utc': str(game['startTimeUTC'])})
+            # Inference can cross puck drop; never freeze or refresh a pick after start.
+            if pd.Timestamp(game['startTimeUTC']) <= pd.Timestamp.now(tz='UTC'):
+                continue
             if refresh_snapshots:
                 auth.refresh_pending_prediction(game['id'], prediction)
             else:
                 auth.record_prediction(game['id'], prediction, 'FUT')
             predictions.append(prediction)
         with self._cache_lock:
-            self._schedule_cache = {cache_key: (now, predictions)}
+            self._schedule_cache = {} if failed else {cache_key: (now, predictions)}
         return predictions
 
     def scoreboard(self, game_date):
@@ -370,6 +566,7 @@ class Predictor:
                 clock = game.get('clock') or {}
                 goals = game.get('goals') or []
                 goal = goals[-1] if goals else None
+                schedule_confirmed = game.get('gameScheduleState', 'OK') == 'OK'
                 def team_name(team):
                     place = (team.get('placeName') or {}).get('default', '')
                     common = (team.get('commonName') or team.get('name') or {}).get('default', '')
@@ -379,10 +576,14 @@ class Predictor:
                     'game_id': int(game['id']), 'game_date': game.get('gameDate', scheduled.isoformat()),
                     'game_type': {1: 'Preseason', 2: 'Regular season', 3: 'Playoffs'}[game['gameType']],
                     'state': 'OFF' if final else game['gameState'],
+                    'time_confirmed': schedule_confirmed, 'model_eligible': schedule_confirmed,
+                    'exclusion_reason': None if schedule_confirmed else 'Official schedule is postponed or unconfirmed.',
                     'away': away['abbrev'], 'home': home['abbrev'],
                     'away_name': team_name(away), 'home_name': team_name(home),
                     'away_score': int(away.get('score') or 0), 'home_score': int(home.get('score') or 0),
                     'start_time_utc': str(game['startTimeUTC']),
+                    'season': int(game['season']) if game.get('season') is not None else current_season(scheduled),
+                    'neutral': game.get('neutralSite') if isinstance(game.get('neutralSite'), bool) else None,
                     'period': int(game.get('period') or 0),
                     'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
                     'clock': str(clock.get('timeRemaining') or ''),
@@ -394,6 +595,23 @@ class Predictor:
                 })
             return games
         return self._shared_feed('_fixture_cache', key, LIVE_CACHE_SECONDS if live else SCHEDULE_CACHE_SECONDS, refresh)
+
+    def fixtures_with_freshness(self, game_date):
+        games = self.fixtures(game_date, live=True)
+        key = (str(game_date), True)
+        with self._cache_lock:
+            cached = self._fixture_cache.get(key)
+            pending = (self._feed_lock[('_fixture_cache', key)]
+                       if cached and time.monotonic()-cached[0] >= LIVE_CACHE_SECONDS else None)
+        if pending is not None:
+            # Capture checks must await an in-flight refresh, not its older UI fallback.
+            with pending:
+                pass
+            games = self.fixtures(game_date, live=True)
+        with self._cache_lock:
+            cached = self._fixture_cache.get(key)
+            stale = cached is None or time.monotonic() - cached[0] >= LIVE_CACHE_SECONDS
+        return games, stale
 
     def live_predictions(self, game_date, forecasts_ready=True):
         scheduled = date.fromisoformat(str(game_date))
@@ -408,31 +626,48 @@ class Predictor:
             source_fresh = observed is None or time.monotonic() - observed[0] < LIVE_CACHE_SECONDS
             for game in source:
                 away, home = game['awayTeam'], game['homeTeam']
-                state = 'OFF' if game['gameState'] in FINAL_STATES else game['gameState']
+                state = ('OFF' if game['gameState'] in FINAL_STATES else
+                         'FUT' if game['gameState'] in PREGAME_STATES else game['gameState'])
                 if state == 'OFF' and final_game_winner(game) is None:
                     raise RuntimeError('Official final scores are temporarily incomplete. Retry shortly.')
-                if state == 'FUT' and not forecasts_ready:
+                snapshot = auth.prediction_snapshot(game['id'])
+                prediction_error = ''
+                retryable = state == 'FUT' and pd.Timestamp(game['startTimeUTC']) > pd.Timestamp.now(tz='UTC')
+                if not snapshot and forecasts_ready and retryable:
+                    try:
+                        prediction = self.predict(home['abbrev'], away['abbrev'], today.isoformat())
+                        prediction['game_date'] = game['gameDate']
+                        prediction['start_time_utc'] = game['startTimeUTC']
+                        if pd.Timestamp(game['startTimeUTC']) > pd.Timestamp.now(tz='UTC'):
+                            snapshot = auth.record_prediction(game['id'], prediction, 'FUT')
+                        else:
+                            retryable = False
+                    except (RuntimeError, ValueError) as error:
+                        prediction_error = str(error)
+                        logging.getLogger(__name__).warning('Prediction %s unavailable: %s', game['id'], error)
+                recorded = snapshot and snapshot['captured_state'] == 'FUT' and not snapshot['excluded_from_performance']
+                if not recorded:
+                    retryable = retryable and snapshot is None
+                    if snapshot and state == 'OFF':
+                        auth.finalize_prediction(game['id'], final_game_winner(game))
                     games.append({
                         'game_id': int(game['id']), 'game_date': str(game['gameDate']), 'state': state,
                         'start_time_utc': str(game['startTimeUTC']), 'home': home['abbrev'],
                         'away': away['abbrev'], 'home_name': self.names[home['abbrev']],
-                        'away_name': self.names[away['abbrev']], 'away_score': 0, 'home_score': 0,
-                        'forecasts_ready': False, 'pregame_result': 'pending',
+                        'away_name': self.names[away['abbrev']],
+                        'away_score': int(away.get('score') or 0), 'home_score': int(home.get('score') or 0),
+                        'forecasts_ready': False, 'pregame_recorded': False,
+                        'prediction_retryable': bool(retryable),
+                        'prediction_error': prediction_error or ('Pregame forecast is being prepared; automatic retry is active.'
+                            if retryable else 'No pregame prediction was recorded before start. Official results are retained for learning.'),
+                        'pregame_result': 'pending' if retryable else 'not_scored',
                     })
                     continue
-                snapshot = auth.prediction_snapshot(game['id'])
-                if snapshot:
-                    prediction = {
-                        'home': snapshot['home'], 'away': snapshot['away'],
-                        'home_name': snapshot['home_name'], 'away_name': snapshot['away_name'],
-                        'game_date': snapshot['game_date'],
-                    }
-                else:
-                    prediction = self.predict(home['abbrev'], away['abbrev'], today.isoformat())
-                    prediction['game_date'] = game['gameDate']
-                    captured_state = ('AFTER_START' if state == 'FUT' and
-                        pd.Timestamp(game['startTimeUTC']) <= pd.Timestamp.now(tz='UTC') else state)
-                    snapshot = auth.record_prediction(game['id'], prediction, captured_state)
+                prediction = {
+                    'home': snapshot['home'], 'away': snapshot['away'],
+                    'home_name': snapshot['home_name'], 'away_name': snapshot['away_name'],
+                    'game_date': snapshot['game_date'],
+                }
                 prediction.update({
                     'home_probability': float(snapshot['home_probability']),
                     'away_probability': 1 - float(snapshot['home_probability']),
@@ -463,6 +698,7 @@ class Predictor:
                 games.append({
                     **prediction,
                     'game_id': int(game['id']), 'state': state,
+                    'pregame_recorded': snapshot['captured_state'] == 'FUT' and not snapshot['excluded_from_performance'],
                     'start_time_utc': str(game['startTimeUTC']),
                     'away_score': away_score, 'home_score': home_score,
                     'period': period, 'period_type': (game.get('periodDescriptor') or {}).get('periodType'),
@@ -484,6 +720,85 @@ class Predictor:
                 })
             return games
         return self._shared_feed('_live_cache', cache_key, LIVE_CACHE_SECONDS, refresh)
+
+    def prediction_coverage(self, game_date, observed_games=None):
+        """Check the ledger against the schedule, independently of the score feed."""
+        fixtures = [game for game in self.fixtures(game_date) if game['game_type'] == 'Regular season']
+        snapshots = {row['game_id']: row for row in auth.prediction_history(None)}
+        missing, retrying, unscored = [], [], []
+        now = pd.Timestamp.now(tz='UTC')
+        for game in fixtures:
+            row = snapshots.get(game['game_id'])
+            if row and row['captured_state'] == 'FUT' and not row['excluded_from_performance']:
+                continue
+            missing.append(game['game_id'])
+            upcoming = game['state'] in PREGAME_STATES and pd.Timestamp(game['start_time_utc']) > now
+            (retrying if upcoming and row is None else unscored).append(game['game_id'])
+        observed = None if observed_games is None else {row['game_id'] for row in observed_games}
+        entry = self._fixture_cache.get((str(game_date), False))
+        age = time.monotonic() - entry[0] if entry else 0
+        return {'scheduled': len(fixtures), 'predicted': len(fixtures) - len(missing),
+                'schedule_age_seconds': round(age, 1), 'schedule_stale': age >= SCHEDULE_CACHE_SECONDS,
+                'missing_game_ids': missing, 'retrying_game_ids': retrying,
+                'unscored_game_ids': unscored,
+                'missing_score_feed_game_ids': [] if observed is None else
+                    [game['game_id'] for game in fixtures if game['game_id'] not in observed],
+                'source': f'https://api-web.nhle.com/v1/schedule/{game_date}'}
+
+    def collect_pregame_inputs(self):
+        """Preserve timestamped official inputs for future feature validation."""
+        if self._quality_checked != self.model_sha256:
+            from data_quality import report
+            quality = report(*load_and_clean(self.data_dir))
+            atomic_json(quality, PROJECT_DIR / 'data' / 'evaluations' / 'data_quality.json')
+            self.data_quality_status = {'status': quality['status'], 'identity_flags': quality['identity_flags'],
+                                       'distribution_alerts': quality['distribution_alerts']}
+            self._quality_checked = self.model_sha256
+        today = current_game_day()
+        observed = 0
+        fixtures = [game for day in (today, today + timedelta(days=1)) for game in self.fixtures(day)
+                    if game['game_type'] == 'Regular season' and game['state'] in PREGAME_STATES
+                    and game.get('model_eligible', True) and game.get('time_confirmed') is not False]
+        active = {game['game_id'] for game in fixtures}
+        self._input_checked = {key: checked for key, checked in self._input_checked.items() if key[0] in active}
+        self._input_failures = {key for key in self._input_failures if key[0] in active}
+        for game in fixtures:
+            if pd.Timestamp(game['start_time_utc']) <= pd.Timestamp.now(tz='UTC'):
+                continue
+            for source in ('landing', 'boxscore'):
+                key = (game['game_id'], source)
+                if time.monotonic() - self._input_checked.get(key, -300) < 60:
+                    continue
+                self._input_checked[key] = time.monotonic()
+                try:
+                    payload = fetch_json(f'{WEB_API_BASE}/gamecenter/{game["game_id"]}/{source}', timeout=10)
+                    auth.record_pregame_inputs(game['game_id'], source, payload)
+                    self._input_failures.discard(key)
+                    observed += 1
+                except (RuntimeError, ValueError) as error:
+                    self._input_failures.add(key)
+                    logging.getLogger(__name__).warning('Pregame inputs %s/%s will retry: %s', game['game_id'], source, error)
+            minutes = (pd.Timestamp(game['start_time_utc']) - pd.Timestamp.now(tz='UTC')).total_seconds() / 60
+            key = (game['game_id'], 'roster')
+            if 0 < minutes <= 90 and time.monotonic() - self._input_checked.get(key, -300) >= 60:
+                self._input_checked[key] = time.monotonic()
+                unavailable = {'id': int(game['game_id']), 'startTimeUTC': game['start_time_utc'],
+                    'gameState': game['state'], 'home': str(game['home']), 'away': str(game['away']),
+                    'game_date': game['game_date'], 'html': None}
+                try:
+                    from nhl_pregame import fetch_roster
+                    payload = fetch_roster(game)
+                    auth.record_pregame_inputs(game['game_id'], 'roster', payload or unavailable)
+                    self._input_failures.discard(key)
+                    if payload is not None:
+                        observed += 1
+                except (RuntimeError, ValueError) as error:
+                    auth.record_pregame_inputs(game['game_id'], 'roster', unavailable)
+                    self._input_failures.add(key)
+                    logging.getLogger(__name__).warning('Official lineup %s will retry: %s', game['game_id'], error)
+        return {'observed': observed, 'failed_game_ids': sorted({key[0] for key in self._input_failures}),
+                'goalie_confirmation': 'Official roster starter markers, observed before start, are archived when available. '
+                    'Goalie leaders are not confirmed starters. New lineup inputs are not yet used by the score model.'}
 
     def _archive_today(self):
         today = current_game_day().isoformat()
@@ -659,8 +974,18 @@ class LocalServer(ThreadingHTTPServer):
 
     def __init__(self, address, handler, predictor, bind_and_activate=True):
         self._worker_stop = threading.Event()
+        self._mail_slots = threading.BoundedSemaphore(8)
+        self._mail_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='account-mail')
         super().__init__(address, handler, bind_and_activate=bind_and_activate)
         self.predictor = predictor
+        self.sports = SportsHub()
+        from score_pool import ScoreHistoryHub
+        # Small tournaments train their score models on related competitions' history (see score_pool.py).
+        from score_decision import decision_goal_prediction
+        # Non-NHL picks are chosen for the user's goal rule (see score_decision.py); NHL is unchanged.
+        self.goals = decision_goal_prediction(GoalPrediction)(ScoreHistoryHub(self.sports), lambda: self.predictor)
+        from nhl_fixed_pair import FixedPair
+        self.fixed_pair = FixedPair(self.goals)
         self._request_times = defaultdict(deque)
         self._rate_lock = threading.Lock()
         self._last_rate_cleanup = -60.0
@@ -674,10 +999,34 @@ class LocalServer(ThreadingHTTPServer):
         self._prepared_dates = set()
         self._refresh_after_learning = False
         self._last_evaluation_signature = None
+        self._worker_threads = {}
+        self._capture_checked = None
+        self._capture_status = {}
+        self._results_checked = None
+        self._results_error = False
+        self._inputs_checked, self._inputs_error = None, False
+        self.input_status = {'state': 'waiting'}
         self.learning_status = {
             'state': 'ready', 'message': f'Model includes {predictor.game_count:,} completed games.',
             'updated_at': predictor.refreshed_at,
         }
+
+    def queue_recovery(self, email, base_url):
+        if not self._mail_slots.acquire(blocking=False):
+            return False
+        def deliver():
+            try:
+                auth.send_password_recovery(email, base_url)
+            except Exception as exc:
+                logging.getLogger(__name__).error('Account recovery delivery failed (%s)', type(exc).__name__)
+            finally:
+                self._mail_slots.release()
+        try:
+            self._mail_pool.submit(deliver)
+        except RuntimeError:
+            self._mail_slots.release()
+            return False
+        return True
 
     def rate_limited(self, address, limit=120, window=60):
         now = time.monotonic()
@@ -750,7 +1099,10 @@ class LocalServer(ThreadingHTTPServer):
         waiting = False
         for offset in range(max(0, (last_day - first_day).days + 1)):
             game_day = first_day + timedelta(days=offset)
-            raw_games = self.predictor.scoreboard(game_day)
+            try:
+                raw_games = self.predictor.scoreboard(game_day)
+            except RuntimeError:
+                return f'Results check delayed. Picks use the verified model through {self.predictor.data_cutoff}.'
             if any(game['gameState'] not in FINAL_STATES for game in raw_games):
                 waiting = True
             else:
@@ -761,24 +1113,55 @@ class LocalServer(ThreadingHTTPServer):
             self.maybe_learn_live(closed_games)
         if missing:
             self.maybe_learn(closed_games)
-            raise ValueError('Final results are being processed. Predictions will appear automatically.')
+            return f'Results are being learned. Picks use the verified model through {self.predictor.data_cutoff}.'
         if waiting:
-            raise ValueError('Predictions unlock after the previous game day finishes.')
+            return f'Previous games are unfinished. Picks use the verified model through {self.predictor.data_cutoff}.'
+        return ''
 
-    def daily_cycle(self):
+    def capture_cycle(self):
+        """Keep capture independent of slow result downloads and research jobs."""
+        today = current_game_day()
+        capture_failed = False
+        status = {}
+        # Save tomorrow's early starts privately before result downloads or retraining.
+        for game_day in (today, today + timedelta(days=1)):
+            try:
+                refresh = self._refresh_after_learning and game_day.isoformat() not in self._prepared_dates
+                self.predictor.scheduled_predictions(game_day, refresh_snapshots=refresh)
+                self._prepared_dates.add(game_day.isoformat())
+                status[str(game_day)] = self.predictor.prediction_coverage(game_day)
+                if status[str(game_day)]['missing_game_ids']:
+                    logging.getLogger(__name__).error('Missing pregame picks: %s', status[str(game_day)]['missing_game_ids'])
+            except (RuntimeError, ValueError) as error:
+                capture_failed = True
+                status[str(game_day)] = {'error': str(error)[:220]}
+                logging.getLogger(__name__).warning('Pregame capture for %s will retry: %s', game_day, error)
+        self._capture_status = status
+        self._capture_checked = time.monotonic()
+        if not capture_failed:
+            self._refresh_after_learning = False
+
+    def daily_cycle(self, capture=True):
         """Run independently of browser traffic, including across midnight and restarts."""
         today = current_game_day()
-        finished = self.predictor.scoreboard(today)
+        if capture:
+            self.capture_cycle()
+        self._results_error = False
+        try:
+            finished = self.predictor.scoreboard(today)
+        except RuntimeError as error:
+            self._results_error = True
+            logging.getLogger(__name__).warning('Results feed will retry: %s', error)
+            finished = []
         if finished and all(game['gameState'] in FINAL_STATES for game in finished):
             self.maybe_learn([{'game_id': int(game['id']), 'state': 'OFF'} for game in finished])
         try:
-            self.require_forecast_ready(today.isoformat())
-            refresh = self._refresh_after_learning and today.isoformat() not in self._prepared_dates
-            self.predictor.scheduled_predictions(today, refresh_snapshots=refresh)
-            self._prepared_dates.add(today.isoformat())
-            self._refresh_after_learning = False
-        except (RuntimeError, ValueError):
-            pass
+            message = self.require_forecast_ready(today.isoformat())
+            self._results_error = self._results_error or message.startswith('Results check delayed')
+        except (RuntimeError, ValueError) as error:
+            self._results_error = True
+            logging.getLogger(__name__).warning('Learning check will retry; retaining verified model: %s', error)
+        self._results_checked = time.monotonic()
         scoreboard = self.prediction_scores()
         if isinstance(scoreboard, dict) and isinstance(scoreboard.get('total'), dict):
             total = scoreboard['total']
@@ -799,21 +1182,111 @@ class LocalServer(ThreadingHTTPServer):
                 logging.getLogger(__name__).exception('Prospective live evaluation capture will retry')
 
     def start_worker(self):
-        def run():
+        if self.fixed_pair.enabled:
+            worker = threading.Thread(target=self.fixed_pair.cycle, args=(self._worker_stop,), name='nhl-fixed-pair', daemon=True)
+            self._worker_threads['fixed-pair'] = worker
+            worker.start()
+        def inputs():
+            self.input_status = self.predictor.collect_pregame_inputs()
+            self._inputs_error = bool(self.input_status.get('failed_game_ids'))
+            from nhl_starter_model import refresh_current
+            self.input_status['starter_statistics'] = refresh_current(self.goals.root/'starters')
+        def run(name, cycle):
             while not self._worker_stop.is_set():
                 try:
-                    self.daily_cycle()
+                    cycle()
                 except Exception as exc:
-                    logging.getLogger(__name__).warning('Daily cycle retry: %s', exc)
-                    self.learning_status = {
-                        'state': 'waiting', 'message': str(exc)[:220],
-                        'updated_at': datetime.now(timezone.utc).isoformat(),
-                    }
+                    logging.getLogger(__name__).warning('%s cycle retry: %s', name, exc)
+                    if name == 'results':
+                        self.learning_status = {
+                            'state': 'waiting', 'message': str(exc)[:220],
+                            'updated_at': datetime.now(timezone.utc).isoformat(),
+                        }
+                    elif name == 'inputs':
+                        self._inputs_error = True
+                        self.input_status = {'state': 'waiting', 'message': str(exc)[:220]}
+                finally:
+                    if name == 'inputs':
+                        self._inputs_checked = time.monotonic()
                 self._worker_stop.wait(LIVE_CACHE_SECONDS)
-        threading.Thread(target=run, name='daily-nhl-cycle', daemon=True).start()
+        for name, cycle in (('capture', self.capture_cycle), ('results', lambda: self.daily_cycle(capture=False)),
+                            ('inputs', inputs)):
+            worker = threading.Thread(target=run, args=(name, cycle), name=f'nhl-{name}', daemon=True)
+            self._worker_threads[name] = worker
+            worker.start()
+        for name, target in (('sports', self.sports.daily_cycle), ('goals', self.goals.cycle),
+                             ('goals-other', lambda stop: self.goals.cycle(stop, other_sports=True)),
+                             ('goals-training', self.goals.training_cycle)):
+            worker = threading.Thread(target=target, args=(self._worker_stop,), name=name, daemon=True)
+            self._worker_threads[name] = worker
+            worker.start()
+
+    def operational_status(self):
+        now = time.monotonic()
+        issues = []
+        if 'fixed-pair' in self._worker_threads:
+            if not self._worker_threads['fixed-pair'].is_alive():
+                issues.append('fixed_pair_worker_stopped')
+            if self.fixed_pair.checked is None or now-self.fixed_pair.checked > 300:
+                issues.append('fixed_pair_check_overdue')
+            if self.fixed_pair.error:
+                issues.append('fixed_pair_failed')
+        for name in ('capture', 'results', 'inputs', 'sports', 'goals', 'goals-other', 'goals-training'):
+            worker = self._worker_threads.get(name)
+            if worker is None or not worker.is_alive():
+                issues.append(f'{name}_worker_stopped')
+        for name, checked in (('capture', self._capture_checked), ('results', self._results_checked),
+                              ('inputs', self._inputs_checked)):
+            if checked is None or now - checked > 300:
+                issues.append(f'{name}_check_overdue')
+        if self.goals._cycle_checked is None or now - self.goals._cycle_checked > 300:
+            issues.append('goals_check_overdue')
+        if self.goals._cycle_error:
+            issues.append('goals_cycle_failed')
+        if self.goals._training_checked is None or now - self.goals._training_checked > 300:
+            issues.append('goals_training_check_overdue')
+        if self.goals._training_error:
+            issues.append('goals_training_failed')
+        exact=getattr(self.goals,'_exact',None)
+        qualification = (exact.qualification_status() if exact is not None else
+                         {'qualified_model_active':False, 'model_state':'not_started',
+                          'model_error':'Exact-score model checks have not started.'})
+        if exact is not None:
+            if not exact.checked or now-exact.checked>300:
+                issues.append('exact_telemetry_overdue')
+            elif exact.status.get('state')=='failed':
+                issues.append('exact_telemetry_failed')
+        if qualification['model_state']=='invalid_forecasts_withheld':
+            issues.append('exact_model_invalid')
+        expected = {str(current_game_day()), str(current_game_day() + timedelta(days=1))}
+        if self._results_error:
+            issues.append('results_feed_unavailable')
+        if self._inputs_error:
+            issues.append('pregame_inputs_unavailable')
+        if set(self._capture_status) != expected:
+            issues.append('schedule_check_overdue')
+        for day, coverage in self._capture_status.items():
+            if coverage.get('error'):
+                issues.append(f'schedule_unavailable:{day}')
+            elif coverage['missing_game_ids']:
+                issues.append(f'missing_pregame_picks:{day}')
+            elif coverage.get('schedule_stale'):
+                issues.append(f'schedule_feed_stale:{day}')
+        score_status = [{'sport': sport, 'competition': competition,
+                         'status': 'failed' if value['error'] else 'overdue' if now - value['checked'] > 300 else 'ok'}
+                        for (sport, competition), value in self.goals._capture_status.copy().items()]
+        return {'status': 'degraded' if issues else 'ok', 'issues': issues, 'goal_competitions': score_status,
+                'nhl_goal_error': self.goals._cycle_error,
+                'nhl_training_error': self.goals._training_error,
+                'fixed_pair_error': self.fixed_pair.error,
+                'exact_telemetry':exact.status if exact is not None else {'state':'not_started'},
+                'exact_forecasts':{**qualification,
+                    'note':'Healthy service status does not imply that an exact-score model or fixture has passed its forecast gate.'},
+                'model_data_age_days': (current_game_day() - self.predictor.data_cutoff).days}
 
     def server_close(self):
         self._worker_stop.set()
+        self._mail_pool.shutdown(wait=False, cancel_futures=True)
         super().server_close()
 
     def prediction_scores(self):
@@ -842,6 +1315,11 @@ class LocalServer(ThreadingHTTPServer):
                         continue
                     auth.finalize_prediction(game['id'], actual)
             payload = auth.prediction_scoreboard(through_date=today)
+            payload['scope'] = 'All recorded model versions'
+            digest = getattr(self.predictor, 'model_sha256', None)
+            if digest:
+                payload['current_model'] = {'model_sha256': digest,
+                    **auth.prediction_scoreboard(through_date=today, model_sha256=digest)['total']}
             self._score_cache = (now, payload)
             return payload
 
@@ -876,10 +1354,18 @@ class LocalServer(ThreadingHTTPServer):
                 featured_goalies = build_goalie_features(game, goalies)
                 dataset = assemble_dataset(game, featured_teams, featured_goalies)
                 staging_model = staging / 'nhl_model_final.joblib'
-                train_and_evaluate(dataset, staging_model)
+                incumbent = verified_model_bundle(old.model_path)[0]
+                train_and_evaluate(dataset, staging_model, incumbent=incumbent)
                 candidate = Predictor(staging, staging_model)
                 if candidate.game_count <= old.game_count:
                     raise RuntimeError('Refreshed data did not add a completed game; keeping the current model.')
+                quality = promotion_quality(dataset, verified_model_bundle(staging_model)[0],
+                                            incumbent)
+                atomic_json(quality, staging / 'promotion.json')
+                if not quality['accepted']:
+                    review = data_parent / f'rejected-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(3)}'
+                    os.replace(staging, review)
+                    raise RuntimeError('Candidate failed validation quality policy; incumbent retained and candidate saved for review.')
 
                 # A single manifest swap activates matching data and model together.
                 release = data_parent / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(3)}"
@@ -1006,7 +1492,19 @@ class AppHandler(BaseHTTPRequestHandler):
         return self._request_user
 
     def _base_url(self):
+        # Requests to this Mac's own address (localhost) keep working beside the private Tailscale address.
+        host = self.headers.get('Host', '').lower()
+        if host in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'):
+            return f'http://{host}'
         return os.getenv('ICEEDGE_PUBLIC_ORIGIN', '').rstrip('/') or f"http://{self.headers.get('Host')}"
+
+    def _sport_return(self):
+        return sport_return_destination(unquote(self._cookies().get('ie_sport_return', ''))) or '/'
+
+    def _sport_return_cookie(self, target):
+        secure = self._base_url().startswith('https://')
+        return (f'ie_sport_return={quote(target, safe="")}; Path=/; Max-Age=600; HttpOnly; '
+                f'SameSite={"None; Secure" if secure else "Lax"}')
 
     @staticmethod
     def _session_cookie(token, secure=False):
@@ -1055,28 +1553,56 @@ class AppHandler(BaseHTTPRequestHandler):
             if parsed.path == '/health':
                 self._json(200, {'status': 'ok'})
             elif parsed.path == '/ready':
+                operations = self.server.operational_status()
                 try:
                     ready = trained_probability(0, 0, 1, 1200) is not None
                     with auth._db() as connection:
                         connection.execute('SELECT 1 FROM users LIMIT 1').fetchone()
-                    ready = ready and self.server.predictor.game_count > 0
+                    ready = ready and self.server.predictor.game_count > 0 and operations['status'] == 'ok'
                 except Exception:
                     ready = False
-                self._json(200 if ready else 503, {'status': 'ok' if ready else 'unavailable'})
+                self._json(200 if ready else 503, {**operations, 'status': 'ok' if ready else 'unavailable'})
             elif parsed.path in PAGE_ROUTES:
                 if not self._user():
-                    self._redirect('/login')
+                    target = sport_return_destination(self.path)
+                    if target:
+                        self._redirect('/login?next=' + quote(target, safe=''), (self._sport_return_cookie(target),))
+                    else:
+                        self._redirect('/login')
                 else:
-                    self._send_bytes(200, render_page(parsed.path).encode('utf-8'), 'text/html; charset=utf-8')
+                    query = parse_qs(parsed.query)
+                    sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
+                    from sports import RETIRED_SPORTS
+                    if sport in RETIRED_SPORTS:  # rugby and table tennis were removed (2026-11-19); old links go home
+                        self._redirect('/')
+                        return
+                    if parsed.path == '/' and sport != 'nhl':  # these sports have no Dashboard page (2026-11-24)
+                        self._redirect('/live?' + parsed.query)
+                        return
+                    automatic = sport != 'nhl' and competition in (None, 'auto')
+                    current = self.server.sports.current(sport) if automatic else None
+                    if automatic:
+                        competition = current['competition']
+                    self._send_bytes(200, render_page(parsed.path, sport, competition, automatic, current).encode('utf-8'), 'text/html; charset=utf-8')
             elif parsed.path == '/login':
                 # Preserve provider/linking errors even for an already signed-in customer.
                 query = parse_qs(parsed.query)
-                destination = '/verify-email' if query.get('next') == ['/verify-email'] else '/'
-                self._redirect(destination) if self._user() and 'error' not in query else self._asset('login.html', 'text/html; charset=utf-8')
+                target = sport_return_destination(query.get('next', [''])[0])
+                destination = '/verify-email' if query.get('next') == ['/verify-email'] else target or self._sport_return()
+                if self._user() and 'error' not in query:
+                    self._redirect(destination)
+                elif target:
+                    self._send_bytes(200, (WEB_DIR / 'login.html').read_bytes(), 'text/html; charset=utf-8', [('Set-Cookie', self._sport_return_cookie(target))])
+                else:
+                    self._asset('login.html', 'text/html; charset=utf-8')
             elif parsed.path == '/verify-email':
                 self._asset('verify-email.html', 'text/html; charset=utf-8')
             elif parsed.path == '/verify-email.js':
                 self._asset('verify-email.js', 'text/javascript; charset=utf-8')
+            elif parsed.path == '/reset-password':
+                self._asset('reset-password.html', 'text/html; charset=utf-8')
+            elif parsed.path == '/reset-password.js':
+                self._asset('reset-password.js', 'text/javascript; charset=utf-8')
             elif parsed.path == '/api/account':
                 user = self._user()
                 if not user:
@@ -1084,6 +1610,117 @@ class AppHandler(BaseHTTPRequestHandler):
                     return
                 self._json(200, {**user, **auth.email_verification_status(user['id']),
                     'verification_available': auth.mail_settings(self._base_url()) is not None})
+            elif parsed.path in ('/sports.css', '/sport-ui.js', '/sport-app.js', '/sport-video.js', '/sport-motion.js', '/football-motion.js', '/football-3d.mjs', '/sport-3d.mjs', '/football-human.mjs', '/football-state.mjs', '/football-story.css', '/vendor/three.module.min.js', '/vendor/three.core.min.js', '/vendor/GLTFLoader.js', '/vendor/BufferGeometryUtils.js', '/vendor/SkeletonUtils.js'):
+                self._asset(parsed.path[1:], 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8')
+            elif parsed.path in {f'/sport-films/{sport}.{suffix}' for sport in SPORT_FILMS for suffix in ('mp4', 'jpg')}:
+                if not (WEB_DIR / parsed.path[1:]).is_file():
+                    self._json(404, {'error': 'Video asset unavailable.'})
+                elif parsed.path.endswith('.mp4'):
+                    self._video(parsed.path[1:])
+                else:
+                    self._asset(parsed.path[1:], 'image/jpeg')
+            elif parsed.path in ('/football-assets/athlete.glb', '/football-assets/hair.glb'):
+                self._asset(parsed.path[1:], 'model/gltf-binary')
+            elif parsed.path in {f'/football-assets/athlete-texture-{i}.png' for i in range(7)}:
+                self._asset(parsed.path[1:], 'image/png')
+            elif parsed.path in ('/football-assets/turf-color.jpg', '/football-assets/turf-normal.jpg', '/football-assets/turf-roughness.jpg'):
+                self._asset(parsed.path[1:], 'image/jpeg')
+            elif parsed.path == '/football-assets/LICENSE.txt':
+                self._asset(parsed.path[1:], 'text/plain; charset=utf-8')
+            elif parsed.path == '/vendor/three-LICENSE.txt':
+                self._asset('vendor/three-LICENSE.txt', 'text/plain; charset=utf-8')
+            elif parsed.path == '/sport-art/football-opponents-v2.png':
+                self._asset('sport-art/football-opponents-v2.png', 'image/png')
+            elif parsed.path in {f'/sport-art/{sport}-{kind}-v1.png' for sport in SPORTS if sport != 'nhl' for kind in ('athlete', 'stadium')}:
+                self._asset(parsed.path[1:], 'image/png')
+            elif (parsed.path in {f'/sport-art/{sport}-{kind}-v1.webp' for sport in SPORTS if sport != 'nhl' for kind in ('athlete', 'stadium')}
+                    and (WEB_DIR / parsed.path[1:]).is_file()):
+                self._asset(parsed.path[1:], 'image/webp')
+            elif parsed.path in {f'/sport-icons/{sport}.svg' for sport in SPORTS}:
+                self._asset(parsed.path[1:], 'image/svg+xml')
+            elif parsed.path.startswith('/api/sports/'):
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                parts = parsed.path.strip('/').split('/')
+                if len(parts) == 4 and parts[-1] == 'current' and not parsed.query:
+                    self._json(200, self.server.sports.current(parts[2]))
+                    return
+                if len(parts) != 5:
+                    raise ValueError('Invalid sports endpoint.')
+                _, _, sport, competition, action = parts
+                if action == 'status':
+                    self.server.sports.prepare(sport, competition)
+                result = self.server.sports.request(sport, competition, action, parse_qs(parsed.query, keep_blank_values=True))
+                if action == 'badge':
+                    self._send_bytes(200, result[0], result[1])
+                else:
+                    self._json(200, result)
+            elif parsed.path == '/fixed-goals.js':
+                self._asset('fixed-goals.js', 'text/javascript; charset=utf-8')
+            elif parsed.path == '/goal-app.js':
+                self._asset('goal-app.js', 'text/javascript; charset=utf-8')
+            elif parsed.path == '/api/goals':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                query = parse_qs(parsed.query, keep_blank_values=True)
+                if any(len(values) != 1 for values in query.values()):
+                    raise ValueError('Duplicate score request parameter.')
+                sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
+                _, competition = selection(sport, competition)
+                action = query.get('action', ['status'])[0]
+                allowed = {'status': set(), 'performance': set(), 'board': {'date'}}
+                if action == 'performance' and 'date' in query:
+                    allowed['performance'] = {'date'}
+                if action not in allowed or set(query) - {'sport', 'competition', 'action'} != allowed[action]:
+                    raise ValueError('Invalid score request parameters.')
+                if sport == 'nhl' and self.server.fixed_pair.enabled:
+                    day = query.get('date', [str(current_game_day())])[0]
+                    date.fromisoformat(day)
+                    from nhl_five_hour import progress as frozen_progress
+                    games, stale = self.server.predictor.fixtures_with_freshness(day)
+                    import nhl_goal_tolerance
+                    fixed = self.server.fixed_pair.progress(day)
+                    if fixed:
+                        fixed['within_one'] = nhl_goal_tolerance.progress(self.server.goals, fixed['release'])
+                        import nhl_goal_rule
+                        fixed['user_rule'] = nhl_goal_rule.performance(self.server.goals, fixed['release'], day)
+                    result = {'fixed_pair': fixed, 'games': games,
+                              'feed_stale': stale, 'five_hour_trial': frozen_progress(self.server.goals),
+                              'refresh_seconds': 15}
+                elif action == 'status':
+                    result = self.server.goals.status(sport, competition)
+                elif action == 'performance':
+                    result = self.server.goals.performance(sport, competition, query.get('date', [None])[0])
+                    import score_tolerance
+                    result['within_tolerance'] = score_tolerance.progress(self.server.goals.ledger, sport, competition)
+                elif action == 'board':
+                    result = self.server.goals.board(sport, competition, query['date'][0])
+                self._json(200, result)
+            elif parsed.path == '/api/model-info':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                bundle, digest = verified_model_bundle(self.server.predictor.model_path)
+                comparison = bundle.get('comparison') or {}
+                self._json(200, {'name': 'NHL', 'source': 'Official NHL API',
+                    'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
+                    'completed_games': self.server.predictor.game_count,
+                    'input_collection': self.server.input_status,
+                    'goal_probability_validation': self.server.goals.probability_status,
+                    'selected_goal_model': self.server.fixed_pair.progress() if self.server.fixed_pair.enabled else None,
+                    'starter_validation': self.server.goals.starter_status,
+                    'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
+                    'data_quality': self.server.predictor.data_quality_status,
+                    'model': {'name': bundle['model_name'], 'version': digest,
+                        'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
+                        'trained_through': bundle.get('trained_through'), 'target': 'Regular-season home-team win, including overtime and shootouts',
+                        'features': bundle['feat_cols'], 'comparison': bundle.get('comparison'), 'report': {'test_accuracy': bundle['test_metrics']['accuracy'],
+                            'test_log_loss': bundle['test_metrics']['log_loss'], 'test_season': bundle['test_season'],
+                            'test_games': comparison.get('test_games'),
+                            'baseline_accuracy': comparison.get('baseline_test', {}).get('accuracy'),
+                            'note': 'Historical evaluation of the selected configuration; not prospective accuracy.'}}})
             elif parsed.path == '/app.css':
                 self._asset('app.css', 'text/css; charset=utf-8')
             elif parsed.path == '/app.js':
@@ -1181,9 +1818,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 forecasts_ready, forecast_message = True, ''
                 if parsed.path == '/api/estimates' and game_date == today:
                     try:
-                        self.server.require_forecast_ready(game_date.isoformat())
+                        forecast_message = self.server.require_forecast_ready(game_date.isoformat())
                     except (RuntimeError, ValueError) as exc:
-                        forecasts_ready, forecast_message = False, str(exc)
+                        forecast_message = f'Learning check delayed. Using the last verified model: {exc}'
                 games = (self.server.predictor.live_predictions(game_date, forecasts_ready)
                          if parsed.path == '/api/estimates' else self.server.predictor.fixtures(game_date, live=True))
                 predictor = self.server.predictor
@@ -1195,6 +1832,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(200, {
                     'games': games,
                     'forecast_message': forecast_message,
+                    **({'coverage': predictor.prediction_coverage(game_date, games)}
+                       if parsed.path == '/api/estimates' else {}),
                     'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
                     'refreshed_at': self.server.predictor.refreshed_at,
                     'polled_at': datetime.now(timezone.utc).isoformat(),
@@ -1216,7 +1855,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 query = parse_qs(parsed.query, keep_blank_values=True)
                 if set(query) != {'season'} or len(query['season']) != 1:
                     raise ValueError('Exactly one NHL archive season is required.')
-                self._json(200, self.server.predictor.game_archive(query['season'][0]))
+                self._json(200, recorded_predictions(self.server.predictor.game_archive(query['season'][0])))
             elif parsed.path == '/api/history':
                 if not self._user():
                     self._json(401, {'error': 'Sign in to continue.'})
@@ -1224,7 +1863,22 @@ class AppHandler(BaseHTTPRequestHandler):
                 query = parse_qs(parsed.query, keep_blank_values=True)
                 if set(query) != {'team'} or len(query['team']) != 1:
                     raise ValueError('Exactly one team parameter is required.')
-                self._json(200, self.server.predictor.team_history(query['team'][0]))
+                self._json(200, recorded_predictions(self.server.predictor.team_history(query['team'][0])))
+            elif parsed.path in ('/admin', '/admin.js', '/api/admin/summary', '/api/admin/users'):
+                import admin
+                user = self._user()
+                if parsed.path == '/admin' and not user:
+                    self._redirect('/login')
+                elif not admin.is_admin(user):  # same answer as an unknown page: do not reveal the admin area
+                    self._json(404, {'error': 'Not found.'})
+                elif parsed.path == '/admin':
+                    self._asset('admin.html', 'text/html; charset=utf-8')
+                elif parsed.path == '/admin.js':
+                    self._asset('admin.js', 'text/javascript; charset=utf-8')
+                elif parsed.path == '/api/admin/users':
+                    self._json(200, {'me': user['id'], 'users': admin.list_users()})
+                else:
+                    self._json(200, admin.summary(self.server))
             else:
                 self._json(404, {'error': 'Not found.'})
         except (RuntimeError, ValueError) as exc:
@@ -1258,19 +1912,58 @@ class AppHandler(BaseHTTPRequestHandler):
                 user = (auth.create_user if path.endswith('signup') else auth.verify_user)(
                     payload['email'], payload['password'])
                 token = auth.issue_session(user['id'])
-                self._json(200, user, [('Set-Cookie', self._session_cookie(
-                    token, self._base_url().startswith('https://')))])
+                self._json(200, {**user, 'redirect': self._sport_return()}, [('Set-Cookie', self._session_cookie(
+                    token, self._base_url().startswith('https://'))), ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
             except (auth.AuthError, json.JSONDecodeError, TypeError, ValueError) as exc:
                 self._json(400 if path.endswith('signup') else 401, {'error': str(exc)})
+            return
+        if path in ('/api/auth/recovery/request', '/api/auth/recovery/confirm'):
+            try:
+                payload = self._read_json()
+                required = {'email'} if path.endswith('request') else {'token', 'password'}
+                if not isinstance(payload, dict) or set(payload) != required:
+                    raise ValueError('Invalid password recovery request.')
+                if self.server.rate_limited('recovery-ip:' + self.client_address[0], 10, 60):
+                    self._json(429, {'error': 'Too many recovery attempts. Try again later.'})
+                    return
+                if path.endswith('request'):
+                    email = auth.recovery_email(payload['email'])
+                    if self.server.rate_limited('recovery-email:' + hashlib.sha256(email.encode()).hexdigest(), 3, 300):
+                        self._json(429, {'error': 'Too many recovery attempts. Try again later.'})
+                        return
+                    if auth.mail_settings(self._base_url()) is None:
+                        self._json(503, {'error': 'Email delivery is not configured yet. Your account is unchanged.'})
+                    elif not self.server.queue_recovery(email, self._base_url()):
+                        self._json(429, {'error': 'Recovery is busy. Try again later.'})
+                    else:
+                        self._json(202, {'message': 'If an account uses this email, a reset link will be sent. Check your inbox or spam folder.'})
+                else:
+                    self._json(200, auth.reset_password(payload['token'], payload['password']))
+            except (auth.AuthError, TypeError, ValueError) as exc:
+                self._json(400, {'error': str(exc)})
             return
         if path == '/api/auth/logout':
             auth.end_session(self._cookies().get(SESSION_COOKIE))
             self._json(200, {'status': 'signed out'}, [
-                ('Set-Cookie', self._clear_cookie(SESSION_COOKIE))])
+                ('Set-Cookie', self._clear_cookie(SESSION_COOKIE)), ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
             return
         user = self._user()
         if not user:
             self._json(401, {'error': 'Sign in to continue.'})
+            return
+        if path in ('/api/admin/delete-user', '/api/admin/sign-out-user'):
+            import admin
+            if not admin.is_admin(user):
+                self._json(404, {'error': 'Not found.'})
+                return
+            try:
+                payload = self._read_json()
+                if not isinstance(payload, dict) or set(payload) != {'user_id'}:
+                    raise ValueError('Invalid admin request.')
+                action = admin.delete_user if path.endswith('delete-user') else admin.sign_out_user
+                self._json(200, action(user, payload['user_id']))
+            except (TypeError, ValueError) as exc:
+                self._json(400, {'error': str(exc)})
             return
         if path in ('/api/auth/verification/request', '/api/auth/verification/confirm'):
             try:
@@ -1295,6 +1988,18 @@ class AppHandler(BaseHTTPRequestHandler):
             except (auth.AuthError, TypeError, ValueError) as exc:
                 self._json(400, {'error': str(exc)})
             return
+        if path.startswith('/api/sports/'):
+            try:
+                parts = path.strip('/').split('/')
+                if len(parts) != 5 or parts[-1] != 'predict':
+                    raise ValueError('Invalid sports endpoint.')
+                payload = self._read_json()
+                if not isinstance(payload, dict) or set(payload) != {'home', 'away', 'game_date'} or not all(isinstance(value, str) for value in payload.values()):
+                    raise ValueError('Choose two participants and a match date.')
+                self._json(200, self.server.sports.predict(parts[2], parts[3], payload['home'], payload['away'], payload['game_date']))
+            except (ValueError, RuntimeError) as exc:
+                self._json(400, {'error': str(exc)})
+            return
         if path != '/api/predict':
             self._json(404, {'error': 'Not found.'})
             return
@@ -1303,9 +2008,9 @@ class AppHandler(BaseHTTPRequestHandler):
             required = {'home', 'away', 'game_date'}
             if not isinstance(payload, dict) or set(payload) != required:
                 raise ValueError('Only home, away and game_date are accepted.')
-            self.server.require_forecast_ready(payload['game_date'])
-            self._json(200, self.server.predictor.predict(
-                payload['home'], payload['away'], payload['game_date']))
+            message = self.server.require_forecast_ready(payload['game_date'])
+            result = self.server.predictor.predict(payload['home'], payload['away'], payload['game_date'])
+            self._json(200, {**result, 'forecast_message': message})
         except (json.JSONDecodeError, RuntimeError, TypeError, ValueError) as exc:
             self._json(400, {'error': str(exc)})
 
@@ -1335,8 +2040,8 @@ class AppHandler(BaseHTTPRequestHandler):
         except auth.AuthError as exc:
             self._redirect(f'/login?error={quote(str(exc))}', (self._clear_cookie(OAUTH_COOKIE),))
             return
-        self._redirect('/', (self._session_cookie(token, self._base_url().startswith('https://')),
-                             self._clear_cookie(OAUTH_COOKIE)))
+        self._redirect(self._sport_return(), (self._session_cookie(token, self._base_url().startswith('https://')),
+                             self._clear_cookie(OAUTH_COOKIE), self._clear_cookie('ie_sport_return')))
 
     def do_OPTIONS(self):
         self._method_not_allowed()
@@ -1405,6 +2110,13 @@ if __name__ == '__main__':
     from waitress import serve
     args = parse_args()
     logging.basicConfig(level=logging.INFO)
+    import sys
+    if sys.platform == 'darwin' and Path('/usr/bin/caffeinate').is_file():
+        # Keep this Mac awake while the server runs, so pregame picks are saved overnight. The separate caffeinate
+        # login agent is blocked in macOS Background Items; this child exits with the server (-w <pid>).
+        import subprocess
+        subprocess.Popen(['/usr/bin/caffeinate', '-is', '-w', str(os.getpid())],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         serve(create_application(data_dir=args.data_dir, model_path=args.model, port=args.port),
               **{**SERVER_OPTIONS, 'host': args.host, 'port': args.port})

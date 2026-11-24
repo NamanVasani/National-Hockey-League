@@ -94,6 +94,20 @@ async function checkPage(route, page) {
   assert.match(upcoming.textContent, /vs/);
   assert.doesNotMatch(upcoming.textContent, /Current live prediction|0 — 0/);
   if (page.key === 'predictions') {
+    assert.equal(context.liveState({...game,period_type:'SO'}).detail,'SO');
+    assert.match(context.liveState({...game,state:'LIVE',period_type:'SO',clock:'00:00'}).detail,/^SO/);
+    assert.match(context.liveState({...game,state:'LIVE',period_type:'OT',clock:'03:21'}).detail,/^OT · 03:21$/);
+    assert.match(context.liveState({...game,state:'LIVE'}).detail,/Clock unavailable/);
+    assert.equal(context.liveState({...game,state:'FUT',time_confirmed:false}).label,'Delayed');
+    assert.equal(context.liveState({...game,state:'CANCELLED'}).label,'Cancelled');
+    assert.doesNotMatch(context.liveGameCard({...game,state:'CANCELLED',away_score:0,home_score:0},0).textContent,/0 — 0/);
+    assert.match(context.gameCard({...game,period_type:'SO'},0).textContent,/Final · SO/);
+    assert.equal(context.liveState({...game, state: 'PRE'}).label, 'Upcoming');
+    const sourceLink = upcoming.children[0].children.find(child => child.tag === 'a');
+    assert.equal(sourceLink.href, 'https://www.nhl.com/gamecenter/1');
+    assert.equal(sourceLink.rel, 'noopener noreferrer');
+    assert.match(context.liveGameCard({...game, forecasts_ready: false, prediction_error: 'History unavailable; retrying'}, 0).textContent,
+      /History unavailable; retrying/);
     assert.match(context.liveGameCard({...game, state:'FUT', estimate_kind:'pregame', home_probability:.52, away_probability:.48}, 0).textContent,
       /Close matchup/);
     assert.doesNotMatch(context.liveGameCard(game, 0).textContent, /Close matchup|outcome not guaranteed/);
@@ -101,12 +115,38 @@ async function checkPage(route, page) {
     assert.match(context.liveGameCard({...game, state: 'LIVE', estimate_kind: 'live'}, 0).textContent,
       /Current live prediction/);
   }
-  if (page.key === 'my-team') assert.ok(controls['#prediction-form'].events.submit);
+  if (page.key === 'my-team') {
+    assert.ok(controls['#prediction-form'].events.submit);
+    context.fetch = async () => ({ok: true, status: 200, json: async () => ({
+      home: 'DET', away: 'WPG', winner: 'DET', winner_name: 'Detroit Red Wings',
+      home_probability: .6, away_probability: .4,
+      forecast_message: 'Results check delayed. Using verified history.'})});
+    await controls['#prediction-form'].events.submit({preventDefault() {}, currentTarget: controls['#prediction-form']});
+    assert.equal(controls['#winner-name'].textContent, 'Detroit Red Wings');
+    assert.match(controls['#prediction-message'].textContent, /Results check delayed/);
+  }
   if (page.key === 'performance') {
     assert.equal(controls['#daily-accuracy'].textContent, '75.0%');
     assert.equal(controls['#live-date'].min, '2026-10-08');
+    context.renderPredictionLedger([{...game, pregame_recorded: false, forecasts_ready: false,
+      pregame_result: 'not_scored', prediction_retryable: false}]);
+    const ledger = controls['#prediction-ledger-body'].textContent;
+    assert.match(ledger, /No recorded pregame prediction/);
+    assert.match(ledger, /Winner · Winnipeg Jets/);
+    assert.match(ledger, /NOT SCORED/);
+    assert.doesNotMatch(ledger, /Frozen pregame pick|Preparing forecast|Awaiting puck drop/);
   }
-  if (page.key === 'archive') assert.equal(controls['#archive-seasons'].children.length, 2);
+  if (page.key === 'archive') {
+    assert.equal(controls['#archive-seasons'].children.length, 2);
+    const archived = {...game, state: 'FINAL', game_date: today, game_type: 'Regular season',
+      away: {abbreviation: 'WPG', name: teams[0].name, score: 3, result: 'WIN'},
+      home: {abbreviation: 'DET', name: teams[1].name, score: 2, result: 'LOSS'}};
+    const pregame = {predicted_winner: 'WPG', predicted_winner_name: teams[0].name, home: 'DET', home_probability: .35};
+    assert.match(context.archiveGameCard({...archived, pregame}).textContent, /Winnipeg Jets · 65.0%.*Correct/);
+    assert.match(context.archiveGameCard({...archived, pregame, pregame_result: 'false'}).textContent, /Missed/);
+    assert.match(context.archiveGameCard({...archived, pregame: null, pregame_result: 'not_scored'}).textContent,
+      /No recorded pregame prediction.*Not scored/);
+  }
   return {context, controls, game};
 }
 
@@ -205,7 +245,8 @@ async function checkPerformanceCutoff() {
   assert.equal(requested[0], '/api/estimates?date=2026-10-08');
   assert.equal(controls['#live-date'].value, '2026-10-08');
   assert.equal(controls['#score-history'].children.length, 8, 'Keep all current-model dates available');
-  assert.match(controls['#score-history'].textContent, /Oct 8/);
+  // Dates follow the viewer's locale: "Oct 8" (en-US) or "8 Oct" (en-IN, en-GB).
+  assert.match(controls['#score-history'].textContent, /Oct 8|8 Oct/);
 }
 
 async function checkBundledLiveScores() {
@@ -258,10 +299,10 @@ async function checkSignInForm() {
 }
 
 (async () => {
-  for (const [route, page] of Object.entries(pages)) await checkPage(route, page);
+  for (const [route, page] of Object.entries(pages)) if (!route.startsWith('/goal-')) await checkPage(route, page);
   await checkSelectionRequests();
   await checkPerformanceCutoff();
   await checkBundledLiveScores();
   await checkSignInForm();
-  console.log('Eight pages, latest selections, delayed scores/errors, and sign-in/signup UI: OK');
+  console.log('All module pages, latest selections, delayed scores/errors, and sign-in/signup UI: OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

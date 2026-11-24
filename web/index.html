@@ -7,11 +7,13 @@
   <meta name="theme-color" content="#090c12">
   <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
   <title>{{PAGE_TITLE}} — IceEdge NHL</title>
-  <link rel="stylesheet" href="/app.css">
-  <script src="/app.js" defer></script>
-  <script src="/motion.js" defer></script>
+  <link rel="stylesheet" href="/app.css?v=multisport-1">
+  <link rel="stylesheet" href="/sports.css?v=1">
+  <script src="/sport-ui.js?v=2" defer></script>
+  <script src="/app.js?v=multisport-2" defer></script>
+  <script src="/motion.js?v=multisport-1" defer></script>
 </head>
-<body class="dashboard-page" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
+<body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}"{{AUTO_COMPETITION_ATTRIBUTE}}>
   <a class="skip-link" href="#top">Skip to page content</a>
   <aside class="sidebar" aria-label="Primary navigation">
     <a class="sidebar-brand" href="/"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL MATCH CENTER</small></span></a>
@@ -20,10 +22,13 @@
       <a href="/" data-nav><span aria-hidden="true">⌂</span> Dashboard</a>
       <a href="/live" data-nav><span aria-hidden="true">◉</span> Live scores</a>
       <a href="/predictions" data-nav><span aria-hidden="true">◇</span> Match predictions</a>
+      <a href="/goal-prediction" data-nav><span aria-hidden="true">◇</span> Goal prediction</a>
+      <a href="/goal-performance" data-nav><span aria-hidden="true">▥</span> Goal performance</a>
       <a href="/my-team" data-nav><span aria-hidden="true">♡</span> Will my team win?</a>
       <a href="/schedule" data-nav><span aria-hidden="true">◷</span> Match schedule</a>
       <a href="/performance" data-nav><span aria-hidden="true">▥</span> Performance</a>
       <a href="/archive" data-nav><span aria-hidden="true">▤</span> Season archive</a>
+      <a href="/model" data-nav><span aria-hidden="true">◎</span> Model & data</a>
       <a href="/teams" data-nav><span aria-hidden="true">⚑</span> Team records</a>
     </nav>
     <div class="sidebar-bottom"><span class="pulse-dot"></span><span>Connected to the ice<small>Live scores · automatic updates</small></span></div>
@@ -49,6 +54,7 @@
       <span><strong>ICE</strong>EDGE<small>Global hockey intelligence</small></span>
     </a>
     <div class="header-actions">
+      {{SPORT_SWITCH}}
       <form class="club-search" id="club-search" role="search"><span aria-hidden="true">⌕</span><input id="club-query" type="search" placeholder="Find your team" list="club-options" aria-label="Find an NHL team"><datalist id="club-options"></datalist><button type="submit" aria-label="Search team records">↵</button></form>
       <details class="notification-menu"><summary aria-label="Match updates">♧<span class="notification-dot" hidden></span></summary><div class="header-popover"><strong>From the ice</strong><div id="match-notifications">Open Live Matches for the latest score and goal updates.</div></div></details>
       <div class="header-status">
@@ -61,6 +67,7 @@
 
   <main id="top">
     <div class="dashboard-heading"><div><p class="section-kicker" id="page-kicker">NHL MATCH CENTER</p><h1>{{PAGE_HEADING}}</h1><p class="page-intro">{{PAGE_DESCRIPTION}}</p></div><span class="date-pill" id="dashboard-date">NHL game center</span></div>
+    {{COMPETITION_SWITCH}}
     <div id="page-message" class="message" role="status" aria-live="polite"></div>
     <!-- page:dashboard -->
     <section class="arena-stage" id="arena" aria-label="IceEdge original motion story">
@@ -183,6 +190,7 @@
           <article><span>Accuracy</span><strong id="daily-accuracy">—</strong></article>
         </div>
         <div id="score-history" class="score-history" aria-label="Previous daily prediction scores"></div>
+        <p id="model-performance" class="message" role="status"></p>
       </div>
       <div class="prediction-ledger-wrap">
         <div class="ledger-head">
@@ -204,7 +212,7 @@
         <div><p class="section-kicker">03 · All previous games</p><h2 id="history-title">Complete game archive</h2></div>
         <span class="feed-chip">Full seasons · from 2025–26</span>
       </div>
-      <p class="archive-intro">Choose a season to see all matches played—preseason, regular season and playoffs. Every team, score and win or loss, with the newest game days first.</p>
+      <p class="archive-intro">Choose a season to review results and saved pregame predictions, with the newest game days first. Each game shows its original pick and whether it was correct. Games without a recorded pregame pick are not scored.</p>
       <div id="archive-seasons" class="archive-seasons" aria-label="Choose an NHL season"></div>
       <div id="archive-message" class="message" role="status" aria-live="polite"></div>
       <div id="archive-summary" class="archive-summary" hidden></div>
@@ -224,10 +232,76 @@
       <div id="history-stats" class="history-stats" hidden></div>
       <div class="history-table-wrap" role="region" aria-label="Completed games" tabindex="0">
         <table>
-          <thead><tr><th>Date</th><th>Season</th><th>Venue</th><th>Opponent</th><th>Score</th><th>Result</th></tr></thead>
+          <thead><tr><th>Date</th><th>Season</th><th>Venue</th><th>Opponent</th><th>Score</th><th>Result</th><th>Saved pregame prediction</th><th>Prediction result</th></tr></thead>
           <tbody id="history-games"></tbody>
         </table>
       </div>
+    </section>
+    <!-- /page -->
+    <!-- page:goal-prediction -->
+    <section class="live-center panel goal-center" aria-labelledby="goal-title">
+      <div class="section-head"><div><p class="section-kicker">Today’s score forecasts</p><h2 id="goal-title">Goal predictions</h2></div><a class="module-inline-link" href="/goal-performance">View performance ↗</a></div>
+      <p class="archive-intro">Your teams. One predicted final score. Follow live matches as the score changes.</p>
+      <label class="live-date-picker"><span>Match day</span><input id="goal-date" type="date" aria-label="Goal prediction match day" required></label>
+      <div class="fixture-navigation"><button type="button" id="goal-prev">← Previous day</button><button type="button" id="goal-today">Today</button><button type="button" id="goal-next">Next day →</button></div>
+      <div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="goal-updated" role="status">Connecting…</strong></div>
+      <p id="goal-model-note" class="message" role="status"></p>
+      <div class="daily-score goal-board-summary" aria-label="Matches on the selected day">
+        <article><span>Matches</span><strong id="goal-match-count">—</strong></article>
+        <article><span>Live now</span><strong id="goal-live-count">—</strong></article>
+        <article><span>Upcoming</span><strong id="goal-upcoming-count">—</strong></article>
+        <article><span>Finished</span><strong id="goal-final-count">—</strong></article>
+      </div>
+      <h3 id="goal-board-title" class="visually-hidden">Match score predictions</h3>
+      <div id="goal-board" class="live-games" aria-live="polite"></div>
+    </section>
+    <!-- /page -->
+    <!-- page:goal-performance -->
+    <section class="panel goal-center" aria-labelledby="goal-performance-title">
+      <div class="section-head"><div><p class="section-kicker">The results behind the scores</p><h2 id="goal-performance-title">Goal prediction performance</h2></div><a class="module-inline-link" href="/goal-prediction">View predictions ↗</a></div>
+      <p class="archive-intro">Compare the recorded prediction with the actual final score. A correct match means both teams’ scores were predicted exactly.</p>
+      <div class="goal-performance-controls">
+        <label class="live-date-picker"><span>Match day</span><input id="goal-date" type="date" aria-label="Goal performance match day" required></label>
+        <label class="live-date-picker"><span>Prediction record</span><select id="goal-mode"><option value="pregame">Before the match</option><option value="live">First live forecast</option></select></label>
+      </div>
+      <div class="fixture-navigation"><button type="button" id="goal-prev">← Previous day</button><button type="button" id="goal-today">Today</button><button type="button" id="goal-next">Next day →</button></div>
+      <div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="goal-updated" role="status">Connecting…</strong></div>
+      <section class="daily-score-wrap" aria-labelledby="goal-overall-title">
+        <div class="ledger-head"><div><p class="section-kicker">All recorded matches</p><h3 id="goal-overall-title">Overall prediction accuracy</h3></div><p id="goal-overall-record"></p></div>
+        <div class="daily-score goal-overall-score">
+          <article><span>Total predictions</span><strong id="goal-total">—</strong></article>
+          <article><span>Correct</span><strong id="goal-overall-correct" class="pick-correct">—</strong></article>
+          <article><span>Wrong</span><strong id="goal-overall-wrong" class="pick-missed">—</strong></article>
+          <article><span>Pending</span><strong id="goal-overall-pending">—</strong></article>
+          <article><span>Not scored</span><strong id="goal-overall-excluded">—</strong></article>
+          <article><span>Accuracy</span><strong id="goal-overall-accuracy">—</strong></article>
+        </div>
+        <p id="goal-accuracy-calculation" class="goal-fixture-meta"></p>
+      </section>
+      <div class="daily-score-wrap" aria-labelledby="goal-daily-title">
+        <div class="ledger-head"><div><p class="section-kicker">Daily performance</p><h3 id="goal-daily-title">Exact score results</h3></div><p id="goal-daily-date"></p></div>
+        <div class="daily-score">
+          <article><span>Correct matches</span><strong id="goal-correct" class="pick-correct">—</strong></article>
+          <article><span>Wrong matches</span><strong id="goal-missed" class="pick-missed">—</strong></article>
+          <article><span>Pending</span><strong id="goal-pending">—</strong></article>
+          <article><span>Match accuracy</span><strong id="goal-accuracy">—</strong></article>
+        </div>
+        <div id="goal-score-history" class="score-history" aria-label="Previous days’ score results"></div>
+        <p id="goal-prospective" class="message" role="status"></p>
+      </div>
+      <div class="prediction-ledger-wrap">
+        <div class="ledger-head"><div><p class="section-kicker">Saved predictions</p><h3>Match-by-match results</h3></div><p>Scores are shown away team first, home team second.</p></div>
+        <div id="goal-records" class="prediction-ledger" role="region" aria-label="Goal prediction results" tabindex="0">
+          <table><thead><tr><th scope="col">Match</th><th scope="col">Date & time</th><th scope="col">Predicted final</th><th scope="col">Actual final</th><th scope="col">Result</th></tr></thead><tbody id="goal-ledger-body"></tbody></table>
+        </div>
+      </div>
+      <details class="goal-history-details"><summary>Historical model check</summary><div id="goal-historical" class="model-content"></div></details>
+    </section>
+    <!-- /page -->
+    <!-- page:model -->
+    <section class="panel model-panel" aria-labelledby="model-title">
+      <div class="section-head"><div><p class="section-kicker">Know your model</p><h2 id="model-title">Model & data</h2></div><span class="feed-chip">Recorded evidence</span></div>
+      <div id="model-content" class="model-content" aria-live="polite"></div>
     </section>
     <!-- /page -->
   </main>

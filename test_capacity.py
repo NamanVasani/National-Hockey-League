@@ -22,7 +22,7 @@ import production
 def predictor():
     value = object.__new__(app.Predictor)
     value._cache_lock = threading.Lock()
-    value._feed_lock = threading.RLock()
+    value._feed_lock = app.defaultdict(threading.RLock)
     value._feed_retry = {}
     value._scores_cache = {}
     return value
@@ -95,6 +95,9 @@ def check_shared_feed():
         assert started.wait(timeout=5)
         try:
             assert pool.submit(value.scoreboard, '2026-10-13').result(timeout=1) is old
+            with patch.object(app, 'fetch_scores', return_value=[{'id': 3}]) as current:
+                assert pool.submit(value.scoreboard, '2026-10-14').result(timeout=1) == [{'id': 3}]
+                current.assert_called_once_with('2026-10-14')
         finally:
             release.set()
         assert first.result(timeout=5) is new and source.call_count == 1
@@ -124,6 +127,7 @@ def check_one_poll_payload():
         user = auth.create_user('poll@example.test', 'isolated-test-password')
         cookie = 'ie_session=' + auth.issue_session(user['id'])
         value = SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=day,
+            prediction_coverage=lambda *args: {'scheduled': 1, 'predicted': 0},
             live_predictions=lambda *args: [{'game_id': 1}],
             _live_cache={(day.isoformat(), True): (time.monotonic() - 20, [])})
         service = app.LocalServer(('127.0.0.1', 8000), app.AppHandler, value, False)

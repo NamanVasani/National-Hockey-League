@@ -37,7 +37,7 @@ def check():
         service.server_port = int(server.effective_port)
         worker = threading.Thread(target=server.run, daemon=True)
         worker.start()
-        routes = [*app.PAGE_ROUTES, '/verify-email', '/api/account', '/api/status', '/health', '/app.css']
+        routes = [*app.PAGE_ROUTES, '/verify-email', '/reset-password', '/reset-password.js', '/api/account', '/api/status', '/health', '/app.css']
         def one(index):
             connection = HTTPConnection('127.0.0.1', service.server_port, timeout=10)
             started = time.perf_counter()

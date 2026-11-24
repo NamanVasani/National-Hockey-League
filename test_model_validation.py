@@ -29,6 +29,92 @@ def check_metrics():
     assert np.isfinite(probabilities).all() and probabilities[0] < probabilities[1] < probabilities[2]
 
 
+def check_promotion_policy():
+    from sklearn.dummy import DummyClassifier
+    count = 600
+    frame = pd.DataFrame({'game_id': range(count * 2), 'season': [20232024] * count + [20242025] * count,
+        'date_time_GMT': pd.date_range('2023-01-01', periods=count * 2, freq='6h', tz='UTC'),
+        'home_win': [0, 1] * count})
+    for name in BASE_STATS:
+        frame['home_roll_' + name] = frame['away_roll_' + name] = 1.
+    for name in ('season_win_pct', 'roll_save_pct', 'roll_even_save_pct', 'days_rest', 'pregame_elo'):
+        frame['home_' + name] = frame['away_' + name] = 1.
+    _, columns = NHL.model_inputs(frame)
+    prior = {'model': DummyClassifier(strategy='prior'), 'scaler': None, 'validation_season': 20242025,
+             'feat_cols': columns, 'feature_version': 'test'}
+    with patch.object(NHL, 'current_season', return_value=20242025):
+        try:
+            NHL.promotion_quality(frame, prior, prior)
+            raise AssertionError('Promotion accepted 600 games from an unfinished season')
+        except ValueError:
+            pass
+    assert NHL.promotion_quality(frame, prior, prior)['accepted']
+    bad = {**prior, 'model': DummyClassifier(strategy='constant', constant=1)}
+    assert not NHL.promotion_quality(frame, bad, prior)['accepted']
+    labels = frame.loc[frame.season == 20242025, 'home_win'].to_numpy()
+    reference = np.where(labels, .8, .2)
+    candidate = np.where(labels, .95, .05)
+    candidate[:60] = np.where(labels[:60], .49, .51)
+    with patch.object(NHL, 'predict_probabilities', side_effect=[candidate, reference]):
+        guard = NHL.promotion_quality(frame, prior, prior)
+    assert not guard['accepted'] and not guard['checks']['accuracy']
+    assert all(guard['checks'][key] for key in ('log_loss', 'brier', 'calibration'))
+    try:
+        NHL.promotion_quality(frame, {**prior, 'validation_season': 20252026}, prior)
+        raise AssertionError('Changed promotion protocol was silently accepted')
+    except ValueError:
+        pass
+
+
+def check_reference_and_input_capture():
+    with TemporaryDirectory() as directory, patch.object(auth, 'DB_PATH', Path(directory) / 'picks.sqlite3'):
+        future = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+        past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+        prediction = {'start_time_utc': future}
+        assert auth.record_reference(1, prediction, .52, 'frozen-test')
+        assert not auth.record_reference(1, prediction, .9, 'frozen-test')
+        assert auth.record_reference(2, prediction, .9, 'frozen-test')
+        assert not auth.record_reference(3, {'start_time_utc': past}, .52, 'frozen-test')
+        payload = {'id': 1, 'gameState': 'FUT', 'startTimeUTC': future, 'matchup': {'goalieComparison': {}}}
+        assert auth.record_pregame_inputs(1, 'landing', payload)
+        assert not auth.record_pregame_inputs(1, 'landing', payload)
+        assert not auth.record_pregame_inputs(1, 'landing', {**payload, 'gameState': 'LIVE'})
+        assert not auth.record_pregame_inputs(1, 'landing', {**payload, 'startTimeUTC': past})
+        with auth._db() as connection:
+            assert [row[0] for row in connection.execute('SELECT home_probability FROM reference_predictions')] == [.52, .52]
+            assert connection.execute('SELECT COUNT(*) FROM pregame_inputs').fetchone()[0] == 1
+
+
+def check_source_drift():
+    from data_quality import report
+    games = pd.DataFrame({'game_id': range(120), 'season': [20232024] * 60 + [20242025] * 60,
+                           'date_time_GMT': pd.date_range('2023-01-01', periods=120, tz='UTC')})
+    teams = pd.DataFrame([{'game_id': game, 'team_id': team, 'giveaways': 7 if game < 60 else 15}
+                          for game in range(120) for team in (1, 2)])
+    goalies = pd.DataFrame({'game_id': [1], 'team_id': [1], 'player_id': [11]})
+    result = report(games, teams, goalies, pd.DataFrame({'team_id': [1, 2]}))
+    assert not result['identity_flags']
+    assert result['distribution_alerts'][0]['feature'] == 'giveaways'
+    assert result['distribution_alerts'][0]['mean_ratio'] > 2
+    assert report(games, teams, goalies.assign(team_id=99), pd.DataFrame({'team_id': [1, 2]}))['identity_flags']
+    for invalid in ('unknown', np.inf, 1.5):
+        assert report(games, teams, goalies.assign(player_id=invalid),
+                      pd.DataFrame({'team_id': [1, 2]}))['identity_flags']
+    missing = teams.copy()
+    missing.loc[missing.game_id >= 60, 'giveaways'] = np.nan
+    result = report(games, missing, goalies, pd.DataFrame({'team_id': [1, 2]}))
+    assert result['status'] == 'review'
+    assert result['distribution_alerts'][0]['missing_rate_change'] == 1
+    assert result['distribution_alerts'][0]['mean_ratio'] is None
+    for invalid in (np.inf, -np.inf):
+        result = report(games, teams.assign(giveaways=invalid), goalies,
+                        pd.DataFrame({'team_id': [1, 2]}))
+        assert result['latest_200_games']['giveaways'] == {'mean': None, 'missing_rate': 1.0}
+        json.dumps(result, allow_nan=False)
+    duplicated = pd.concat([games, games.iloc[:1]], ignore_index=True)
+    assert report(duplicated, teams, goalies, pd.DataFrame({'team_id': [1, 2]}))['identity_flags']
+
+
 def check_goalie_cutoff():
     dates = pd.to_datetime(['2025-10-01', '2025-10-03', '2025-10-05'], utc=True)
     data = pd.DataFrame({'game_id': [1, 2, 3], 'date_time_GMT': dates,
@@ -184,6 +270,13 @@ def check_wider_validation():
         written = validate_models.write_prospective_report(database, root / 'private' / 'evaluation.json')
         assert written['prospective']['scored_games'] == 1 and database.read_bytes() == before
         assert (root / 'private' / 'evaluation.json').stat().st_mode & 0o777 == 0o600
+        with sqlite3.connect(database) as connection:
+            connection.execute('ALTER TABLE prediction_snapshots ADD COLUMN excluded_from_performance DEFAULT 0')
+            connection.execute('UPDATE prediction_snapshots SET excluded_from_performance=1 WHERE game_id=1')
+        before = database.read_bytes()
+        report = prospective_study(database)
+        assert report['scored_games'] == 0 and report['excluded_from_performance'] == 1
+        assert report['scored_games_without_model_version'] == 0 and database.read_bytes() == before
 
 
 def check_training_matches_serving():
@@ -273,23 +366,50 @@ def check_validation_only_selection():
         data['home_roll_' + stat] = data['away_roll_' + stat] = 0
     for column in ('season_win_pct', 'roll_save_pct', 'roll_even_save_pct', 'days_rest', 'pregame_elo'):
         data['home_' + column] = data['away_' + column] = 0
-    def probability(model, scaler, X):
-        y = X.index.to_numpy() % 2
-        if model == ('logistic_regression', .01):
-            return np.where(y == 1, .51, .49)
-        if model == ('logistic_regression', .1):
-            return np.where(np.where(X.index.to_numpy() % 5 == 0, 1 - y, y) == 1, .8, .2)
-        return np.full(len(X), .5)
-    with TemporaryDirectory() as directory, patch.object(NHL, 'fit_candidate',
-            side_effect=lambda kind, setting, X, y: ((kind, setting), None)), \
-            patch.object(NHL, 'predict_probabilities', side_effect=probability), \
-            patch.object(NHL.joblib, 'dump', side_effect=lambda bundle, path: path.write_bytes(b'test')) as dumped:
+    with TemporaryDirectory() as directory, patch.object(NHL.joblib, 'dump',
+            side_effect=lambda bundle, path: path.write_bytes(b'test')) as dumped:
         NHL.train_and_evaluate(data, Path(directory) / 'test.joblib')
         bundle = dumped.call_args.args[0]
-        assert bundle['model'] == ('logistic_regression', .1)
         assert bundle['selection_metric'] == 'earlier_validation_log_loss'
         assert bundle['feature_version'] == NHL.FEATURE_VERSION
-        assert len(bundle['fit_diagnostics']) == 5 and bundle['refit_training_games'] == 1000
+        assert len(bundle['fit_diagnostics']) == 7 and bundle['refit_training_games'] == 1000
+        assert bundle['comparison']['test_did_not_select_model']
+        assert len(bundle['comparison']['configurations']) == 127
+        with patch.object(NHL, 'current_season', return_value=20242025):
+            try:
+                NHL.train_and_evaluate(data, Path(directory) / 'partial-season.joblib')
+                raise AssertionError('An in-progress season became a completed validation/test season')
+            except ValueError as exc:
+                assert 'three seasons' in str(exc)
+
+
+def check_incumbent_refit_preserves_winner_accuracy():
+    from sklearn.base import BaseEstimator, ClassifierMixin
+    import model_selection
+    assert model_selection.scores([1, 1, 0], np.full((3, 2), .5), [0, 1])['accuracy'] == 2/3
+    class SignalClassifier(ClassifierMixin, BaseEstimator):
+        def __init__(self, column=0):
+            self.column = column
+        def fit(self, x, y):
+            self.classes_ = np.array([0, 1])
+            return self
+        def predict_proba(self, x):
+            p = np.asarray(x)[:, self.column]
+            return np.column_stack((1 - p, p))
+    labels = np.tile([0, 1], 100)
+    reference, candidate = np.where(labels, .8, .2), np.where(labels, .95, .05)
+    candidate[::10] = .51
+    values = np.column_stack((reference, candidate))
+    with patch.object(model_selection, 'candidates', return_value=[('candidate', SignalClassifier(1))]):
+        results = [model_selection.select_models(values[:80], labels[:80], values[80:160], labels[80:160],
+                   values[160:], target, incumbent=SignalClassifier()) for target in (labels[160:], 1-labels[160:])]
+    for estimator, report in results:
+        assert estimator.column == 0 and report['selected_members'] == ['incumbent']
+        assert not report['incumbent_guard']['accepted']
+        assert not report['incumbent_guard']['checks']['accuracy']
+        assert report['incumbent_guard']['checks']['log_loss']
+        assert not report['incumbent_guard']['test_used_for_selection']
+    assert results[0][1]['incumbent_guard'] == results[1][1]['incumbent_guard']
 
 
 def check_strength_inputs_and_daily_scoring():
@@ -355,7 +475,8 @@ def check_pregame_model_versions():
         artifact.with_suffix('.joblib.sha256').write_text(checksum)
         day = app.current_game_day().isoformat()
         games = pd.DataFrame({'game_id': [1], 'date_time_GMT': pd.to_datetime([day], utc=True)})
-        teams = pd.DataFrame({'team_id': range(1, 33), 'season': [20262027] * 32})
+        teams = pd.DataFrame({'team_id': range(1, 33), 'season': [20262027] * 32,
+                              'HoA': ['home', 'away'] * 16, 'won': [True, False] * 16})
         names = pd.DataFrame({'team_id': range(1, 33),
             'abbreviation': [f'T{i:02}' for i in range(1, 33)],
             'teamName': [f'Team {i}' for i in range(1, 33)]})
@@ -388,6 +509,7 @@ def check_pregame_model_versions():
         settled = auth.prediction_snapshot(1)
         assert auth.refresh_pending_prediction(1, prediction) == settled
         auth.record_prediction(2, prediction, 'FUT')
+        auth.record_reference(2, {'start_time_utc': (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()}, .52, 'test-reference')
         auth.finalize_prediction(2, 'T02')
         for invalid in ('', 'a' * 63, 'A' * 64, 1, []):
             try:
@@ -399,6 +521,9 @@ def check_pregame_model_versions():
         report = prospective_study(auth.DB_PATH)
         assert auth.DB_PATH.read_bytes() == before and report['scored_games'] == 3
         assert report['scored_games_without_model_version'] == 1
+        assert report['reference_predictions_saved'] == 1
+        reference = next(row for row in report['by_model'] if row['model_sha256'] == checksum)['reference_comparisons']
+        assert reference[0]['games'] == 1 and reference[0]['protocol'] == 'test-reference'
         versions = {row['model_sha256']: row for row in report['by_model']}
         assert versions[checksum]['scored_games'] == 1 and versions[checksum]['metrics']['accuracy'] == 0
         assert versions['b' * 64]['scored_games'] == 1 and versions['b' * 64]['metrics']['accuracy'] == 1
@@ -439,12 +564,16 @@ def check_prospective_live_capture():
 
 if __name__ == '__main__':
     check_metrics()
+    check_promotion_policy()
+    check_reference_and_input_capture()
+    check_source_drift()
     check_cleaning_repairs_and_conflicts()
     check_tie_aware_elo()
     check_goalie_cutoff()
     check_training_matches_serving()
     check_wider_validation()
     check_validation_only_selection()
+    check_incumbent_refit_preserves_winner_accuracy()
     check_extended_inputs_cutoff()
     check_strength_inputs_and_daily_scoring()
     check_prospective_live_capture()

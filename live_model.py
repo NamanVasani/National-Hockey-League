@@ -14,8 +14,9 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss
+from sklearn.base import clone
 
-from update_data import atomic_csv, atomic_json, fetch_json, WEB_API_BASE
+from update_data import atomic_csv, atomic_json, fetch_json, WEB_API_BASE, current_season
 
 PROJECT = Path(__file__).resolve().parent
 ROOT = PROJECT / 'data' / 'live'
@@ -106,9 +107,15 @@ def weights(frame):
 
 def metrics(frame, probabilities):
     w = weights(frame)
+    bins = np.minimum((np.asarray(probabilities) * 10).astype(int), 9)
+    calibration = sum(float(w[bins == bucket].sum() / w.sum()) * abs(
+        np.average(frame.loc[bins == bucket, 'home_win'], weights=w[bins == bucket]) -
+        np.average(np.asarray(probabilities)[bins == bucket], weights=w[bins == bucket]))
+        for bucket in np.unique(bins))
     return {'games': int(frame['game_id'].nunique()), 'states': len(frame),
             'accuracy': float(accuracy_score(frame['home_win'], probabilities >= .5, sample_weight=w)),
             'log_loss': float(log_loss(frame['home_win'], probabilities, sample_weight=w)),
+            'calibration_error': float(calibration),
             'brier': float(brier_score_loss(frame['home_win'], probabilities, sample_weight=w))}
 
 
@@ -118,13 +125,13 @@ def baseline(frame, prior):
     return np.clip(1 / (1 + np.exp(-logits)), .005, .995)
 
 
-def train(frame, root=ROOT):
+def train(frame, root=ROOT, promote=True):
     if frame[FEATURES + ['home_win', 'season']].isna().any().any():
         raise ValueError('Training states contain missing values.')
     if not np.isfinite(frame[FEATURES].to_numpy()).all() or set(frame['home_win']) != {0, 1}:
         raise ValueError('Training states or outcome labels are invalid.')
     counts = frame.groupby('season')['game_id'].nunique()
-    eligible = sorted(counts[counts >= 20].index)
+    eligible = sorted(counts[(counts >= 20) & (counts.index < current_season())].index)
     if len(eligible) < 3:
         raise RuntimeError('At least three seasons are required for leakage-safe live model evaluation.')
     validation_season, test_season = eligible[-2:]
@@ -133,6 +140,8 @@ def train(frame, root=ROOT):
     test = frame[frame['season'] == test_season]
     if not len(training) or set(training['game_id']) & set(test['game_id']):
         raise ValueError('Invalid or overlapping season splits.')
+    if frame.groupby('game_id').season.nunique().gt(1).any() or frame.groupby('game_id').home_win.nunique().gt(1).any():
+        raise ValueError('Each live game requires one season and one final outcome.')
     best = None
     for leaves in (7, 15):
         candidate = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=leaves,
@@ -140,7 +149,39 @@ def train(frame, root=ROOT):
         candidate.fit(training[FEATURES], training['home_win'], sample_weight=weights(training))
         loss = metrics(validation, candidate.predict_proba(validation[FEATURES])[:, 1])['log_loss']
         if best is None or loss < best[0]:
-            best = (loss, leaves)
+            best = (loss, leaves, candidate)
+    prior_validation = float(training.drop_duplicates('game_id').home_win.mean())
+    baseline_validation = metrics(validation, baseline(validation, prior_validation))
+    incumbent_loss = None
+    incumbent_metrics = None
+    incumbent_calibration = .10
+    manifest = root / 'active.json'
+    if manifest.is_file():
+        reference = json.loads(manifest.read_text())
+        path = (root / reference['model']).resolve()
+        if root.resolve() not in path.parents:
+            raise ValueError('Incumbent live model path escapes its private directory.')
+        expected = path.with_suffix('.joblib.sha256').read_text().strip()
+        if not hmac.compare_digest(expected, hashlib.sha256(path.read_bytes()).hexdigest()):
+            raise RuntimeError('Incumbent live model integrity check failed.')
+        incumbent = joblib.load(path)
+        if incumbent['features'] != FEATURES:
+            raise ValueError('Live promotion requires a reviewed feature-schema migration.')
+        comparison = clone(incumbent['model']).fit(training[FEATURES], training.home_win, sample_weight=weights(training))
+        incumbent_metrics = metrics(validation, comparison.predict_proba(validation[FEATURES])[:, 1])
+        incumbent_loss = incumbent_metrics['log_loss']
+        incumbent_calibration = incumbent_metrics['calibration_error']
+    validation_metrics = metrics(validation, best[2].predict_proba(validation[FEATURES])[:, 1])
+    quality = {'policy': 'chronological_live_validation_v2', 'validation_log_loss': best[0],
+               'baseline_log_loss': baseline_validation['log_loss'], 'incumbent_log_loss': incumbent_loss,
+               'max_log_loss_regression': 0., 'test_used_for_promotion': False}
+    quality['validation_calibration_error'] = validation_metrics['calibration_error']
+    references = [baseline_validation] + ([incumbent_metrics] if incumbent_metrics is not None else [])
+    quality['checks'] = {key: validation_metrics[key] <= min(row[key] for row in references) + 1e-12
+                         for key in ('log_loss', 'brier')}
+    quality['checks']['accuracy'] = validation_metrics['accuracy'] >= max(row['accuracy'] for row in references)
+    quality['checks']['calibration'] = validation_metrics['calibration_error'] <= min(.10, incumbent_calibration + .02)
+    quality['accepted'] = bool(all(quality['checks'].values()))
     # Test is evaluated once after validation-only model selection.
     fitted = frame[frame['season'] < test_season]
     model = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=best[1],
@@ -153,6 +194,7 @@ def train(frame, root=ROOT):
               'note': 'In-game state metrics, not pregame accuracy. Final states excluded; games split by season.',
               'training_games': int(frame['game_id'].nunique()),
               'created_at': datetime.now(timezone.utc).isoformat()}
+    report['promotion'] = quality
     report['by_elapsed_minutes'] = {}
     for low, high in ((0, 20), (20, 40), (40, 60)):
         mask = test['seconds_left'].between(3600 - high * 60 + 1, 3600 - low * 60)
@@ -164,13 +206,15 @@ def train(frame, root=ROOT):
     release = root / 'releases' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')
     release.mkdir(parents=True, mode=0o700)
     artifact = release / 'live_model.joblib'
+    report['activated'] = bool(promote and quality['accepted'])
     joblib.dump({'model': model, 'features': FEATURES, 'report': report}, artifact)
     artifact.chmod(0o600)
     artifact.with_suffix('.joblib.sha256').write_text(hashlib.sha256(artifact.read_bytes()).hexdigest())
-    atomic_json(report, release / 'evaluation.json')
     old = json.loads((root / 'active.json').read_text()) if (root / 'active.json').is_file() else {}
-    atomic_json({'model': str(artifact.relative_to(root)), 'previous_model': old.get('model'),
-                 'game_ids': sorted(map(int, frame['game_id'].unique()))}, root / 'active.json')
+    atomic_json(report, release / 'evaluation.json')
+    if report['activated']:
+        atomic_json({'model': str(artifact.relative_to(root)), 'previous_model': old.get('model'),
+                     'game_ids': sorted(map(int, frame['game_id'].unique()))}, root / 'active.json')
     return report
 
 
@@ -226,10 +270,10 @@ def completed_ids(root=ROOT):
 def refresh_completed_games(game_ids, root=ROOT):
     states_path = root / 'snapshots.csv'
     states = pd.read_csv(states_path) if states_path.is_file() else legacy_snapshots()
-    known = completed_ids(root)
+    known = set(states.game_id.astype(int))
     new = [int(game) for game in game_ids if int(game) not in known]
     if not new:
-        return None
+        return train(states, root) if not set(map(int, game_ids)).issubset(completed_ids(root)) else None
     additions = [modern_snapshots(fetch_json(f'{WEB_API_BASE}/gamecenter/{game}/play-by-play')) for game in new]
     states = pd.concat([states, *additions], ignore_index=True).drop_duplicates(['game_id', 'bucket'], keep='last')
     root.mkdir(parents=True, exist_ok=True, mode=0o700)

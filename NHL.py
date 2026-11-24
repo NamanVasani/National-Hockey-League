@@ -19,8 +19,10 @@ from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
 import joblib
+from sklearn.base import clone
+from model_selection import select_models
 
-from update_data import fetch_schedule
+from update_data import current_season, fetch_schedule, regular_season_rows
 
 PROJECT_DIR = Path(__file__).resolve().parent
 
@@ -44,7 +46,7 @@ def load_and_clean(data_dir=PROJECT_DIR):
     game = pd.read_csv(data_dir / 'game.csv').drop_duplicates()
     if game['game_id'].isna().any() or game.duplicated('game_id').any():
         raise ValueError('Conflicting game rows; refusing to choose an arbitrary result.')
-    game = game[game['type'] == 'R'].copy()
+    game = regular_season_rows(game)
     game['date_time_GMT'] = pd.to_datetime(game['date_time_GMT'], utc=True)
     if game['date_time_GMT'].isna().any():
         raise ValueError('Game start dates must be known.')
@@ -324,7 +326,7 @@ def resolve_team_id(abbreviation, team_info, teams_stats):
     return candidates.groupby('team_id')['date_time_GMT'].max().idxmax()
 
 
-def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib'):
+def model_inputs(data):
     data = data.copy()
     for s in BASE_STATS:
         data[f'diff_{s}'] = data[f'home_roll_{s}'] - data[f'away_roll_{s}']
@@ -342,10 +344,56 @@ def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib'):
     )
     if not np.isfinite(data[feat_cols].to_numpy(dtype=float)).all():
         raise ValueError('Training features must be finite; repair the source statistics first.')
+    return data, feat_cols
+
+
+def promotion_quality(data, candidate, incumbent):
+    """Refit both templates before the same validation season; never gate on test."""
+    data, columns = model_inputs(data)
+    season = int(candidate['validation_season'])
+    training, validation = data[data.season < season], data[data.season == season]
+    if (season >= current_season() or not len(training) or len(validation) < 500 or
+            training.date_time_GMT.max() >= validation.date_time_GMT.min()):
+        raise ValueError('Promotion requires a complete, strictly chronological validation season.')
+    if (incumbent['validation_season'] > season or candidate['feat_cols'] != incumbent['feat_cols']
+            or candidate['feat_cols'] != columns or
+            candidate.get('feature_version') != incumbent.get('feature_version')):
+        raise ValueError('Promotion protocol or feature schema changed; keep the incumbent for review.')
+    measurements = {}
+    for name, bundle in (('candidate', candidate), ('incumbent', incumbent)):
+        if bundle.get('scaler') is not None:
+            raise ValueError('Promotion requires a refittable pipeline containing its preprocessing.')
+        estimator = clone(bundle['model']).fit(training[columns], training.home_win)
+        probabilities = predict_probabilities(estimator, None, validation[columns])
+        measurements[name] = {'accuracy': float(accuracy_score(validation.home_win, probabilities >= .5)),
+            'brier': float(brier_score_loss(validation.home_win, probabilities)),
+            'log_loss': float(log_loss(validation.home_win, probabilities)),
+            'calibration_error': float(calibration_error(validation.home_win, probabilities))}
+    prior = np.full(len(validation), training.home_win.mean())
+    prior_loss = float(log_loss(validation.home_win, prior))
+    loss = measurements['candidate']['log_loss']
+    calibration = measurements['candidate']['calibration_error']
+    checks = {'log_loss': loss <= min(measurements['incumbent']['log_loss'], prior_loss) + 1e-12,
+              'accuracy': measurements['candidate']['accuracy'] >= measurements['incumbent']['accuracy'],
+              'brier': measurements['candidate']['brier'] <= measurements['incumbent']['brier'] + 1e-12,
+              'calibration': calibration <= min(.10, measurements['incumbent']['calibration_error'] + .02)}
+    return {'accepted': bool(all(checks.values())), 'checks': checks, 'policy': 'chronological_validation_accuracy_v2',
+            'validation_season': season, 'validation_games': len(validation),
+            'validation_ids_sha256': hashlib.sha256(','.join(map(str, sorted(validation.game_id))).encode()).hexdigest(),
+            'measurements': measurements, 'prior_log_loss': prior_loss,
+            'max_log_loss_regression': 0., 'max_calibration_regression': .02,
+            'max_calibration_error': .10, 'test_used_for_promotion': False}
+
+
+def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *, incumbent=None):
+    data, feat_cols = model_inputs(data)
+    if incumbent is not None and (incumbent['feat_cols'] != feat_cols or incumbent.get('scaler') is not None
+            or incumbent.get('feature_version') != data.attrs.get('feature_version', FEATURE_VERSION)):
+        raise ValueError('Incumbent refit requires the same feature recipe and preprocessing pipeline.')
 
     # Tune on the second-latest season, then evaluate exactly once on the latest season.
     season_counts = data.groupby('season').size()
-    seasons = sorted(season_counts[season_counts >= 500].index)
+    seasons = sorted(season_counts[(season_counts >= 500) & (season_counts.index < current_season())].index)
     if len(seasons) < 3:
         raise ValueError('At least three seasons are required for chronological tuning and testing.')
     validation_season, test_season = seasons[-2:]
@@ -364,61 +412,36 @@ def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib'):
           f'Validation: {len(X_validation)} games ({validation_season}) | '
           f'Test: {len(X_test)} games ({test_season})')
 
-    candidates = [
-        ('logistic_regression', 0.01), ('logistic_regression', 0.1),
-        ('logistic_regression', 1.0), ('gradient_boosting', 2),
-        ('gradient_boosting', 3),
-    ]
-    validation_results = []
-    fit_diagnostics = []
-    print('\nValidation tuning (probability log loss; lower is better):')
-    for kind, setting in candidates:
-        model, scaler = fit_candidate(kind, setting, X_train, y_train)
-        probabilities = predict_probabilities(model, scaler, X_validation)
-        loss = log_loss(y_validation, probabilities, labels=[0, 1])
-        training_probabilities = predict_probabilities(model, scaler, X_train)
-        fit_diagnostics.append({
-            'model': kind, 'setting': setting, 'training_games': len(X_train),
-            'validation_games': len(X_validation),
-            'training_accuracy': float(accuracy_score(y_train, training_probabilities >= .5)),
-            'training_log_loss': float(log_loss(y_train, training_probabilities, labels=[0, 1])),
-            'validation_accuracy': float(accuracy_score(y_validation, probabilities >= .5)),
-            'validation_log_loss': float(loss),
-        })
-        validation_results.append((loss, kind, setting))
-        print(f'  {kind} setting={setting}: {loss:.3f}')
-    validation_loss, model_kind, model_setting = min(validation_results)
-    model_name = f'{model_kind}(setting={model_setting})'
-
+    selected, comparison = select_models(X_train, y_train, X_validation, y_validation, X_test, y_test,
+                                         incumbent=incumbent['model'] if incumbent else None)
+    model_name = (incumbent['model_name'] if comparison['selected_members'] == ['incumbent'] else
+                  ' + '.join(comparison['selected_members']))
+    if comparison['selected_members'] == ['incumbent']:
+        comparison['selected_members'] = incumbent['comparison']['selected_members']
+    validation_loss = comparison['selected_validation_log_loss']
+    fit_diagnostics = [{'model': row['model'], 'setting': None, 'training_games': len(X_train),
+        'validation_games': len(X_validation), 'training_accuracy': row['training']['accuracy'],
+        'training_log_loss': row['training']['log_loss'], 'validation_accuracy': row['validation']['accuracy'],
+        'validation_log_loss': row['validation']['log_loss']} for row in comparison['individual_models']]
     train_validation_mask = data['season'] <= validation_season
     X_train_validation = data.loc[train_validation_mask, feat_cols]
     y_train_validation = data.loc[train_validation_mask, 'home_win']
-    evaluated_model, evaluated_scaler = fit_candidate(
-        model_kind, model_setting, X_train_validation, y_train_validation)
-    print('\nRefit training results (same fitted model as the historical test):')
+    evaluated_model = clone(selected).fit(X_train_validation, y_train_validation)
     refit_training_metrics = score_probabilities(model_name, y_train_validation,
-        predict_probabilities(evaluated_model, evaluated_scaler, X_train_validation))
-
-    print(f'\nChronological historical test results — selected {model_name}:')
+        predict_probabilities(evaluated_model, None, X_train_validation))
     home_prior = pd.Series(y_train_validation.mean(), index=y_test.index)
     elo_probability = 1 / (1 + 10 ** (-(data.loc[test_mask, 'diff_elo'] + ELO_HOME_ADVANTAGE) / 400))
     score_probabilities('Home-win-rate baseline', y_test, home_prior)
     score_probabilities('Pregame Elo baseline', y_test, elo_probability)
-    test_probabilities = predict_probabilities(evaluated_model, evaluated_scaler, X_test)
-    test_metrics = score_probabilities(model_name, y_test, test_probabilities)
-
+    test_metrics = score_probabilities(model_name, y_test,
+        predict_probabilities(evaluated_model, None, X_test))
     current_mask = data['season'] > test_season
     if current_mask.any():
-        current_model, current_scaler = fit_candidate(
-            model_kind, model_setting, data.loc[data['season'] <= test_season, feat_cols],
-            data.loc[data['season'] <= test_season, 'home_win'])
-        current_probabilities = predict_probabilities(
-            current_model, current_scaler, data.loc[current_mask, feat_cols])
-        print(f'\nCurrent-season completed-game check ({int(current_mask.sum())} games):')
-        score_probabilities(model_name, data.loc[current_mask, 'home_win'], current_probabilities)
-
-    # Refit the selected configuration on every completed game for future prediction.
-    final_model, final_scaler = fit_candidate(model_kind, model_setting, data[feat_cols], data['home_win'])
+        previous = data['season'] <= test_season
+        current_model = clone(selected).fit(data.loc[previous, feat_cols], data.loc[previous, 'home_win'])
+        score_probabilities(model_name, data.loc[current_mask, 'home_win'],
+            predict_probabilities(current_model, None, data.loc[current_mask, feat_cols]))
+    final_model, final_scaler = clone(selected).fit(data[feat_cols], data['home_win']), None
 
     model_out = Path(model_out)
     model_out.parent.mkdir(parents=True, exist_ok=True)
@@ -428,6 +451,7 @@ def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib'):
                  'goalie_profile': 'latest_known_before_start_v1',
                  'feature_version': data.attrs.get('feature_version', FEATURE_VERSION),
                  'selection_metric': 'earlier_validation_log_loss',
+                 'comparison': comparison, 'training_games': len(data),
                  'fit_diagnostics': fit_diagnostics,
                  'refit_training_games': len(X_train_validation),
                  'refit_training_metrics': refit_training_metrics,
@@ -580,8 +604,9 @@ if __name__ == '__main__':
                         teams_stats, goalie_feat, team_info, args.game_date + pd.Timedelta(hours=12))
     elif args.schedule_date is not None:
         if (args.schedule_date.date() - latest_date).days > 3:
-            raise SystemExit('Live data is stale for this schedule date; run update_data.py first.')
-        games = fetch_schedule(args.schedule_date)
+            print(f'WARNING: using the last verified history through {latest_date}; refresh data when available.')
+        games = [game for game in fetch_schedule(args.schedule_date)
+                 if pd.Timestamp(game['startTimeUTC']) > pd.Timestamp.now(tz='UTC')]
         print(f"Upcoming regular-season games on {args.schedule_date.date()}: {len(games)}")
         for scheduled in games:
             print(f"\nStart: {scheduled['startTimeUTC']} | Game ID: {scheduled['id']}")

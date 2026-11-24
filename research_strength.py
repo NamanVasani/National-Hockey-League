@@ -11,7 +11,7 @@ from threadpoolctl import threadpool_limits
 
 from NHL import (BASE_STATS, assemble_dataset, build_goalie_features, build_team_features,
                  fit_candidate, load_and_clean, predict_probabilities)
-from update_data import atomic_csv, atomic_json, fetch_report, require_columns
+from update_data import atomic_csv, atomic_json, fetch_report, require_columns, current_season
 from validate_models import OUTPUT, PROJECT, fold_count, paired_game_interval, scores
 
 LONG_FEATURES = [f'diff_{stat}_{window}' for window in (30, 82) for stat in
@@ -164,7 +164,7 @@ def study(folds=6, fetch=False):
                          ('even_save_pct', 'roll_even_save_pct'), ('days_rest', 'days_rest'), ('elo', 'pregame_elo')]:
         data['diff_' + name] = data['home_' + column] - data['away_' + column]
     data = strength_inputs(games, teams, goalies, data)
-    seasons = sorted(data.groupby('season').size().loc[lambda counts: counts >= 500].index)
+    seasons = sorted(data.groupby('season').size().loc[lambda counts: (counts >= 500) & (counts.index < current_season())].index)
     if len(seasons) < folds + 2:
         raise ValueError('Each fold requires earlier training and validation seasons.')
     report = {'created_at': datetime.now(timezone.utc).isoformat(), 'configurations': CONFIGURATIONS,

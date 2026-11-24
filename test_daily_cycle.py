@@ -45,6 +45,7 @@ def check_daily_gate():
     predictor = SimpleNamespace(game_ids={1}, game_count=1, refreshed_at=None,
         data_cutoff=date(2026, 10, 5), scoreboard=lambda day: boards.get(day, []),
         scheduled_predictions=Mock(return_value=[]), live_predictions=Mock(return_value=[]))
+    predictor.prediction_coverage = Mock(return_value={'missing_game_ids': []})
     server = app.LocalServer(('127.0.0.1', 8000), app.AppHandler, predictor, False)
     server.maybe_learn = Mock()
     server.maybe_learn_live = Mock()
@@ -52,16 +53,17 @@ def check_daily_gate():
     try:
         with patch.object(app, 'datetime', FixedClock):
             server.daily_cycle()
-            assert not predictor.scheduled_predictions.called
+            assert predictor.scheduled_predictions.called  # learning never blocks pregame capture
             predictor.live_predictions.assert_called_with(date(2026, 10, 6), forecasts_ready=False)
             assert {row['game_id'] for row in server.maybe_learn.call_args[0][0]} == {1, 2}
+            assert 'verified model' in server.require_forecast_ready('2026-10-06')
             predictor.game_ids.add(2)
             server.daily_cycle()
-            assert [call.args[0] for call in predictor.scheduled_predictions.call_args_list] == [date(2026, 10, 6)]
+            assert {call.args[0] for call in predictor.scheduled_predictions.call_args_list} == {date(2026, 10, 6), date(2026, 10, 7)}
             with patch.object(app, 'datetime', OvernightClock):
                 assert app.parse_live_date('2026-10-06') == date(2026, 10, 6)
                 server.daily_cycle()
-                assert predictor.scheduled_predictions.call_args.args[0] == date(2026, 10, 6)
+                assert predictor.scheduled_predictions.call_args_list[-2].args[0] == date(2026, 10, 6)
                 try:
                     server.require_forecast_ready('2026-10-07')
                     raise AssertionError('UTC midnight unlocked the next NHL day')
@@ -69,11 +71,13 @@ def check_daily_gate():
                     assert 'Future-day predictions' in str(error)
             boards[date(2026, 10, 6)][0]['gameState'] = 'FINAL'
             server.daily_cycle()
-            assert date(2026, 10, 7) not in [call.args[0] for call in predictor.scheduled_predictions.call_args_list]
+            assert predictor.scheduled_predictions.call_args_list[-2].args[0] == date(2026, 10, 6)
+            boards[date(2026, 10, 5)].append({'id': 4, 'gameState': 'LIVE'})
+            assert 'unfinished' in server.require_forecast_ready('2026-10-06')
+            boards[date(2026, 10, 5)].pop()
             predictor.game_ids.add(3)
             server.daily_cycle()
-            assert predictor.scheduled_predictions.call_args.args[0] == date(2026, 10, 6)
-            assert date(2026, 10, 7) not in [call.args[0] for call in predictor.scheduled_predictions.call_args_list]
+            assert predictor.scheduled_predictions.call_args_list[-2].args[0] == date(2026, 10, 6)
             try:
                 first_target = '2026-10-07'
                 server.require_forecast_ready(first_target)
@@ -97,6 +101,7 @@ def check_private_daily_evaluation():
     predictor = SimpleNamespace(game_ids=set(), game_count=0, refreshed_at=None,
         data_cutoff=date(2026, 10, 5), scoreboard=lambda day: [],
         scheduled_predictions=Mock(return_value=[]))
+    predictor.prediction_coverage = Mock(return_value={'missing_game_ids': []})
     server = app.LocalServer(('127.0.0.1', 8000), app.AppHandler, predictor, False)
     server.prediction_scores = Mock(return_value={'total': {'scored': 4, 'pending': 1}})
     try:
@@ -120,6 +125,26 @@ def check_private_daily_evaluation():
             writer.side_effect = None
             server.daily_cycle()
             assert writer.call_count == 3  # failed report did not suppress the retry
+            predictor.scheduled_predictions.reset_mock()
+            def failed_results(_):
+                assert predictor.scheduled_predictions.call_count == 2  # capture precedes result I/O
+                raise RuntimeError('results unavailable')
+            predictor.scoreboard = Mock(side_effect=failed_results)
+            with patch.object(app.logging, 'getLogger'):
+                server.daily_cycle()
+            assert predictor.scheduled_predictions.called  # schedule capture survives a results-feed outage
+            predictor.scheduled_predictions.reset_mock()
+            def failed_schedule(day, **_):
+                if day == date(2026, 10, 6):
+                    raise RuntimeError('today schedule unavailable')
+                return []
+            predictor.scheduled_predictions.side_effect = failed_schedule
+            predictor.scoreboard = lambda _: []
+            server.prediction_scores.reset_mock()
+            with patch.object(app.logging, 'getLogger'):
+                server.daily_cycle()
+            assert predictor.scheduled_predictions.call_args.args[0] == date(2026, 10, 7)
+            assert server.prediction_scores.called  # a schedule outage cannot block result reconciliation
     finally:
         server.server_close()
 
@@ -130,13 +155,24 @@ def check_background_cycle_without_browser():
     server = app.LocalServer(('127.0.0.1', 8000), app.AppHandler, predictor, False)
     generated, scored = threading.Event(), threading.Event()
     predictor.scheduled_predictions = Mock(side_effect=lambda *args, **kwargs: generated.set())
+    predictor.prediction_coverage = Mock(return_value={'missing_game_ids': []})
     server.prediction_scores = Mock(side_effect=lambda: scored.set())
+    predictor.collect_pregame_inputs = Mock(return_value={'observed': 0})
+    goal_started = threading.Event()
+    server.goals.cycle = Mock(side_effect=lambda stop, **kwargs: goal_started.set())
+    server.goals.training_cycle = Mock()
+    server.sports.daily_cycle = Mock()
     try:
-        with patch.object(app, 'datetime', FixedClock):
+        with patch.object(app, 'datetime', FixedClock), patch('nhl_starter_model.refresh_current', return_value={'state': 'not_trained'}):
             server.start_worker()
             assert generated.wait(2), 'Background worker did not generate picks without a browser request'
             assert scored.wait(2), 'Background worker did not update performance without a browser request'
-            predictor.scheduled_predictions.assert_called_once_with(date(2026, 10, 6), refresh_snapshots=False)
+            assert goal_started.wait(2), 'Goal worker did not start independently of browser requests'
+            assert 'goals' in server._worker_threads, 'Goal worker must be registered for health monitoring'
+            assert 'goals-training' in server._worker_threads and 'goals-other' in server._worker_threads
+            assert [(call.args[0], call.kwargs['refresh_snapshots']) for call in
+                    predictor.scheduled_predictions.call_args_list] == [
+                        (date(2026, 10, 6), False), (date(2026, 10, 7), False)]
     finally:
         server.server_close()
 
@@ -171,8 +207,9 @@ def check_release_and_partial_statistics():
             atomic_csv(pd.DataFrame({'team_id': [1]}), staging / 'team_info.csv')
             atomic_json({}, staging / 'metadata.json')
 
-        def train(dataset, model):
+        def train(dataset, model, *, incumbent):
             assert set(dataset['game_id']) == {1, 2, 3}  # exclude partial current-day result 4
+            assert incumbent == {}
             model.write_bytes(b'test-artifact')
 
         def candidate(data, model):
@@ -186,12 +223,18 @@ def check_release_and_partial_statistics():
                     patch.object(app, 'build_team_features', lambda game, teams: teams), \
                     patch.object(app, 'build_goalie_features', lambda game, goalies: goalies), \
                     patch.object(app, 'assemble_dataset', lambda game, teams, goalies: game), \
-                    patch.object(app, 'train_and_evaluate', train), patch.object(app, 'Predictor', candidate):
+                    patch.object(app, 'train_and_evaluate', train), patch.object(app, 'Predictor', candidate), \
+                    patch.object(app, 'verified_model_bundle', return_value=({}, 'test')), \
+                    patch.object(app, 'promotion_quality', return_value={'accepted': True}):
                 published[:] = [1, 2, 4]
                 server._learn([3])
                 assert server.predictor is old
                 assert not (root / 'data' / 'active_model.json').exists()
                 published[:] = [1, 2, 3, 4]
+                with patch.object(app, 'promotion_quality', return_value={'accepted': False}):
+                    server._learn([3])
+                    assert server.predictor is old and not (root / 'data' / 'active_model.json').exists()
+                    assert list((root / 'data' / 'releases').glob('rejected-*/promotion.json'))
                 server._learn([3])
                 assert server.predictor.game_ids == {1, 2, 3}
                 release = json.loads((root / 'data' / 'active_model.json').read_text())
@@ -241,7 +284,20 @@ def check_wsgi_accounts_and_social_callbacks():
                 assert html.count('aria-current="page"') == 1
                 assert '<!-- page:' not in html and '{{PAGE_' not in html
             assert request('GET', '/not-a-page', cookie=cookie).status.startswith('404')
+            service.predictor.scoreboard = Mock(side_effect=RuntimeError('provider temporarily unavailable'))
+            service.predictor.predict = Mock(return_value={'home_probability': .6})
+            with patch.object(app, 'datetime', FixedClock):
+                prediction = request('POST', '/api/predict', json.dumps({
+                    'home': 'DET', 'away': 'WPG', 'game_date': '2026-10-06'}).encode(), cookie=cookie)
+                assert prediction.status.startswith('200')
+                assert json.loads(prediction.body)['home_probability'] == .6
+                assert 'Results check delayed' in json.loads(prediction.body)['forecast_message']
+                future = request('POST', '/api/predict', json.dumps({
+                    'home': 'DET', 'away': 'WPG', 'game_date': '2026-10-07'}).encode(), cookie=cookie)
+                assert future.status.startswith('400')
+                service.predictor.predict.assert_called_once()
             service.predictor.live_predictions = Mock(return_value=[])
+            service.predictor.prediction_coverage = Mock(return_value={'scheduled': 0, 'predicted': 0})
             with patch.object(app, 'current_game_day', return_value=date(2026, 11, 20)):
                 assert request('GET', '/api/estimates?date=2026-10-07', cookie=cookie).status.startswith('400')
                 assert not service.predictor.live_predictions.called
@@ -299,7 +355,7 @@ def check_wsgi_accounts_and_social_callbacks():
 def check_game_archive():
     predictor = object.__new__(app.Predictor)
     predictor._cache_lock = threading.Lock()
-    predictor._feed_lock = threading.RLock()
+    predictor._feed_lock = app.defaultdict(threading.RLock)
     predictor._feed_retry = {}
     predictor._archive_cache = {}
     predictor.latest_season = 20262027
@@ -412,7 +468,7 @@ def check_pending_final_scores():
             assert app.final_game_winner(games[0]) is None and app.final_game_winner(games[1]) is None
             predictor = object.__new__(app.Predictor)
             predictor._cache_lock, predictor._live_cache = threading.Lock(), {}
-            predictor._feed_lock, predictor._feed_retry = threading.RLock(), {}
+            predictor._feed_lock, predictor._feed_retry = app.defaultdict(threading.RLock), {}
             predictor.scoreboard = Mock(return_value=[games[0]])
             try:
                 predictor.live_predictions(date(2026, 10, 8))

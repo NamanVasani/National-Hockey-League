@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090c12">
+  <title>Admin — IceEdge</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body class="login-page admin-page">
+  <main class="auth-card admin-shell">
+    <p class="overline">Owner only</p>
+    <h1>Admin</h1>
+    <p><a href="/">Back to the dashboard</a> · <button type="button" id="admin-refresh">Refresh</button></p>
+    <p id="admin-message" class="auth-message" role="status" aria-live="polite"></p>
+
+    <h2>Site health</h2>
+    <div id="admin-health">Loading…</div>
+
+    <h2>Picks for today and the next 2 days</h2>
+    <div id="admin-coverage">Loading…</div>
+
+    <h2>NHL</h2>
+    <div id="admin-nhl">Loading…</div>
+
+    <h2>Accounts</h2>
+    <div id="admin-users">Loading…</div>
+  </main>
+</body>
+</html>

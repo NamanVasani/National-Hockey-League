@@ -13,7 +13,7 @@ import pandas as pd
 
 from NHL import (BASE_STATS, ELO_HOME_ADVANTAGE, assemble_dataset, build_goalie_features,
                  build_team_features, fit_candidate, load_and_clean, predict_probabilities)
-from update_data import atomic_csv, atomic_json
+from update_data import atomic_csv, atomic_json, current_season
 from validate_models import PROJECT, OUTPUT, fold_count, paired_game_interval, scores, prospective_study
 
 
@@ -112,7 +112,7 @@ def study(folds=6, advanced=False):
                          ('even_save_pct', 'roll_even_save_pct'), ('days_rest', 'days_rest'), ('elo', 'pregame_elo')]:
         data['diff_' + name] = data['home_' + column] - data['away_' + column]
     features = [column for column in data if column.startswith('diff_')]
-    seasons = sorted(data.groupby('season').size().loc[lambda counts: counts >= 500].index)
+    seasons = sorted(data.groupby('season').size().loc[lambda counts: (counts >= 500) & (counts.index < current_season())].index)
     if len(seasons) < folds + 2:
         raise ValueError('Each test needs earlier training and validation seasons.')
     report = {'created_at': datetime.now(timezone.utc).isoformat(), 'configurations': configurations,

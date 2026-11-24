@@ -26,7 +26,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 DB_PATH = Path(os.getenv('ICEEDGE_DB', Path(__file__).resolve().parent / 'data' / 'iceedge.sqlite3'))
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+\Z')
 SESSION_DAYS = 30
-DB_SCHEMA_VERSION = 1
+DB_SCHEMA_VERSION = 3
 _schema_lock = threading.Lock()
 # The current model's performance history begins on its launch day.
 PERFORMANCE_START_DATE = '2026-10-08'
@@ -102,6 +102,21 @@ def _db():
                         home_probability REAL NOT NULL CHECK(home_probability BETWEEN 0 AND 1),
                         model_sha256 TEXT NOT NULL, captured_at TEXT NOT NULL, home_win INTEGER,
                         PRIMARY KEY(game_id, bucket))''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS reference_predictions (
+                        game_id INTEGER PRIMARY KEY, protocol TEXT NOT NULL, home_probability REAL NOT NULL
+                        CHECK(home_probability BETWEEN 0 AND 1), captured_at TEXT NOT NULL,
+                        start_time_utc TEXT NOT NULL)''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS reference_protocols (
+                        protocol TEXT PRIMARY KEY, home_probability REAL NOT NULL,
+                        declared_at TEXT NOT NULL)''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS pregame_inputs (
+                        game_id INTEGER NOT NULL, source TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
+                        captured_at TEXT NOT NULL, start_time_utc TEXT NOT NULL, payload TEXT NOT NULL,
+                        PRIMARY KEY(game_id, source, payload_sha256))''')
+                    connection.execute('''CREATE TABLE IF NOT EXISTS password_resets (
+                        user_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
+                        expires_at TEXT NOT NULL, created_at TEXT NOT NULL,
+                        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)''')
                     connection.execute(f'PRAGMA user_version = {DB_SCHEMA_VERSION}')
                     connection.commit()
         with connection:
@@ -274,6 +289,36 @@ class MailRedirect(HTTPRedirectHandler):
         raise AuthError('Refusing an email-provider redirect.')
 
 
+def _deliver_message(message, settings, idempotency_key):
+    if settings['provider'] == 'resend':
+        request = Request('https://api.resend.com/emails', method='POST',
+            data=json.dumps({'from': settings['sender'], 'to': [str(message['To'])],
+                'subject': str(message['Subject']), 'text': message.get_content()}).encode(),
+            headers={'Authorization': 'Bearer ' + settings['key'], 'Content-Type': 'application/json',
+                'Idempotency-Key': idempotency_key})
+        with build_opener(MailRedirect()).open(request, timeout=10) as response:
+            raw = response.read(65_537)
+            if response.status not in (200, 201) or len(raw) > 65_536:
+                raise OSError('Delivery rejected')
+            receipt = json.loads(raw)
+            if not isinstance(receipt, dict) or not isinstance(receipt.get('id'), str) or not receipt['id']:
+                raise OSError('Delivery not acknowledged')
+    else:
+        context = ssl.create_default_context()
+        factory = smtplib.SMTP_SSL if settings['security'] == 'ssl' else smtplib.SMTP
+        options = {'timeout': 10, **({'context': context} if settings['security'] == 'ssl' else {})}
+        with factory(settings['host'], settings['port'], **options) as mail:
+            if settings['security'] == 'starttls':
+                mail.ehlo()
+                mail.starttls(context=context)
+                mail.ehlo()
+            if settings['username']:
+                mail.login(settings['username'], settings['password'])
+            refused = mail.send_message(message, from_addr=settings['sender'], to_addrs=[str(message['To'])])
+            if refused:
+                raise OSError('Delivery rejected')
+
+
 def send_email_verification(user, base_url):
     settings = mail_settings(base_url)
     if settings is None:
@@ -285,39 +330,75 @@ def send_email_verification(user, base_url):
     message.set_content(f"Only continue if you created this IceEdge account. Sign in to that same account, then confirm your email.\n\n"
         f"{base_url.rstrip('/')}/verify-email#token={token}\n\nThis link expires in 30 minutes. If you did not request it, ignore this email.")
     try:
-        if settings['provider'] == 'resend':
-            request = Request('https://api.resend.com/emails', method='POST',
-                data=json.dumps({'from': settings['sender'], 'to': [user['email']],
-                    'subject': str(message['Subject']), 'text': message.get_content()}).encode(),
-                headers={'Authorization': 'Bearer ' + settings['key'], 'Content-Type': 'application/json',
-                    'Idempotency-Key': 'verify-' + hashlib.sha256(token.encode()).hexdigest()})
-            with build_opener(MailRedirect()).open(request, timeout=10) as response:
-                raw = response.read(65_537)
-                if response.status not in (200, 201) or len(raw) > 65_536:
-                    raise OSError('Delivery rejected')
-                receipt = json.loads(raw)
-                if not isinstance(receipt, dict) or not isinstance(receipt.get('id'), str) or not receipt['id']:
-                    raise OSError('Delivery not acknowledged')
-        else:
-            context = ssl.create_default_context()
-            factory = smtplib.SMTP_SSL if settings['security'] == 'ssl' else smtplib.SMTP
-            options = {'timeout': 10, **({'context': context} if settings['security'] == 'ssl' else {})}
-            with factory(settings['host'], settings['port'], **options) as mail:
-                if settings['security'] == 'starttls':
-                    mail.ehlo()
-                    mail.starttls(context=context)
-                    mail.ehlo()
-                if settings['username']:
-                    mail.login(settings['username'], settings['password'])
-                refused = mail.send_message(message, from_addr=settings['sender'], to_addrs=[user['email']])
-                if refused:
-                    raise OSError('Delivery rejected')
+        _deliver_message(message, settings, 'verify-' + hashlib.sha256(token.encode()).hexdigest())
     except (OSError, ValueError) as exc:
         with _db() as connection:
             connection.execute('DELETE FROM email_verifications WHERE user_id = ? AND token_hash = ?',
                 (user['id'], hashlib.sha256(token.encode()).hexdigest()))
         raise AuthError('Verification email could not be sent. Please try again later.') from exc
     return {'status': 'sent', 'message': 'Verification email accepted for delivery. Check your inbox or spam folder.'}
+
+
+def recovery_email(email):
+    if not isinstance(email, str) or len(email.strip()) > 254 or not EMAIL.fullmatch(email.strip()):
+        raise AuthError('Enter a valid email address.')
+    return email.strip().lower()
+
+
+def send_password_recovery(email, base_url):
+    """Background delivery; the public response never discloses account existence."""
+    email = recovery_email(email)
+    settings = mail_settings(base_url)
+    if settings is None:
+        raise AuthError('Email delivery is not configured yet.')
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        now = _now()
+        connection.execute('DELETE FROM password_resets WHERE expires_at <= ?', (now,))
+        user = connection.execute('SELECT id FROM users WHERE email = ?', (recovery_email(email),)).fetchone()
+        if user is None:
+            return
+        expires = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+        connection.execute('''INSERT INTO password_resets VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash,
+            expires_at = excluded.expires_at, created_at = excluded.created_at''',
+            (user['id'], token_hash, expires, now))
+    message = EmailMessage()
+    message['From'], message['To'] = settings['sender'], email
+    message['Subject'] = 'Reset your IceEdge password'
+    message.set_content(f"To choose a new password, open this link and submit the form.\n\n"
+        f"{base_url.rstrip('/')}/reset-password#token={token}\n\n"
+        'This link expires in 30 minutes. If you did not request it, ignore this email. Your password is unchanged.')
+    try:
+        _deliver_message(message, settings, 'reset-' + token_hash)
+    except (OSError, ValueError) as exc:
+        with _db() as connection:
+            connection.execute('DELETE FROM password_resets WHERE user_id = ? AND token_hash = ?', (user['id'], token_hash))
+        raise AuthError('Password recovery email could not be sent.') from exc
+
+
+def reset_password(token, password):
+    if not isinstance(token, str) or not FLOW_TOKEN.fullmatch(token):
+        raise AuthError('Reset link is invalid or expired. Request a new email.')
+    if not isinstance(password, str) or not 10 <= len(password) <= 128:
+        raise AuthError('Password must contain 10 to 128 characters.')
+    salt = secrets.token_hex(16)
+    password_hash = _hash_password(password, salt)
+    with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        row = connection.execute('SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > ?',
+            (hashlib.sha256(token.encode()).hexdigest(), _now())).fetchone()
+        if row is None:
+            raise AuthError('Reset link is invalid or expired. Request a new email.')
+        user_id = row['user_id']
+        connection.execute('UPDATE users SET salt = ?, password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
+                           (salt, password_hash, _now(), user_id))
+        connection.execute('DELETE FROM sessions WHERE user_id = ?', (user_id,))
+        connection.execute('DELETE FROM email_verifications WHERE user_id = ?', (user_id,))
+        connection.execute('DELETE FROM password_resets WHERE user_id = ?', (user_id,))
+    return {'message': 'Password changed. Sign in with your new password. All previous sessions have been signed out.'}
 
 
 def create_oauth_flow(provider, state, nonce, linking_token=None):
@@ -391,12 +472,95 @@ def prediction_snapshot(game_id):
     return dict(row) if row else None
 
 
+def record_reference(game_id, prediction, probability, protocol):
+    if not math.isfinite(probability) or not 0 < probability < 1 or not prediction.get('start_time_utc'):
+        raise AuthError('Reference prediction requires a probability and scheduled start.')
+    with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        if not _before_start(prediction):
+            return False
+        connection.execute('INSERT OR IGNORE INTO reference_protocols VALUES (?,?,?)',
+                           (str(protocol), float(probability), _now()))
+        probability = connection.execute('SELECT home_probability FROM reference_protocols WHERE protocol = ?',
+                                         (str(protocol),)).fetchone()[0]
+        cursor = connection.execute('''INSERT OR IGNORE INTO reference_predictions VALUES (?,?,?,?,?)''',
+            (int(game_id), str(protocol), float(probability), _now(), prediction['start_time_utc']))
+        return cursor.rowcount == 1
+
+
+def record_pregame_inputs(game_id, source, payload):
+    """Archive only information actually observed before start; never infer confirmations."""
+    if source not in ('landing', 'boxscore', 'roster') or int(payload.get('id', 0)) != int(game_id):
+        raise AuthError('Pregame input source or game identity is invalid.')
+    start = payload.get('startTimeUTC')
+    if (not start or payload.get('gameState') not in ('FUT', 'PRE')
+            or payload.get('gameScheduleState', 'OK') != 'OK'):
+        return False
+    if source == 'roster':
+        # Each successful observation matters even when the lineup has not changed.
+        payload = {**payload, 'observedAt': _now()}
+    raw = json.dumps(payload, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        if not _before_start({'start_time_utc': start}):
+            return False
+        cursor = connection.execute('INSERT OR IGNORE INTO pregame_inputs VALUES (?,?,?,?,?,?)',
+            (int(game_id), source, hashlib.sha256(raw.encode()).hexdigest(), _now(), start, raw))
+        return cursor.rowcount == 1
+
+
+def pregame_evidence(game, now=None):
+    """Only a fresh, matching, genuinely pregame report can be called confirmed."""
+    now = now or datetime.now(timezone.utc)
+    unavailable = {'status': 'unavailable', 'used_by_model': False}
+    with _db() as connection:
+        row = connection.execute('SELECT * FROM pregame_inputs WHERE game_id=? AND source=? '
+            'ORDER BY captured_at DESC,rowid DESC LIMIT 1', (int(game['game_id']), 'roster')).fetchone()
+    if not row:
+        return unavailable
+    captured = datetime.fromisoformat(row['captured_at'])
+    start = datetime.fromisoformat(game['start_time_utc'].replace('Z', '+00:00'))
+    if (captured.tzinfo is None or start.tzinfo is None or not captured < start
+            or not 0 <= (now-captured).total_seconds() <= 300):
+        return {**unavailable, 'reason': 'No fresh report observed before the verified start.'}
+    if hashlib.sha256(row['payload'].encode()).hexdigest() != row['payload_sha256']:
+        raise AuthError('Stored pregame evidence failed its checksum.')
+    payload = json.loads(row['payload'])
+    if (payload.get('home'), payload.get('away'), payload.get('game_date')) != (
+            str(game['home']), str(game['away']), game['game_date']):
+        return {**unavailable, 'reason': 'Roster fixture identity changed.'}
+    if datetime.fromisoformat(row['start_time_utc'].replace('Z', '+00:00')) != start:
+        return {**unavailable, 'reason': 'Fixture start changed after roster collection.'}
+    if not isinstance(payload.get('html'), str):
+        return {**unavailable, 'reason': 'The latest official roster check did not supply a usable report.'}
+    from nhl_pregame import parse_roster
+    evidence = parse_roster(payload['html'], game)
+    return {**evidence, 'captured_at': row['captured_at'], 'payload_sha256': row['payload_sha256'],
+            'used_by_model': False}
+
+
+def _before_start(prediction):
+    start = prediction.get('start_time_utc')
+    if start is None:
+        return True  # shortcut: legacy callers omit start times; require them when those callers migrate.
+    try:
+        start = datetime.fromisoformat(start.replace('Z', '+00:00'))
+    except (AttributeError, TypeError, ValueError) as error:
+        raise AuthError('Invalid prediction start time.') from error
+    if start.tzinfo is None:
+        raise AuthError('Prediction start time must include its timezone.')
+    return datetime.now(timezone.utc) < start
+
+
 def record_prediction(game_id, prediction, captured_state):
     """Freeze the first prediction seen for a game so history cannot be rewritten."""
     model_sha256 = prediction.get('model_sha256')
     if model_sha256 is not None and (not isinstance(model_sha256, str) or not re.fullmatch(r'[0-9a-f]{64}', model_sha256)):
         raise AuthError('Invalid prediction model checksum.')
     with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        if captured_state == 'FUT' and not _before_start(prediction):
+            captured_state = 'AFTER_START'
         connection.execute('''INSERT OR IGNORE INTO prediction_snapshots
             (game_id, game_date, away, home, away_name, home_name, predicted_winner,
              predicted_winner_name, home_probability, captured_at, captured_state, model_sha256)
@@ -413,6 +577,9 @@ def refresh_pending_prediction(game_id, prediction):
     """Replace an unplayed future pick after the latest daily model retrain."""
     record_prediction(game_id, prediction, 'FUT')
     with _db() as connection:
+        connection.execute('BEGIN IMMEDIATE')
+        if not _before_start(prediction):
+            return prediction_snapshot(game_id)
         connection.execute('''UPDATE prediction_snapshots SET
             game_date = ?, away = ?, home = ?, away_name = ?, home_name = ?,
             predicted_winner = ?, predicted_winner_name = ?, home_probability = ?,
@@ -484,12 +651,17 @@ def prediction_history(limit=100):
     return [dict(row) for row in rows]
 
 
-def prediction_scoreboard(limit=None, through_date=None):
+CONFIDENT_PROBABILITY = 0.6
+
+
+def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
     """Count one success or failure point for each honestly scored pregame pick."""
     rows = [row for row in prediction_history(limit)
             if row['game_date'] >= PERFORMANCE_START_DATE and not row['excluded_from_performance']]
     if through_date:
         rows = [row for row in rows if row['game_date'] <= str(through_date)]
+    if model_sha256 is not None:
+        rows = [row for row in rows if row['model_sha256'] == model_sha256]
     days = {}
     for row in rows:
         day = days.setdefault(row['game_date'], {
@@ -513,6 +685,12 @@ def prediction_scoreboard(limit=None, through_date=None):
     ordered = sorted(days.values(), key=lambda day: day['date'], reverse=True)
     success = sum(day['success_points'] for day in ordered)
     failure = sum(day['failure_points'] for day in ordered)
+    # Confident picks: the frozen pregame probability for the picked team was at least 60%.
+    # Same settled rows as the totals above; the threshold was fixed before inspecting live results.
+    confident = [row for row in rows if row['correct'] in (0, 1) and row['captured_state'] == 'FUT'
+                 and row['home_probability'] is not None
+                 and max(row['home_probability'], 1 - row['home_probability']) >= CONFIDENT_PROBABILITY]
+    confident_success = sum(row['correct'] for row in confident)
     return {
         'days': ordered,
         'total': {
@@ -520,6 +698,11 @@ def prediction_scoreboard(limit=None, through_date=None):
             'scored': success + failure,
             'pending': sum(day['pending'] for day in ordered),
             'accuracy': None if success + failure == 0 else success / (success + failure),
+        },
+        'confident': {
+            'threshold': CONFIDENT_PROBABILITY, 'success_points': confident_success,
+            'failure_points': len(confident) - confident_success, 'scored': len(confident),
+            'accuracy': None if not confident else confident_success / len(confident),
         },
     }
 

@@ -1,3 +1,515 @@
+# Strict NHL exact-score pipeline — November 3, 2026
+
+See [NHL_EXACT_HARDENING.md](NHL_EXACT_HARDENING.md). Persistent telemetry recovery,
+critical-input gates, player feature ingestion and a correlated regulation/OT/SO
+candidate are implemented. The nested 3,845-game validation produced 6.788% exact
+hits versus 6.892% for the existing control, with worse goal MAE and joint loss.
+The candidate is rejected, not activated. New NHL goal forecasts are withheld
+until telemetry, feature coverage and model qualification all pass. The separate
+winner engine is unchanged. Earlier score records and frozen trials are preserved;
+the new exact policy uses a distinct immutable cohort.
+
+The executed dry-fire covers 15 upcoming fixtures, all blocked with explicit
+reasons. Historical backfill reports are retrospective, never reconstructed
+pregame evidence. The overnight gap affecting games 2026020232–235 is persisted.
+Source reports, model inputs, validation, tests and backup evidence are in
+`data/operations/exact-hardening-20261103/`.
+
+# NHL current inputs and closest goal-count estimates — November 2, 2026
+
+Goal Performance now has overall and daily correct/wrong/pending totals and
+accuracy. The NHL module now shows only current whole-goal estimates from the
+November 2 NHL game day (November 3 starts in India), captured before start and
+graded separately. Earlier exact-score/live results remain archived and are not
+included in this page or its totals. The updated
+summary was verified in Safari. See [GOAL_PERFORMANCE_ACCURACY.md](GOAL_PERFORMANCE_ACCURACY.md).
+
+The live board now highlights the closest goal-count estimate as a whole-number
+score and separately labels the most-likely exact final. Decimal goal averages
+are not rendered on forecast cards. It uses the latest approved data while
+preserving the first saved tracking pick. The closest-count decision reduced
+historical average goal error but reduced exact-score hits; it is explicitly
+labelled and does not change existing performance records or trial rules.
+Additional goalie-quality, 5-on-5 and cross-fitted residual studies did not qualify
+a replacement for Ridge. See [GOAL_COUNT_ESTIMATES.md](GOAL_COUNT_ESTIMATES.md).
+
+# NHL goal quality guard activated — November 1, 2026
+
+Latest local update: the goalie starter-aware candidate is trained and collecting separate research forecasts; it failed earlier validation and has not replaced Ridge. See [GOAL_STARTER_MODEL.md](GOAL_STARTER_MODEL.md). Official lineup capture and prospective probability validation also run continuously; proven future accuracy remains unfinished.
+
+The subsequent [accuracy-plateau study](data/research/nhl_plateau_final/README.md)
+implements nested season validation, contextual ablations, XGBoost/LightGBM,
+chronological rate blends and win-probability/odds scoring. No variant cleared
+the existing replacement hurdle. The strongest small anchored blend remains a
+research lead; no real market benchmark is claimed without timestamped odds.
+
+Current November 2 local activation and remaining external work are recorded in [GOAL_COMPLETION.md](GOAL_COMPLETION.md). Earlier dated entries below describe their own checkpoints.
+
+See `GOAL_SCORE_QUALITY.md`. An isolated nine-configuration comparison across
+three earlier seasons and a later full season did not establish a replacement
+meeting the declared criteria. The existing Ridge predictions were retained.
+The NHL fitting path now compares candidates with the refitted incumbent on
+earlier validation matches and rejects regressions in exact-score accuracy,
+integer score MAE, Poisson deviance and five-plus goal Brier error. Later test
+outcomes do not choose the model. This is a validation safeguard, not an accuracy
+improvement claim.
+
+Active guarded release: `e7ed5619310644a9b58f68f1c3da2736`. All 6,247 saved
+historical score predictions exactly match the previous release. All 1,061
+existing goal-forecast/revision payloads, capture times and starts checked across
+activation are unchanged. The local service reached healthy readiness. Forty-one
+goal/research tests, daily/operational/request/capacity/sports checks and 14 goal
+DOM combinations passed. The research regression tests were added to CI; remote
+CI remains unrun. A fresh private backup passed restore verification.
+
+# Broad project review and two reliability fixes — November 1, 2026
+
+See `PROJECT_REVIEW_2026-11-01.md` and the private machine-readable evidence in
+`data/evaluations/project_review_20261101.json`. Goal capture now continues after
+refresh failures, retaining the NHL error for readiness; unreadable active score
+artifacts can rebuild as new validated releases. Regression tests reproduced both
+failures before the fix. All 35 goal tests pass. The local service was restarted
+and reached healthy readiness; all 1,258 original prediction/revision rows checked
+were unchanged. A fresh private backup passed restore verification.
+
+The broader review passed 13 Python and 10 JavaScript scripts, 61 active sports/goal
+artifact integrity checks, three SQLite quick checks and a 512-request isolated HTTP
+check. Fresh official responses verified 226 completed NHL outcomes and all nine
+upcoming winner/goal forecasts across today and tomorrow. No replacement prediction
+model was activated by this repair and no accuracy improvement is claimed.
+
+Remaining priorities include relevant per-sport input coverage, verified pregame
+and live context, historical data changes, rolling goal-model evaluation and quality
+gates, non-NHL monitoring, capture delays during slow training, scheduled/off-device
+backups, account recovery and actual public/device validation. Repeated 3–2 modes
+alone do not establish missing high-score probability or justify wider distributions.
+
+# Remaining goal audit safeguards deployed — October 28, 2026
+
+The five follow-up gaps now have safeguards: verified set formats, explicitly
+pooled/per-model results, backups covering every ledger-referenced release,
+live-snapshot cache invalidation and separate pregame/live model attribution.
+See `GOAL_REMAINING_FIXES.md`. ATP/WTA score forecasts are withheld because the
+stored histories lack verified format metadata; the provider period-count field
+is demonstrably insufficient. Tennis restoration requires a verified data source.
+
+The local port-8000 service passed health/readiness. All 242 pregame and 90
+first-live payloads, capture times and scheduled starts from the pre-change
+snapshot remain unchanged. Validation: 88 backend tests, 14 goal-page checks,
+operational/daily checks and actual backup/restore verification of all 19
+ledger-referenced releases. Active NHL release:
+`5572dd784d0d4ac886fb8d8180a24155`, with unchanged 7.31% historical exact-match
+accuracy; the learned-live candidate remains disabled. No fresh blind accuracy
+trial was run.
+
+# Six goal correctness fixes deployed — October 28, 2026
+
+Resolved the six requested audit findings: consistent NHL league days, correctly
+conditioned live scores, suppression of excluded pregame picks, registered and
+monitored goal-worker retries, write-lock deadline checks and suppression of
+football forecasts when added time is unknown. See `GOAL_SIX_FIXES.md`.
+
+The restarted port-8000 service passed health/readiness with no reported issues.
+All 239 existing pregame and 88 first-live forecast payloads, starts and capture
+times match the pre-change backup. The corrected NHL ridge release
+`0fb7017512974af48bf222e8d8b370a9` uses `nhl_league_day_score_35_v3`; other
+competitions retain their existing UTC policies. Its 6,239-game chronological
+check has 7.31% exact-match accuracy, which remains limited and is not a controlled
+before/after improvement claim. Tests: 27 goal tests, 54 existing backend tests,
+operational/daily checks, 14 goal-page checks and shared NHL/sport page checks.
+
+# Goal ceiling check — October 28, 2026 (IST)
+
+Confirmed that three goals is not a score limit. Independent NHL retraining on
+the available history reproduced the original predictions and was activated as a
+new immutable release. There is no claimed accuracy improvement: most point
+forecasts remain 2–3, 224 historical predicted team scores were four, and actual
+test scores reached 11. The decoder permits larger values when rates support
+them. Added an end-to-end high-score training check, explicit six/nine-goal decoder
+checks and a page note that actual scores can exceed or fall below an estimate.
+All 20 goal tests and 14 goal-page checks pass. Existing frozen NHL forecast
+payloads, scheduled starts and capture times were verified unchanged. Private
+retraining evidence is in the run directory recorded by
+`data/operations/goal-range-current.json`.
+
+# Pregame score forecasts activated — October 27, 2026
+
+The local service on port 8000 now uses the corrected score policy: 30–35 prior
+matches per participant, 70 historical features, verified shootout targets and
+legal non-tied NHL final scores. The NHL Poisson model fits 29,806 supported games;
+its 6,215-game chronological check achieved 7.21% exact full-match accuracy. The
+experimental remaining-goal model failed its validation comparison and stays off.
+
+All 11 games on the October 27 NHL league day have frozen pregame predictions,
+captured at approximately 14:01 UTC before scheduled starts. The first starts at
+23:00 UTC (04:30 IST October 28). Upcoming cards display the original saved time;
+Goal Performance's Before the match record compares those same picks to finals.
+Models and hourly refreshes do not rewrite these supported pregame forecasts.
+
+Twenty-one competitions support the new history requirement; ten do not yet have
+enough participant history. Their older score releases are not served. Winner
+models remain separate. Original ledger inputs for 124 started/settled/live
+records were verified unchanged; 77 unstarted legacy replacements retain archived
+originals. Four rescheduled tennis picks were restored after the final audit, and
+regression tests now protect both the original and current scheduled start times.
+
+Checks: 19 goal tests, 54 existing backend tests, 14 goal-page checks, shared NHL
+and sport-page checks, all 21 artifact checksums/test-metric reproductions, local
+health/readiness and the served timestamp script. The NHL goal board was inspected
+in Safari. A frozen snapshot and deployment evidence are in
+`data/operations/goal-repair-20261027T110949Z/`; the snapshot's forecast hashes were
+rechecked after deployment. Exact-score accuracy is limited and today's outcomes
+are still pending. See `GOAL_PREDICTION.md` for methodology and unavailable inputs.
+
+# Goal modules aligned with the existing match UI — October 27, 2026
+
+Goal prediction now reuses the Match Predictions scoreboard layout: existing team
+badges, full participant names, Away/Home labels, local match date/time with time
+zone, current score and a separate integer predicted final score. It includes the
+same date navigation, auto-update status and live/upcoming/final counts.
+
+Goal performance reuses the existing daily score counters and prediction ledger.
+Date filtering uses NHL game days in New York and UTC for other sports. Every
+selected day's saved records include team badges/names, start date/time, predicted
+and actual scores, and Correct/Missed/Pending/Not scored labels. Correct matches
+require both final scores to match exactly. Pregame and first live forecasts have
+separate record selectors. Historical evaluation is collapsed below the daily
+results. Existing predictions, accounts and model artifacts are preserved.
+
+Checks passed for all 14 goal module/sport DOM combinations, 12 goal backend
+checks, 54 existing sport checks and 63 existing module page combinations. Real
+saved NHL, football and tennis records were inspected for timestamp/result
+metadata. Native Safari interaction was blocked by concurrent user activity; the
+isolated in-app browser was unavailable, so rendered visual QA remains unverified.
+
+# Integer score predictions on real fixtures — October 26, 2026
+
+Replaced the goal module's manual matchup form and decimal/range display with an
+actual-fixture board. It prioritizes in-progress games, shows one integer score
+per side and polls every 15 seconds while visible. Timed sports condition the
+historical scoring rate on the official score and clock; set sports use current
+completed sets and compatible historical finals. This is a live conditioning
+baseline, not a separately trained in-game score regressor. Live accuracy is
+unestablished and tracked independently in `score_live`. Final outcomes are never
+counted as forecasts. Delayed feeds, invalid clocks and unavailable WTT live
+fixtures do not produce invented live predictions. Existing pregame picks remain
+preserved. See `GOAL_PREDICTION.md` for model and source limitations.
+
+# Goal / point prediction modules — October 26, 2026
+
+Added `/goal-prediction` and `/goal-performance` for all seven existing sports and
+31 competitions, with separate regression artifacts and a separate frozen score
+ledger. Existing NHL/non-NHL winner models and winner picks were preserved.
+Training uses historical CSV/API results; the existing API collectors feed hourly
+score-model refreshes, and a dedicated worker attempts today/tomorrow capture.
+Tennis, volleyball and WTT predict sets, because rally points are unavailable.
+
+All 31 score models were trained and tested chronologically. NHL: 21.52% exact
+per-side accuracy, 59.47% within ±1 goal, 1.398 goals MAE on 6,318 later games.
+25/31 competitions exceeded 60% within their predeclared tolerance; none reached
+60% exact per-side accuracy. NHL, NBA and all four rugby competitions missed the
+tolerance target. This is historical evaluation, not evidence of future accuracy.
+See `GOAL_PREDICTION.md` for all competitions, winner-model samples and APIs.
+
+Sixty backend tests, 14 new score-page DOM checks, the existing 63 page combinations,
+legacy pipeline/daily/model/security checks and backup/recovery checks passed.
+All 31 actual score artifacts passed integrity, real inference and stored-test
+metric reproduction. Fresh read-only responses from NHL, ESPN and WTT verified one
+source response per sport. The supervised local service was restarted; health and
+readiness passed. Native browser interaction was not established. Numerical-library
+matmul warnings occurred, with finite checked predictions and metrics.
+
+# Football 65% target study — October 25, 2026
+
+The requested greater-than-65% accuracy across every football competition was not
+achieved. An isolated ESPN history expansion added 40,078 records, bringing the
+research copy to 50,049 across all 18 competitions. Twenty configurations per
+competition covered richer scoring/venue form, logistic/tree models, team goal-count
+models, declared blends and pooled club/national history. Selection used earlier
+validation winner accuracy with log loss breaking ties; later test outcomes did not
+select models. All eligible matches and draws stayed included.
+
+Two research selections exceeded the 65% historical point target: European Qualifiers
+65.87% on 208 matches and World Cup Europe Qualifiers 69.61% on 204. Neither descriptive
+95% interval remained entirely above 65%. Other competitions remained below target.
+The expanded periods differ from production evaluation; incumbent comparisons use
+the same expanded cohort. No active release or source saved pick was rewritten.
+These are revisited historical results, not fresh future accuracy evidence.
+
+All 57 research/backend checks, Python syntax and whitespace checks passed. Lossless
+compression reduced the reusable provider cache from 507.4 MB to 38.6 MB. No dependency,
+paid source or NHL change was added. See `FOOTBALL_ACCURACY_STUDY.md` and the private
+`data/evaluations/football_accuracy_study.json` for every competition and limitations.
+
+# Non-NHL accuracy follow-up — October 25, 2026
+
+Compared two baseline blends in isolated copies of all 30 releases. Seven improved
+forward-validation log loss, but an additional winner-accuracy check found that four
+reduced validation winner accuracy. Restored those four incumbents (World Cup,
+Bundesliga, Rugby Championship and international rugby tests); their immutable trial
+releases remain available for inspection. Champions League, NBA and WNBA retain blends
+that improved both earlier validation measures. The new promotion guard requires
+matched forward-validation winner accuracy and refuses a decrease, independently of
+probability loss. Later historical test results did not choose the retained releases.
+Their historical effects are mixed; fresh accuracy improvement remains unproven.
+
+Blend fitting now preserves the original outcome labels and aligns rare/missing
+classes; scikit-learn voting's internal label encoding would otherwise corrupt Elo's
+draw frequency. Regression checks cover this and the accuracy promotion guard.
+All 52 backend tests, 54 sport/page checks, motion/video controls and all 30 real-model
+checksum, snapshot, inference and action checks passed. All 685 original frozen picks
+and capture timestamps are unchanged. Non-NHL releases/history and SQLite were backed
+up before promotion under `data/operations/non_nhl_followup_20261025/`. The final
+server health/readiness check passed at 16:39 UTC with the accuracy guard active.
+
+Animation: HeyGen again returned nonretryable 402 (monthly free allowance exhausted).
+A new free 1024×576, 5.9-second LTX Fast basketball clip failed visual review: floating
+ball, no completed dunk, synthetic scene and lettering. It was not installed. LTX-2.5
+refused a separate attempt (170s GPU requested, 61s quota remaining). No purchase,
+subscription or account change occurred. The four requested films remain pending.
+Safari opened the basketball dashboard and its pause/play labels responded; continuous
+native playback was not established. Fresh ESPN tennis samples still omitted surfaces;
+the capped volleyball sample had no missing eligible final compared with stored history.
+These limited samples do not establish provider completeness. NHL was excluded.
+
+# Non-NHL follow-up review — October 25, 2026
+
+Reviewed all 30 non-NHL releases; see `NON_NHL_REVIEW.md` for every competition,
+the remaining evidence gaps and animation status. Fixed fixture date/participant
+matching across coverage, performance and archives; stale-final settlement;
+fresh corrected-result reconciliation; unverified tennis retirement labels;
+cancellation corrections in historical refresh; and capped-year daily reconciliation.
+Frozen probabilities and existing model releases were preserved. Full historical
+provider backfills and replacement model training were not performed.
+
+The repeatable offline `check_sports.py` passed all 30 model checksums, immutable
+inputs, cohort counts, real predictions, served-feature reproduction and 120
+status/archive/history/performance actions using a read-only ledger. Fifty backend
+tests, 54 sport/page DOM combinations, illustrated-motion and video-control checks,
+Python syntax and diff checks passed. Nine model tests have worse probability error
+than at least one baseline; 14 contain fewer than 100 matches. These inspected tests
+must not select replacement models. Numerical-library warnings appeared during
+synthetic training tests; checked outputs remained finite and all assertions passed.
+
+The supervised port-8000 service restarted, and the health/readiness probe passed
+at 08:42 UTC. Football retains its installed video; basketball, tennis, volleyball
+and rugby retain their existing illustrated motion scenes. No new generation or
+payment was attempted. Native browser playback and fresh provider completeness
+were not checked in this follow-up. NHL was excluded from this review.
+
+# Non-NHL model and module repairs — October 24, 2026
+
+Applied the audited non-NHL data and release fixes. NHL models/data and the shared
+NHL model-selection implementation were not changed by this work. Backups and original
+active input snapshots were saved before repair. Saved pregame predictions were not
+rewritten. Tennis now reconciles daily snapshots and observed completed fixtures;
+the prior ATP/WTA gap is repaired through October 23. Walkovers and the three verified
+cancelled 2019 Rugby World Cup fixtures no longer update playing strength. Full NBA/WNBA
+phase backfill identified 211/44 preseason games, excluded from the supported cohort.
+
+Thirty non-NHL models passed forward validation: the original 28 plus WTT men's and
+women's singles. Selection uses three expanding time periods, prior/Elo baselines and
+an incumbent configuration refitted on the same corrected cohort. Final test outcomes
+do not select or promote. Twenty-four releases use the additional decayed-strength,
+scoring, workload, experience and available verified-surface inputs; six retain incumbent
+feature sets after the new feature trial failed to improve validation. Compatible football
+club/national and Rugby Union competitions share strength context without same-day or
+future-result leakage. Release locks, atomic promotion records, previous-release pointers
+and checksummed input snapshots protect model activation and reproduction.
+Temperature-calibration trials use earlier out-of-fold observations and a later
+forward-validation comparison; they do not use the final test to select or promote.
+Calibration is retained only when the forward trial improves probability error.
+
+Official WTT full archives supplied 3,700 men's and 3,047 women's results from 46 adult
+events in 2026, with zero archive failures/rejected records in that checked sample.
+Brotli 1.2.1 is required to decode the official public calendar and archives. No signup,
+API key or paid source was used. History, archives, player records and manual model
+estimates work; live/upcoming fixtures and automatic frozen table-tennis picks remain
+unavailable, explicitly labelled. All additional feature sources, including lineups and
+complete tennis surface metadata, are not yet available; unknown fields are never guessed.
+
+Performance reporting now includes sample uncertainty, release/phase/confidence slices,
+draw outcomes and baseline comparisons only where captured before play. No historical
+baseline predictions are invented. Actual fresh LIVE states are collected once per minute
+and reconciled after completion for future research; no in-game model is activated yet.
+
+Checks: 43 backend tests, 54 sport/module DOM combinations, video-player controls, all
+30 real model checksums/input snapshots and 120 WSGI status/archive/performance/manual
+inference routes passed. Syntax and diff checks passed. Package compatibility passed
+after patching certifi, Pillow, setuptools and the compatible installed Streamlit version.
+The dependency scan found zero advisories across 56 installed packages after updates. Native browser playback remains unverified because the
+computer-use connection was unavailable. No prospective accuracy improvement is claimed. Sport selection now survives email/social
+sign-in through a validated local return path; external redirect targets are rejected.
+Overnight live observations are revisited even when no pregame pick existed.
+Concurrent context refreshes retain signatures of the actual input bytes used.
+
+# Dashboard cinematics — October 24, 2026
+
+Always-on follow-up: the local service configuration now includes a login agent
+running `caffeinate -s`, alongside server crash recovery and the minute health probe.
+It prevents sleep on AC power while allowing the display to sleep. Collection still
+requires a logged-in Mac, power and network access; it does not survive shutdown,
+logout or lid closure. Animation generation remains a separate unresolved task.
+
+Free-only follow-up: public official Wan2.1 failed to start, and LTX-2.5 refused
+the requested GPU duration under its free limit. LTX Video Fast produced two
+1024 × 576, 5.9-second basketball candidates; both were rejected for branding
+and synthetic appearance. Tennis, volleyball and rugby attempts returned terminal
+errors without clips. No new pair was installed and no payment or paid trial was
+used. Private attempt records retain the event IDs and results. Completion time
+remains uncertain while a usable free generation path is unavailable.
+
+Follow-up: the approved football clip now has a local ball-only trajectory repair.
+The original run-up and kick remain; the ball enters below the crossbar at 5.25
+seconds and drops inside the net. Thirty decoded frames and goal-clearance checks
+passed. The original athlete/camera/scene were compared outside the ball repair,
+and the previous clip is backed up privately. Versioned video URLs prevent the old
+finish from remaining cached. No replacement scene was generated or purchased.
+
+Animation work resumed at the user's explicit request. A six-second football tracking
+shot was generated with HeyGen Video 1 and reviewed at nine timestamps. The generator
+returned 1344 × 768 despite a 2K request. The dashboard copy is a verified six-second
+3840 × 2160 upscale with the export's blank opening removed; it is not native 4K.
+Only football has a completed video/poster pair. Basketball generation was refused
+with nonretryable 402 insufficient_credit, and tennis, beach volleyball and rugby were
+not submitted after that quota failure. No account, subscription or payment changed.
+
+The shared player activates only completed video/poster pairs on their own dashboards,
+supports native/menu controls, respects reduced motion and pauses offscreen/background
+playback. Missing pairs retain existing scenes. Explicit local/Caddy asset routes preserve
+MP4 byte ranges. The other four renders still require usable free generation access
+and successful visual review under the user's ₹0 budget.
+The 26 sports regressions, 54 sport/module DOM combinations, video control checks,
+NHL module DOM checks and isolated security suite passed. The supervised server restarted;
+health/readiness and live MP4 HTTP 206 byte-range verification passed. Native media tools
+verified the export and final frames. Real-browser playback was not checked because the
+computer-use connection could not start. A no-signup WTT event catalogue was verified,
+but its sampled match-schedule response was empty, so table tennis was not activated.
+
+# Local reliability fixes — October 23, 2026
+
+Backfill now validates each cached game before reuse. Empty or invalid caches fall back
+to a verified research cache or a fresh official download, and replacements are atomic.
+A failed download leaves the game explicitly pending and preserves its existing file.
+Data-quality reporting now flags nonnumeric, nonfinite and fractional goalie IDs,
+reports missingness increases even when an entire feature disappears, and emits JSON
+nulls for unavailable recent means. Duplicate game IDs remain visible as identity flags
+without crashing the report or modifying source history.
+
+Regression checks cover these failures, cache recovery and an offline retry. All 1,156
+existing backfill game files passed identity, final-label and state validation. The eight
+NHL Python regression suites and four NHL browser-script suites passed. A fresh official
+end-to-end check passed across nine pages, 25 game days, all 32 teams and 165 completed
+outcomes, with the active pick ledger unchanged. The supervised local server restarted
+successfully and its health/readiness probe passed. Historical backfill, live team-strength
+evaluation and prospective accuracy evidence remain incomplete.
+
+# NHL prediction coverage — October 22 game day, verified October 23 IST
+
+NHL work only. All 12 official October 22 regular-season games have saved pregame
+picks. Future and warmup states are eligible; already-started fixtures cannot be
+recorded as genuine pregame picks. Per-game prediction failures retry without blocking
+other games. Missing provider dates raise errors rather than implying no fixtures.
+Pending daily learning and unavailable prior results no longer block picks from the last
+verified model. The predictions page shows coverage, missing IDs and the model data
+cutoff; game cards and schedule cards link to NHL.com. The server must stay running
+with network access; no absolute no-miss guarantee is possible during outages.
+
+A checksum-verified backup preceded the update. Thirteen new completed games were
+learned, preserving all history and existing picks. Active history now contains 30,387
+completed games through October 21; 19,248 meet the model's training requirements.
+Earlier validation still selects logistic C=1.0 over the seven individual models,
+120 ensembles and prior baseline. The revisited 1,309-game 2025–26 check is 54.55%
+accuracy, log loss 0.68998. Inference uses ten-game team form and last-known goalie
+history, season win rate, rest and Elo. Confirmed goalies, injuries and lineups remain
+unavailable inputs; no unsupported replacements or accuracy claims were added.
+
+Pipeline, daily-cycle, live-operations, model-validation, request-quality, capacity,
+security and NHL DOM checks passed. Live official schedule IDs matched all 12 returned
+prediction-route games, with no missing saved picks and no change to frozen records.
+The updated local server was started on port 8000 and its HTTP health check passed.
+Follow-up: Safari checks now cover all nine NHL modules, real matchup submission, team
+search, next-day schedule navigation, today's 12/12 saved picks and October 21's honest
+unscored records with actual final scores. Completed games without a pregame snapshot
+never receive a new retrospective pick. The database rechecks scheduled start times
+after acquiring its write lock; delayed inserts are excluded and late refreshes preserve
+the original pick. Missing-pick notices distinguish retryable upcoming games from games
+that already started. Private evaluation now respects explicit ledger exclusions.
+
+The worker captures today and tomorrow before result downloads. All 12 October 22 and
+both October 23 fixtures have saved pregame records; future-day picks remain private.
+The repeatable `check_nhl.py` check verified all 153 current-season completed training
+winner labels against the official registry, every played day's schedule/live boards,
+prediction boards within the ledger window, archive final scores, all 32 team records,
+all module routes and valid matchup probabilities. The isolated check preserved active
+picks. Model & data now supplies the actual test-game count and baseline accuracy. The
+private evidence is `data/evaluations/nhl_live_check.json`. No public deployment or
+future accuracy guarantee is implied by these checks.
+
+Live auditing exposed provider disconnects/timeouts. All NHL consumers now receive the
+normal retryable feed error for interrupted HTTP responses, and custom matchups retain
+verified-model access with a data warning if prior-result checks fail. The audit retries
+only transport failures, at most twice per request; data mismatches and missing picks
+remain failures. Connection-interruption, lock/deadline, exclusion and matchup-outage
+regressions pass alongside the existing NHL and account suites.
+
+# Multi-sport integration — October 18, 2026
+
+New sport pages default to Automatic competition selection. Live matches take priority,
+then actual upcoming fixtures verified against provider calendars. The check includes
+matches that started before UTC midnight, rejects delayed feeds, refreshes in the
+background, and preserves manual competition choices across modules. A finished
+competition can roll over to the next one without a manually maintained schedule.
+If no fixture can be verified, the page explicitly shows recent results. NHL's nine
+rendered pages are byte-for-byte unchanged by this automatic-default change.
+
+Six sports are connected at http://127.0.0.1:8000: NHL (the default), Football,
+Basketball, Tennis, Volleyball and Rugby. Table Tennis has the shared pages and theme
+but remains explicitly unavailable until a reliable match feed and enough historical
+results are connected. Cricket is excluded. Animation work was stopped at the user's request.
+
+The 26 new connected competition models cover 16 football competitions (including FIFA
+World Cup, FIFA Club World Cup, Champions League and international qualifiers), NBA/WNBA,
+ATP/WTA singles, NCAA women's/men's volleyball, and four Rugby Union competitions.
+International Tests uses verified provider slug 289234; slug 282 was rejected after
+validation showed it contains Olympic sevens. Every configured provider league name/slug
+was checked against its public scoreboard metadata.
+
+NHL and every connected competition compare seven individual configurations and all
+120 equal-weight combinations, plus a constant prior fallback. Earlier validation log
+loss selects the model before later test evaluation. NHL selected logistic regression
+C=1.0. Model & data shows the selected model, features, cutoff, historical metrics and
+every evaluated configuration. Historical performance is not prospective accuracy.
+The new sports use Elo, recent form, scoring margin, rest and home advantage; individual
+sports use symmetric predictions. They do not include confirmed lineups, injuries or
+surface-specific tennis features. The separate NHL in-game model remains; new sports
+provide pregame estimates and changing live scores without invented in-game probabilities.
+
+All nine live HTTP module routes passed for NHL, Premier League/World Cup/Club World Cup/Champions League, NBA/WNBA,
+ATP/WTA, both volleyball competitions and all four rugby competitions. Checks covered
+authentication, prediction probabilities, archived results, participant records, scores,
+logos and saved-pick access. DOM checks exercise 54 new sport/module combinations,
+model comparison rendering, football draws and excluded-result labels. Retired matches
+without a winner and invalid draws in sports that cannot draw are excluded from training
+and accuracy. Football targets 90-minute outcomes. Equal-time features do not use each
+other's results; later test outcomes cannot change model selection.
+
+New sports have isolated namespaces, checksum-verified atomic model releases and their
+own frozen-pick database. Prediction write transactions commit before the next model
+calculation. The backup command now includes active sports releases, history and the
+sports ledger, verifies model/file checksums and SQLite integrity, and verifies recovery
+in a scratch directory. A real private backup and recovery check passed on October 18.
+Original NHL accounts and saved picks were preserved.
+
+Browser visual E2E remains blocked: the Computer Use service reports a Sky native pipe
+startup failure and has no available browser. HTTP and DOM checks are not a browser E2E
+pass. WTT's older endpoint returned sample events; current result requests timed out or
+returned unusable responses. No substitute games or probabilities were fabricated.
+Public provider coverage may be incomplete. Public deployment/load and future prediction
+accuracy remain unverified. See README for refresh and backup commands.
+
+---
+
 # Project status and launch path
 
 ## Match capacity and October 13 picks — October 14, 2026
@@ -270,7 +782,8 @@ was installed, and the existing preview and original source remain intact.
 
 Latest implementation: eight separate modules, fixture-only past/future Schedule, score-only
 Live Scores, dedicated Match Predictions and restored Will My Team Win custom predictor.
-Future-day picks stay unavailable until their own game day and prior-day learning completion.
+Future-day picks stay unavailable until their own game day. Pending prior-day learning
+now keeps the last verified model available for pregame capture (October 22 coverage fix).
 A separate live ML model now trains on event-time play-by-play states and refreshes after final
 game days, with checksum verification and previous-artifact fallback. Private backups have
 passed a real scratch restore check; monitoring and backup timers are prepared, not activated.

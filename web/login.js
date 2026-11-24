@@ -3,8 +3,8 @@
 const $ = (selector) => document.querySelector(selector);
 let mode = 'login';
 const verificationReturn = new URLSearchParams(window.location.search).get('next') === '/verify-email';
-function afterSignIn() {
-  window.location.assign(verificationReturn ? '/verify-email' + window.location.hash : '/');
+function afterSignIn(destination = '/') {
+  window.location.assign(verificationReturn ? '/verify-email' + window.location.hash : destination);
 }
 
 const error = new URLSearchParams(window.location.search).get('error');
@@ -53,7 +53,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Authentication failed.');
-    afterSignIn();
+    afterSignIn(payload.redirect || '/');
   } catch (error) {
     $('#auth-message').textContent = error.message;
     button.disabled = false;

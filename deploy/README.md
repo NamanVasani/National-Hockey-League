@@ -5,6 +5,15 @@ have been supplied. All configuration below stays private on the server.
 
 ## Website server
 
+On this Mac, `.venv/bin/python deploy/local_service.py --install` installs login agents
+for the server, its minute health probe, a read-only minute NHL capture/final-results audit,
+a daily 04:30 local backup and idle-sleep prevention on battery and AC. The server
+restarts after exits; `caffeinate -is` prevents idle system sleep and permits
+display sleep. These agents run after login, not before login after a reboot. Shutdown,
+logout, lid closure and network outages can still interrupt collection. To restore
+normal sleep, unload `gui/$(id -u)/com.iceedge.nhl.awake` with `launchctl bootout` and
+remove its plist from `~/Library/LaunchAgents`.
+
 Deploy one application at one public HTTPS origin. Its shared responsive HTML/CSS serves
 phones, tablets and desktops; do not create per-device or per-browser deployments. Keep
 accounts, saved picks and the learning worker on that same backend. Runtime data updates
@@ -15,7 +24,7 @@ forms, scrolling tables/navigation and video playback need real-browser checks. 
 CSS and offline tests do not certify every browser version or device.
 
 Use a supported, patched Python runtime. The local preview was upgraded to Python 3.11.15.
-The checked installer/build tools are pip 26.2 and setuptools 83.0.0; install patched tools
+The checked installer/build tools are pip 26.2 and setuptools 84.1.0; install patched tools
 before dependencies, then run `python audit_dependencies.py` to check all installed packages.
 The CI workflow now includes this scan and fails if scanning fails or advisories are found.
 Only package names/versions are sent to OSV. Review new advisories before every deployment.
@@ -44,6 +53,19 @@ past games and automatic forecast unlocking in Safari and a mobile browser. Serv
 `Daily learning retry` when reports are incomplete; the last verified model stays active.
 Back up SQLite using its backup API, plus the active/previous releases. Archive unused older releases
 as disk usage grows. The included CI workflow is prepared locally and has not run on GitHub yet.
+
+## Oracle Cloud Always Free (prepared 2026-11-20, not yet activated)
+
+1. Create an Oracle Cloud account (card verification, no charge on Always Free). Create a VM: Ubuntu 24.04,
+   shape VM.Standard.A1.Flex (Ampere, e.g. 2 OCPU / 12 GB), 100 GB boot volume. Download the SSH key.
+2. In the VM's subnet Security List add ingress rules for TCP 80 and 443 from 0.0.0.0/0.
+3. On the Mac: `.venv/bin/python deploy/make_bundle.py` (≈10 GB of code, models and saved picks; SQLite copied
+   safely while the service runs). The archive contains `.env` secrets — keep it private.
+4. `scp data/bundles/iceedge-bundle-*.tar.gz deploy/oracle_setup.sh ubuntu@<VM_IP>:~/`, then
+   `ssh ubuntu@<VM_IP> 'bash oracle_setup.sh iceedge-bundle-<stamp>.tar.gz <VM-IP-with-dashes>.sslip.io'`.
+   The script installs Python 3.11, Caddy (HTTPS), the `iceedge` account, the systemd service, probe and backup timers.
+5. Check `https://<domain>/health`, sign in, compare one day of picks with the Mac, then stop the Mac service
+   (`launchctl bootout gui/$(id -u)/com.iceedge.nhl`) so only one server captures picks. Never run both at once.
 
 ## Google sign-in
 
@@ -97,6 +119,25 @@ wrong-account rejection over HTTPS. Current backend/offline UI tests use isolate
 mocked SMTP/HTTPS responses, so they do not prove real-world delivery.
 
 ## Backups, recovery and monitoring
+
+The Mac backup agent runs `operations.py scheduled-backup` daily at
+04:30 local time. Scheduled copies have a decimal 10 GB aggregate storage budget.
+Unchanged verified files share storage across immutable snapshots; the NHL telemetry
+database is gzip-compressed and decompressed during recovery verification. The job
+preserves existing backups and reports failure if another copy would exceed that
+budget; no existing backups are automatically deleted. Move verified copies to an
+off-device destination before the budget fills. The minute local probe fails for a
+backup older than 48 hours or a failed latest backup job. Private job results are in
+`data/operations/backup-status.json`. A local copy does not protect against losing
+the Mac; off-device storage is still required.
+
+Password recovery is available at `/reset-password` and uses the same mail setup
+as email verification. Public requests return the same response for existing and
+unknown accounts and enqueue bounded background delivery. A submitted reset link
+expires after 30 minutes, works once, and revokes existing sessions and pending
+provider-link flows. The link stays in a URL fragment until the browser removes it;
+opening the page never changes the password. Real inbox delivery must be verified
+after mail is configured. No delivery credentials are committed to the project.
 
 Run `python operations.py backup` as the service user. It uses SQLite's online backup API,
 copies active and previous data/model releases, checksums every file, and restores into a

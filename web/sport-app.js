@@ -1,0 +1,300 @@
+'use strict';
+
+(() => {
+  const $ = selector => document.querySelector(selector);
+  const {sport, competition, page} = document.body.dataset;
+  const individual = ['tennis', 'table-tennis'].includes(sport);
+  const endpoint = `/api/sports/${sport}/${competition}/`;
+  const today = () => new Date().toISOString().slice(0, 10);
+  let status, participants = new Map(), requestNumber = 0, busy = false;
+  let selectedDate = new URLSearchParams(location.search).get('day') || today();
+  const make = (tag, text, className) => {
+    const item = document.createElement(tag); if (text !== undefined) item.textContent = text;
+    if (className) item.className = className; return item;
+  };
+  const text = (selector, value) => { if ($(selector)) $(selector).textContent = value; };
+  const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Unavailable';
+  async function api(action, query = {}, options) {
+    const response = await fetch(endpoint + action + (Object.keys(query).length ? '?' + new URLSearchParams(query) : ''), options);
+    const payload = await response.json();
+    if (response.status === 401) { location.assign('/login'); throw new Error('Sign in to continue.'); }
+    if (!response.ok) throw new Error(payload.error || 'The sports feed is unavailable.');
+    return payload;
+  }
+  function clock() {
+    text('#utc-clock', 'UTC · ' + new Date().toISOString().slice(11, 19));
+    text('#dashboard-date', new Date().toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'}));
+  }
+  clock(); setInterval(clock, 1000);
+  function badge(id, name) {
+    const image = make('img', undefined, 'team-shield');
+    image.src = endpoint + 'badge?' + new URLSearchParams({id}); image.alt = name; image.loading = 'lazy';
+    image.addEventListener('error', () => image.replaceWith(make('span', name.split(' ').map(word => word[0]).slice(0, 3).join(''), 'team-shield badge-fallback')), {once: true});
+    return image;
+  }
+  function remember(games) {
+    for (const game of games) for (const side of ['home', 'away']) participants.set(game[side], game[side + '_participant']);
+  }
+  function predictionBlock(prediction, label) {
+    const block = make('div', undefined, 'sport-prediction');
+    block.append(make('p', label, 'probability-label'));
+    const values = make('div', undefined, 'sport-prob-values');
+    const meter = make('div', undefined, 'sport-prob-meter');
+    const options = [['away', prediction.away_name], ...(sport === 'football' || prediction.draw_probability > 0 ? [['draw', 'Draw']] : []), ['home', prediction.home_name]];
+    for (const [side, name] of options) {
+      const value = prediction[side + '_probability'];
+      const item = make('span', undefined, 'prob-' + side); item.append(make('small', name), make('strong', pct(value))); values.append(item);
+      const segment = make('i', undefined, 'prob-' + side); segment.style.width = pct(value); meter.append(segment);
+    }
+    block.append(values, meter, make('p', 'Estimated outcome · ' + prediction.winner_name, 'sport-pick'),
+      make('small', `${prediction.target} · estimate, not a guarantee`));
+    if (prediction.limited_history) block.append(make('p', 'Limited participant history · new participants use the model’s initial ratings. Treat this estimate with extra uncertainty.', 'forecast-caution'));
+    return block;
+  }
+  function card(game, predictions = false) {
+    const article = make('article', undefined, 'live-game sport-game' + (game.state === 'LIVE' ? ' is-live' : ''));
+    const heading = make('div', undefined, 'live-game-top');
+    const label = game.state === 'OFF' ? 'Final' : game.state === 'FUT' ? 'Upcoming' : game.state === 'LIVE' ? 'Live' : game.state === 'CANCELLED' ? 'Cancelled' : 'Delayed';
+    const time = new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    heading.append(make('span', label, 'state-tag ' + label.toLowerCase()), make('strong', game.state === 'FUT' ? time : game.status_detail || game.clock || label));
+    if (page === 'archive') heading.append(make('span', game.game_date));
+    const board = make('div', undefined, 'scoreboard');
+    for (const [index, side] of ['away', 'home'].entries()) {
+      if (index) board.append(make('span', game.state === 'FUT' ? 'vs' : '—', 'score-divider'));
+      const item = make('div', undefined, 'score-team ' + side);
+      item.append(badge(game[side], game[side + '_name']), make('b', game[side + '_name']));
+      if (game.state !== 'FUT') item.append(make('strong', String(game[side + '_score'])));
+      board.append(item);
+    }
+    article.append(heading, board, make('p', `${game.game_type}${game.venue ? ' · ' + game.venue : ''}`, 'sport-fixture-meta'));
+    if (game.season_phase && game.season_phase !== 'unknown') article.append(make('p', game.season_phase.replaceAll('-', ' '), 'sport-fixture-meta'));
+    if (game.exclusion_reason) article.append(make('p', game.exclusion_reason, 'forecast-caution'));
+    if (game.source_url) {
+      const source = new URL(game.source_url);
+      if (source.protocol === 'https:' && ['www.espn.com', 'www.espn.in', 'www.espn.co.uk', 'worldtabletennis.com'].includes(source.hostname)) {
+        const link = make('a', 'View source schedule / match ↗', 'module-inline-link');
+        link.href = source.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; article.append(link);
+      }
+    }
+    if (predictions) {
+      if (game.pregame) {
+        article.append(predictionBlock(game.pregame, 'Frozen pregame prediction'));
+        article.append(make('p', game.pregame_result === 'pending' ? 'Result pending' : game.pregame_result === 'true' ? 'Pregame pick · correct' : game.pregame_result === 'not_scored' ? 'Pregame pick · excluded from scoring' : 'Pregame pick · missed', 'sport-verdict ' + game.pregame_result));
+      } else {
+        article.append(make('p', game.prediction_error || (game.state === 'FUT' ? 'No verified forecast is available for this matchup yet.' : 'Not scored · no prediction was recorded before play.'), 'forecast-caution'));
+      }
+      if (game.state === 'LIVE') article.append(make('small', 'Live score updates are available. An in-game probability model has not been activated for this competition.'));
+      if (page === 'archive' && game.pregame) {
+        const link = make('a', 'View daily prediction performance ↗', 'module-inline-link');
+        link.href = '/performance?' + new URLSearchParams({sport, competition, day: game.game_date});
+        article.append(link);
+      }
+    }
+    return article;
+  }
+  function empty(host, message) { host?.replaceChildren(make('p', message, 'sport-empty')); }
+  function showGames(host, games, predictions = false) {
+    remember(games);
+    if (!games.length) empty(host, 'No matches were returned for this date and competition. Try another date or competition.');
+    else host?.replaceChildren(...games.map(game => card(game, predictions)));
+  }
+  async function loadBoard(silent = false) {
+    if (silent && (busy || document.hidden)) return;
+    const current = ++requestNumber; busy = true;
+    const message = $('#live-message') || $('#schedule-message') || $('#page-message');
+    if (!silent) {
+      message.textContent = 'Loading this competition’s match board…';
+      ($('#live-games') || $('#prediction-games') || $('#schedule-list'))?.replaceChildren();
+    }
+    try {
+      const action = page === 'schedule' ? 'schedule' : ['predictions', 'performance', 'dashboard'].includes(page) ? 'estimates' : 'live';
+      const payload = await api(action, {date: selectedDate});
+      if (current !== requestNumber) return;
+      showGames($('#live-games') || $('#prediction-games') || $('#schedule-list'), payload.games, page === 'predictions' || page === 'dashboard');
+      message.textContent = payload.feed_stale ? 'Feed delayed · showing recently cached scores.' : `${status.competition_name} · ${selectedDate} · match times shown locally`;
+      text('#live-updated', 'Updated ' + new Date(payload.polled_at).toLocaleTimeString() + ' · every 30s');
+      text('#refresh-status', status.source + ' · ' + selectedDate);
+      if (payload.coverage && $('#prediction-coverage')) {
+        const coverage = payload.coverage, host = $('#prediction-coverage');
+        host.replaceChildren(make('strong', `${coverage.predicted} / ${coverage.scheduled} observed fixtures have saved pregame predictions`));
+        if (coverage.missing.length) {
+          const details = make('details'), list = make('ul');
+          details.append(make('summary', `${coverage.missing.length} missing · view reasons`));
+          list.append(...coverage.missing.map(item => make('li', `${item.away_name} vs ${item.home_name} · ${item.reason || 'Waiting for a verified pregame forecast.'}`)));
+          details.append(list); host.append(details);
+        } else host.append(make('span', ' · no missing picks on this board.'));
+      }
+      if (page === 'performance') await performance(payload.games, current);
+    } catch (error) { if (current === requestNumber) message.textContent = error.message; }
+    finally { if (current === requestNumber) busy = false; }
+  }
+  async function performance(games, current) {
+    const evidence = await api('predictions');
+    const {days} = evidence;
+    if (current !== requestNumber) return;
+    const day = days.find(item => item.date === selectedDate);
+    text('#success-points', day?.success_points ?? 0); text('#failure-points', day?.failure_points ?? 0);
+    text('#pending-points', day?.pending ?? 0); text('#daily-accuracy', day && day.accuracy !== null ? pct(day.accuracy) : '—');
+    text('#daily-score-date', selectedDate + ' · recorded pregame picks');
+    const correct = days.reduce((sum, item) => sum + item.success_points, 0);
+    const total = days.reduce((sum, item) => sum + item.success_points + item.failure_points, 0);
+    text('#trend-value', total ? pct(correct / total) : '—');
+    empty($('#accuracy-chart'), total ? `${correct} / ${total} recorded picks correct` : 'Performance begins when genuine pregame picks settle.');
+    const host = $('#sport-performance-evidence');
+    if (host && evidence.summary) {
+      const summary = evidence.summary;
+      host.replaceChildren(make('h3', 'Prediction evidence'));
+      host.append(make('p', `${summary.correct} / ${summary.scored} eligible settled picks · ${evidence.excluded || 0} excluded · all model versions included`));
+      if (summary.accuracy_interval95) host.append(make('p', `Approximate 95% accuracy interval: ${summary.accuracy_interval95.map(pct).join(' – ')}. ${summary.scored < 30 ? 'Small sample: accuracy is not established.' : 'Results remain subject to match and competition differences.'}`));
+      const confident = evidence.confident;
+      if (confident) host.append(make('p', confident.scored ? `Confident picks (${Math.round(confident.threshold * 100)}%+ before the match): ${confident.correct} / ${confident.scored} correct · ${pct(confident.accuracy)}. Part of the record above, not a separate model.` : 'Confident picks (60%+): none settled yet.'));
+      if (Number.isFinite(summary.log_loss)) host.append(make('p', `Probability error: ${summary.log_loss.toFixed(3)} · lower is better · ${summary.probability_scored} scored probability records`));
+      if (summary.draws?.actual) host.append(make('p', `Draw outcomes: ${summary.draws.correct} / ${summary.draws.actual} correctly selected · ${summary.draws.predicted} total draw selections`));
+      const table = (title, headers, rows) => {
+        if (!rows.length) return;
+        const section = make('details'), body = make('tbody'), head = make('thead'), line = make('tr');
+        section.append(make('summary', title));
+        line.append(...headers.map(value => make('th', value))); head.append(line);
+        for (const cells of rows) { const row = make('tr'); row.append(...cells.map(value => make('td', value))); body.append(row); }
+        const grid = make('table'); grid.append(head, body); const wrap = make('div', undefined, 'history-table-wrap'); wrap.append(grid); section.append(wrap); host.append(section);
+      };
+      table('Results by model version', ['Version', 'Correct / settled', 'Accuracy'], (evidence.versions || []).filter(row => row.scored).map(row => [row.model_version.slice(0, 12), `${row.correct} / ${row.scored}`, pct(row.accuracy)]));
+      table('Results by season phase', ['Phase', 'Correct / settled', 'Accuracy'], (evidence.phases || []).filter(row => row.scored).map(row => [row.phase, `${row.correct} / ${row.scored}`, pct(row.accuracy)]));
+      table('Confidence and observed accuracy', ['Predicted confidence', 'Matches', 'Mean confidence', 'Observed accuracy'], (summary.confidence_bins || []).map(row => [`${pct(row.low)} – ${pct(row.high)}`, row.scored, pct(row.mean_confidence), pct(row.accuracy)]));
+      table('Frozen baseline comparisons', ['Baseline', 'Matched picks', 'Baseline accuracy', 'Baseline error', 'Model error on same picks'], Object.entries(summary.baselines || {}).map(([name, row]) => [name, row.scored, pct(row.accuracy), row.log_loss.toFixed(3), row.paired_model_log_loss.toFixed(3)]));
+      host.append(make('p', evidence.note, 'model-note'));
+    }
+    text('#goals-value', games.reduce((sum, game) => sum + game.home_score + game.away_score, 0));
+    text('#goals-caption', selectedDate + ' · recorded scores');
+    empty($('#goals-chart'), games.length ? `${games.length} matches on the selected board` : 'No matches on this board.');
+    $('#score-history')?.replaceChildren(...days.map(item => {
+      const button = make('button', `${item.date} · ${item.success_points} correct · ${item.failure_points} missed`, 'score-day');
+      button.type = 'button'; button.addEventListener('click', () => { selectedDate = item.date; $('#live-date').value = selectedDate; loadBoard(); }); return button;
+    }));
+    $('#prediction-ledger-body')?.replaceChildren(...games.map(game => {
+      const row = make('tr');
+      for (const value of [`${game.away_name} vs ${game.home_name}`, game.pregame?.winner_name || 'No pregame record',
+        game.state === 'FUT' ? 'Upcoming' : `${game.away_score} — ${game.home_score}`, game.pregame_result.replaceAll('_', ' ').toUpperCase()]) row.append(make('td', value));
+      return row;
+    }));
+  }
+  async function archive(year) {
+    const current = ++requestNumber;
+    text('#archive-message', 'Loading recorded competition history…');
+    $('#archive-games').replaceChildren();
+    try {
+      const payload = await api('archive', {season: year});
+      if (current !== requestNumber) return;
+      showGames($('#archive-games'), payload.games.slice().reverse(), true);
+      text('#archive-message', `${year} · ${payload.games.length} completed matches in the collected history`);
+      $('#archive-summary').hidden = true;
+    } catch (error) { if (current === requestNumber) text('#archive-message', error.message); }
+  }
+  async function history(id) {
+    const current = ++requestNumber;
+    text('#history-message', 'Loading recorded results…'); $('#history-games').replaceChildren();
+    try {
+      const payload = await api('history', {team: id});
+      if (current !== requestNumber) return;
+      const games = payload.games.slice().reverse();
+      const result = game => game.model_eligible === false || !game.winner ? '—' : game.winner === 'draw' ? 'D' : game[game.winner] === id ? 'W' : 'L';
+      text('#form-value', `${games.slice(0, 10).filter(game => result(game) === 'W').length} wins`);
+      text('#form-caption', `${participants.get(id)?.name || 'Participant'} · last 10 recorded matches`);
+      $('#club-form').replaceChildren(...games.slice(0, 10).reverse().map(game => make('span', result(game), result(game) === 'L' ? 'loss' : result(game) === 'D' ? 'ot' : '')));
+      const stats = $('#history-stats'); stats.hidden = false;
+      stats.replaceChildren(...[['Recorded matches', games.length], ['Wins', games.filter(game => result(game) === 'W').length],
+        ['Losses', games.filter(game => result(game) === 'L').length], ['Draws', games.filter(game => result(game) === 'D').length], ['Excluded results', games.filter(game => result(game) === '—').length]].map(([label, value]) => {
+        const item = make('article'); item.append(make('span', label), make('strong', String(value))); return item;
+      }));
+      $('#history-games').replaceChildren(...games.map(game => {
+        const side = game.home === id ? 'home' : 'away', opponent = side === 'home' ? 'away' : 'home';
+        const row = make('tr');
+        for (const value of [game.game_date, String(game.season), individual ? 'Neutral' : side, game[opponent + '_name'],
+          `${game[side + '_score']} — ${game[opponent + '_score']}`, result(game),
+          game.pregame?.winner_name || 'No recorded pregame prediction',
+          ({true: 'Correct', false: 'Missed', pending: 'Pending', not_scored: 'Not scored'})[game.pregame_result] || 'Not scored']) row.append(make('td', value));
+        return row;
+      }));
+      text('#history-message', `${participants.get(id)?.name || 'Participant'} · collected results, not an official league standings table`);
+    } catch (error) { if (current === requestNumber) text('#history-message', error.message); }
+  }
+  async function initialize() {
+    try {
+      status = await api('status');
+      if (status.connected === false) text('#page-message', status.history_connected
+        ? 'Official WTT historical results are connected. Live scores and upcoming match schedules are unavailable; no live matches are invented.'
+        : 'Table tennis is not connected: live scores, history and predictions require a verified match-data source.');
+      participants = new Map(status.participants.map(person => [person.id, person]));
+      text('#page-kicker', status.name.toUpperCase() + ' / ' + status.competition_name.toUpperCase());
+      text('#refresh-status', status.data_cutoff ? `Historical data through ${status.data_cutoff} · ${status.source}` : status.source);
+      if (!status.model && ['predictions', 'my-team', 'performance'].includes(page)) text('#page-message',
+        sport === 'table-tennis' ? (status.history_connected
+          ? 'Official WTT history is connected; the historical prediction model is collecting data or awaiting validation. Live schedules remain unavailable.'
+          : 'A table-tennis provider is required. Live results and trained predictions are not connected yet.')
+          : status.training ? 'Collecting historical results and training this competition’s model. This page updates when it is ready.'
+          : 'A trained prediction model is not available for this competition yet. No probabilities or past successes are invented.');
+      for (const id of ['away-team', 'home-team', 'history-team']) {
+        const select = $('#' + id); if (!select) continue;
+        select.replaceChildren(...status.participants.map(person => { const option = make('option', person.name); option.value = person.id; return option; }));
+        if (id === 'home-team' && select.options.length > 1) select.selectedIndex = 1;
+        if (id === 'history-team') {
+          const requested = new URLSearchParams(location.search).get('team');
+          if (participants.has(requested)) select.value = requested;
+        }
+      }
+      $('#club-options').replaceChildren(...status.participants.map(person => { const option = make('option'); option.value = person.name; return option; }));
+      for (const id of ['live-date', 'schedule-date', 'game-date']) {
+        const input = $('#' + id); if (!input) continue;
+        input.value = selectedDate; input.min = id === 'game-date' ? today() : '2000-01-01';
+        input.max = id === 'live-date' ? today() : new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+      }
+      if (['live', 'predictions', 'performance', 'schedule', 'dashboard'].includes(page)) await loadBoard();
+      if (page === 'archive') {
+        $('#archive-seasons').replaceChildren(...status.seasons.map(year => {
+          const button = make('button', String(year), 'season-button'); button.type = 'button'; button.addEventListener('click', () => archive(year)); return button;
+        }));
+        if (status.seasons.length) await archive(status.seasons[0]);
+        else text('#archive-message', 'Historical match data has not been collected for this competition yet.');
+      }
+      if (page === 'teams') {
+        if (participants.size) await history($('#history-team').value);
+        else text('#history-message', 'Participant records will appear when this competition’s historical feed is connected.');
+      }
+    } catch (error) { text('#page-message', error.message); }
+  }
+  $('#prediction-form')?.addEventListener('submit', async event => {
+    event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true;
+    const host = $('#prediction-result'); host.hidden = true;
+    try {
+      const prediction = await api('predict', {}, {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({home: $('#home-team').value, away: $('#away-team').value, game_date: $('#game-date').value})});
+      host.replaceChildren(predictionBlock(prediction, 'Custom matchup · pregame estimate')); host.hidden = false;
+      text('#prediction-message', prediction.model_name + ' · data through ' + prediction.trained_through.slice(0, 10));
+    } catch (error) { text('#prediction-message', error.message); }
+    finally { button.disabled = false; }
+  });
+  $('#history-form')?.addEventListener('submit', event => { event.preventDefault(); history($('#history-team').value); });
+  $('#schedule-form')?.addEventListener('submit', event => { event.preventDefault(); selectedDate = $('#schedule-date').value || today(); $('#schedule-date').value = selectedDate; loadBoard(); });
+  $('#live-date')?.addEventListener('change', event => { if (event.target.value) { selectedDate = event.target.value; loadBoard(); } });
+  for (const [id, offset] of [['schedule-prev', -1], ['schedule-next', 1], ['schedule-today', 0]]) {
+    $('#' + id)?.addEventListener('click', () => {
+      selectedDate = offset === 0 ? today() : new Date(Date.parse(($('#schedule-date').value || today()) + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
+      $('#schedule-date').value = selectedDate; loadBoard();
+    });
+  }
+  $('#club-search').addEventListener('submit', event => {
+    event.preventDefault(); const query = $('#club-query').value.trim().toLowerCase();
+    const person = [...participants.values()].find(item => item.name.toLowerCase() === query) || (query ? [...participants.values()].find(item => item.name.toLowerCase().includes(query)) : null);
+    if (!person) { text('#page-message', 'Choose a participant from this competition’s search list.'); return; }
+    location.assign('/teams?' + new URLSearchParams({sport, competition: document.body.dataset.autoCompetition === 'true' ? 'auto' : competition, team: person.id}));
+  });
+  $('#signout').addEventListener('click', async () => { await fetch('/api/auth/logout', {method: 'POST'}); location.assign('/login'); });
+  setInterval(() => { if (['live', 'predictions', 'performance', 'schedule', 'dashboard'].includes(page)) loadBoard(true); }, 30000);
+  setInterval(async () => {
+    if (!document.hidden && status?.training && !status.model) {
+      try { const next = await api('status'); if (next.model) location.reload(); } catch (_error) { /* Retry on the next poll. */ }
+    }
+  }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ['live', 'predictions', 'performance', 'dashboard'].includes(page)) loadBoard(true); });
+  initialize();
+})();

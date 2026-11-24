@@ -200,7 +200,7 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     $('#away-bar').style.width = percent(result.away_probability);
     $('#home-bar').style.width = percent(result.home_probability);
     $('#prediction-result').hidden = false;
-    setMessage(message, forecastCaution(winnerProbability));
+    setMessage(message, [forecastCaution(winnerProbability), result.forecast_message].filter(Boolean).join(' '));
   } catch (error) {
     setMessage(message, error.message);
   } finally {
@@ -243,17 +243,25 @@ function gameCard(game, index) {
     node('b', '', game.state === 'OFF' ? `${game.away_score} — ${game.home_score}` : 'vs'),
     teamBlock(game.home, game.home_name),
   );
-  const detail = node('div', 'fixture-detail', `${liveState(game).label} · ${game.game_type || 'NHL match'}${game.venue ? ' · ' + game.venue : ''}`);
-  content.append(teams, detail);
+  const status = liveState(game);
+  const detail = node('div', 'fixture-detail', `${status.label}${game.state === 'OFF' && status.detail ? ' · '+status.detail : ''} · ${game.game_type || 'NHL match'}${game.venue ? ' · ' + game.venue : ''}`);
+  const source = node('a', 'module-inline-link', 'NHL game ↗');
+  source.href = `https://www.nhl.com/gamecenter/${Number(game.game_id)}`;
+  source.target = '_blank';
+  source.rel = 'noopener noreferrer';
+  content.append(teams, detail, source);
   card.append(time, content);
   return card;
 }
 
 function liveState(game) {
-  if (game.state === 'FUT') return {label: 'Upcoming', detail: new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
-  if (game.state === 'OFF') return {label: 'Final', detail: game.period_type === 'OT' ? 'OT' : ''};
-  const period = game.period_type === 'OT' ? 'OT' : `P${game.period || 1}`;
-  return {label: 'Live', detail: `${period} · ${game.clock || 'Intermission'}`};
+  if (game.state === 'CANCELLED') return {label:'Cancelled',detail:''};
+  if (game.time_confirmed === false && game.state !== 'OFF') return {label:'Delayed',detail:'Schedule unconfirmed'};
+  if (['FUT', 'PRE'].includes(game.state)) return {label: 'Upcoming', detail: new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
+  if (game.state === 'OFF') return {label: 'Final', detail: ['OT','SO'].includes(game.period_type) ? game.period_type : ''};
+  if (!['LIVE','CRIT'].includes(game.state)) return {label:'Delayed',detail:'Status unavailable'};
+  const period = ['OT','SO'].includes(game.period_type) ? game.period_type : game.period ? `P${game.period}` : 'Period unavailable';
+  return {label: 'Live', detail: `${period} · ${game.clock || 'Clock unavailable'}`};
 }
 
 function liveGameCard(game, index) {
@@ -267,15 +275,21 @@ function liveGameCard(game, index) {
   const status = liveState(game);
   const top = node('div', 'live-game-top');
   top.append(node('span', `state-tag ${status.label.toLowerCase()}`, status.label), node('strong', '', status.detail));
+  const source = node('a', 'module-inline-link', 'NHL game ↗');
+  source.href = `https://www.nhl.com/gamecenter/${Number(game.game_id)}`;
+  source.target = '_blank';
+  source.rel = 'noopener noreferrer';
+  top.append(source);
 
   const board = node('div', 'scoreboard');
-  const upcoming = game.state === 'FUT';
+  const upcoming = ['FUT', 'PRE'].includes(game.state);
+  const showScore = ['LIVE','CRIT','OFF'].includes(game.state);
   const away = node('div', 'score-team away');
   away.append(teamBadge(game.away), node('b', '', game.away_name));
-  if (!upcoming) away.append(node('strong', '', String(game.away_score)));
+  if (showScore) away.append(node('strong', '', String(game.away_score)));
   const divider = node('span', 'score-divider', upcoming ? 'vs' : '—');
   const home = node('div', 'score-team home');
-  if (!upcoming) home.append(node('strong', '', String(game.home_score)));
+  if (showScore) home.append(node('strong', '', String(game.home_score)));
   home.append(node('b', '', game.home_name), teamBadge(game.home));
   board.append(away, divider, home);
 
@@ -286,7 +300,7 @@ function liveGameCard(game, index) {
   }
 
   if (game.forecasts_ready === false) {
-    card.append(top, board, node('p', 'latest-goal', 'Pregame forecast is being prepared after the previous day’s results.'));
+    card.append(top, board, node('p', 'latest-goal', game.prediction_error || 'Pregame forecast is being prepared; automatic retry is active.'));
     return card;
   }
 
@@ -307,7 +321,8 @@ function liveGameCard(game, index) {
     const verdict = game.pregame_result === 'not_scored' ? 'not scored' : correct ? 'correct' : 'missed';
     picks.append(
       node('span', '', `Winning team · ${actualWinner}`),
-      node('span', game.pregame_result === 'not_scored' ? '' : correct ? 'pick-correct' : 'pick-missed', `Pregame prediction · ${game.pregame_winner_name} · ${verdict}`),
+      node('span', game.pregame_result === 'not_scored' ? '' : correct ? 'pick-correct' : 'pick-missed',
+        game.pregame_recorded === false ? 'No recorded pregame prediction · not scored' : `Pregame prediction · ${game.pregame_winner_name} · ${verdict}`),
     );
   } else {
     picks.append(node('span', '', `Pregame prediction · ${game.pregame_winner_name}`));
@@ -325,16 +340,14 @@ function renderPredictionLedger(games) {
   if (!body) return;
   const rows = games.map((game) => {
     const row = node('tr');
-    if (game.forecasts_ready === false) {
-      row.append(node('td', '', `${game.away} @ ${game.home}`),
-        node('td', '', 'Preparing forecast'), node('td', '', 'Awaiting puck drop'),
-        node('td', 'ledger-result pending', 'PENDING'));
-      return row;
-    }
     const match = node('td');
     match.append(node('strong', '', `${game.away} @ ${game.home}`), node('small', '', `${game.away_name} · ${game.home_name}`));
     const pick = node('td');
-    pick.append(node('strong', '', game.pregame_winner_name), node('small', '', `Frozen pregame pick · ${game.pregame_winner}`));
+    if (game.pregame_recorded === false || game.forecasts_ready === false) {
+      pick.append(node('strong', '', game.prediction_retryable ? 'Preparing forecast' : 'No recorded pregame prediction'));
+    } else {
+      pick.append(node('strong', '', game.pregame_winner_name), node('small', '', `Frozen pregame pick · ${game.pregame_winner}`));
+    }
     const current = node('td');
     if (game.state === 'OFF') {
       const winner = game.home_score > game.away_score ? game.home_name : game.away_name;
@@ -342,7 +355,8 @@ function renderPredictionLedger(games) {
     } else if (game.state === 'FUT') {
       current.append(node('strong', '', 'Awaiting puck drop'), node('small', '', new Date(game.start_time_utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
     } else {
-      current.append(node('strong', '', `${game.away_score} — ${game.home_score}`), node('small', '', `Live pick · ${game.winner_name}`));
+      current.append(node('strong', '', `${game.away_score} — ${game.home_score}`));
+      if (game.winner_name) current.append(node('small', '', `Live pick · ${game.winner_name}`));
     }
     const result = game.pregame_result === 'true' ? 'TRUE' : game.pregame_result === 'false' ? 'FALSE' : game.pregame_result === 'not_scored' ? 'NOT SCORED' : 'PENDING';
     const verdict = node('td', `ledger-result ${game.pregame_result}`, result);
@@ -356,6 +370,8 @@ async function loadPredictionScore(gameDate, request, scores) {
   if (!$('#daily-score')) return;
   const payload = scores || await api('/api/predictions');
   if (request !== liveRequest) return;
+  const current = payload.current_model;
+  setText('#model-performance', current ? `Daily history includes all model versions. Current model ${current.model_sha256.slice(0, 8)}: ${current.scored} settled picks, ${current.pending} pending; accuracy ${current.accuracy === null ? 'awaiting results' : percent(current.accuracy)}. Small samples do not establish model quality.` : 'Daily history includes all model versions.');
   const today = payload.days.find((day) => day.date === gameDate) || {
     date: gameDate, success_points: 0, failure_points: 0, pending: 0, accuracy: null,
   };
@@ -364,6 +380,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   $('#pending-points').textContent = String(today.pending);
   $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
   renderAccuracyChart(payload.days);
+  renderConfidentPicks(payload.confident);
   $('#daily-score-date').textContent = new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {
     weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
   });
@@ -420,9 +437,17 @@ async function loadLive(gameDate, silent = false) {
     renderPredictionLedger(payload.games);
     await loadPredictionScore(gameDate, request, payload.prediction_scores);
     if (request !== liveRequest) return;
-    setMessage(message, (payload.feed_stale ? `Live feed delayed · showing data from ${Math.round(payload.data_age_seconds)} seconds ago.` : '') || payload.forecast_message || (page === 'performance'
+    const coverage = payload.coverage;
+    const retrying = coverage?.retrying_game_ids || [];
+    const unscored = coverage?.unscored_game_ids || [];
+    const coverageMessage = coverage ? `${coverage.predicted}/${coverage.scheduled} official games have saved pregame picks.`
+      + (retrying.length ? ' Upcoming picks retrying: ' + retrying.join(', ') + '.' : '')
+      + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
+      + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
+    setMessage(message, [coverageMessage, `Model data through ${payload.data_cutoff}.`,
+      payload.feed_stale ? `Live feed delayed · showing data from ${Math.round(payload.data_age_seconds)} seconds ago.` : '', payload.forecast_message || (page === 'performance'
       ? `NHL game day ${gameDate} · Eastern time. Accuracy uses settled pregame picks only; live games stay pending.`
-      : payload.games.length ? '' : 'No regular-season games on this day’s board.'));
+      : payload.games.length ? '' : 'No regular-season games on this day’s board.')].filter(Boolean).join(' '));
     setText('#live-updated', `Updated ${new Date(payload.polled_at).toLocaleTimeString()} · every ${payload.refresh_seconds}s`);
   } catch (error) {
     if (request !== liveRequest) return;
@@ -499,6 +524,8 @@ async function loadTeamHistory(team) {
         node('td', '', game.home_away), node('td', '', `${game.opponent_name} · ${game.opponent}`),
         node('td', '', `${game.team_score} — ${game.opponent_score}`),
         node('td', `history-result ${game.result.toLowerCase()}`, game.result),
+        node('td', '', savedPickText(game)),
+        node('td', `ledger-result ${game.pregame_result || 'not_scored'}`, savedPickResult(game)),
       );
       return row;
     }));
@@ -520,6 +547,17 @@ function renderSeasonButtons(seasons) {
     button.addEventListener('click', () => loadArchiveSeason(season.season));
     return button;
   }));
+}
+
+function savedPickText(game) {
+  const pick = game.pregame;
+  if (!pick) return 'No recorded pregame prediction';
+  const probability = pick.predicted_winner === pick.home ? pick.home_probability : 1 - pick.home_probability;
+  return `${pick.predicted_winner_name} · ${percent(probability)}`;
+}
+
+function savedPickResult(game) {
+  return ({true: 'Correct', false: 'Missed', pending: 'Pending', not_scored: 'Not scored'})[game.pregame_result] || 'Not scored';
 }
 
 function archiveGameCard(game) {
@@ -546,6 +584,13 @@ function archiveGameCard(game) {
   footer.append(node('strong', '', game.winner_name ? 'Winner · ' + game.winner_name :
     game.state === 'FINAL' ? 'Draw · no winning team' : 'Win / loss is shown after the final result.'));
   if (game.venue) footer.append(node('span', '', game.venue));
+  footer.append(node('span', '', 'Saved pregame prediction · ' + savedPickText(game)),
+    node('strong', `ledger-result ${game.pregame_result || 'not_scored'}`, savedPickResult(game)));
+  if (game.pregame && game.game_date >= performanceStart) {
+    const link = node('a', 'module-inline-link', 'View daily prediction performance ↗');
+    link.href = '/performance?day=' + encodeURIComponent(game.game_date);
+    footer.append(link);
+  }
   card.append(top, board, footer);
   return card;
 }
@@ -727,6 +772,25 @@ function svgPart(svg, tag, attributes, title) {
   }
   svg.append(part);
   return part;
+}
+
+function renderConfidentPicks(confident) {
+  const grid = $('#performance');
+  if (!grid || !confident) return;
+  // Created here on first render, so it is not a static page control.
+  let card = document.getElementById('confident-card');
+  if (!card) {
+    card = node('article', 'analytics-card');
+    card.id = 'confident-card';
+    grid.append(card);
+  }
+  const share = Math.round(confident.threshold * 100);
+  const value = node('div', 'chart-number', confident.accuracy === null ? '—' : percent(confident.accuracy));
+  value.append(node('small', '', confident.scored ? `${confident.success_points} / ${confident.scored} correct` : 'No settled confident picks'));
+  card.replaceChildren(
+    node('div', 'chart-heading', ''), value,
+    node('p', 'chart-caption', `Settled picks where the model gave the picked team ${share}% or more before the game. Part of the overall record above, not a separate model.`));
+  card.firstChild.append(node('h3', '', `Confident picks (${share}%+)`));
 }
 
 function renderAccuracyChart(days) {

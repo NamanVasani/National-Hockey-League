@@ -5,10 +5,11 @@ import json
 import os
 import re
 import tempfile
+from http.client import HTTPException
 from datetime import date, datetime, timezone
 from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.error import URLError
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import pandas as pd
@@ -18,6 +19,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 API_BASE = 'https://api.nhle.com/stats/rest/en'
 WEB_API_BASE = 'https://api-web.nhle.com/v1'
 ALLOWED_API_HOSTS = {'api.nhle.com', 'api-web.nhle.com'}
+PREGAME_STATES = {'FUT', 'PRE'}
 MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 REPORTS = {
     'summary': 'team/summary',
@@ -79,6 +81,37 @@ def current_season(today=None):
 
 
 def fetch_json(url, timeout=30):
+    payload = _fetch_json_once(url, timeout)
+    return _complete_capped_report(url, payload, timeout)
+
+
+def _complete_capped_report(url, payload, timeout):
+    """Since 2026-11-20 the NHL statistics API caps limit=-1 responses at 100 rows. For per-game team and goalie
+    reports, read the remaining rows in stable sorted pages so every caller still receives the complete report."""
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    rows, total = payload.get('data'), payload.get('total')
+    if (parts.hostname != 'api.nhle.com' or '/stats/rest/' not in parts.path or query.get('limit') != '-1'
+            or not isinstance(rows, list) or not isinstance(total, int) or len(rows) >= total):
+        return payload
+    key = 'playerId' if '/goalie/' in parts.path else 'teamId' if '/team/' in parts.path else None
+    if key is None:
+        return payload  # unknown report: leave the short response for the caller's own completeness check
+    query['sort'] = json.dumps([{'property': 'gameId', 'direction': 'ASC'}, {'property': key, 'direction': 'ASC'}], separators=(',', ':'))
+    collected = []
+    while len(collected) < total:
+        query.update(start=str(len(collected)), limit='100')
+        page = _fetch_json_once(parts._replace(query=urlencode(query)).geturl(), timeout)
+        batch = page.get('data')
+        if not isinstance(batch, list) or not batch or page.get('total') != total:
+            raise RuntimeError(f'Incomplete NHL API response: received {len(collected)} of {total} rows')
+        collected.extend(batch)
+    if len(collected) != total or len({(row.get('gameId'), row.get(key)) for row in collected}) != total:
+        raise RuntimeError(f'Incomplete NHL API response: received {len(collected)} unique of {total} rows')
+    return {**payload, 'data': collected}
+
+
+def _fetch_json_once(url, timeout=30):
     validate_api_url(url)
     request = Request(url, headers={'Accept': 'application/json', 'User-Agent': 'nhl-prediction/1.0'})
     try:
@@ -89,7 +122,7 @@ def fetch_json(url, timeout=30):
             if content_type != 'application/json':
                 raise RuntimeError(f'Unexpected NHL API content type: {content_type}')
             raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except (HTTPError, URLError, TimeoutError) as exc:
+    except (URLError, OSError, HTTPException) as exc:
         raise RuntimeError(f'Could not download {url}: {exc}') from exc
     if len(raw) > MAX_RESPONSE_BYTES:
         raise RuntimeError(f'NHL API response exceeded {MAX_RESPONSE_BYTES:,} bytes')
@@ -102,21 +135,42 @@ def fetch_json(url, timeout=30):
     return payload
 
 
+def regular_season_rows(games):
+    # Legacy CSVs mislabel the 2020 postseason round-robin as regular season.
+    identifiers = games['game_id'].astype(str).str.replace(r'\.0$', '', regex=True)
+    official = identifiers.str.fullmatch(r'\d{10}')
+    return games[(games['type'] == 'R') & (~official | identifiers.str[4:6].eq('02'))].copy()
+
+
 def fetch_report(path, season, timeout=30):
     if path not in REPORTS.values():
         raise ValueError('Unknown NHL statistics report')
-    params = urlencode({
-        'isAggregate': 'false',
-        'isGame': 'true',
-        'start': 0,
-        'limit': -1,
-        'cayenneExp': f'seasonId={season} and gameTypeId=2',
-    })
-    payload = fetch_json(f'{API_BASE}/{path}?{params}', timeout)
-    rows = payload.get('data')
-    total = payload.get('total')
-    if not isinstance(rows, list) or not isinstance(total, int) or len(rows) != total:
-        raise RuntimeError(f'Incomplete NHL API response: received {len(rows or [])} of {total} rows')
+    # Since 2026-11-20 the statistics API caps every response at 100 rows (limit=-1 no longer returns all rows),
+    # so read stable, sorted pages until the reported total is reached.
+    key = 'playerId' if path.startswith('goalie/') else 'teamId'
+    sort = json.dumps([{'property': 'gameId', 'direction': 'ASC'}, {'property': key, 'direction': 'ASC'}], separators=(',', ':'))
+    rows, total, page = [], None, 100
+    while total is None or len(rows) < total:
+        params = urlencode({
+            'isAggregate': 'false',
+            'isGame': 'true',
+            'start': len(rows),
+            'limit': page,
+            'sort': sort,
+            'cayenneExp': f'seasonId={season} and gameTypeId=2',
+        })
+        payload = fetch_json(f'{API_BASE}/{path}?{params}', timeout)
+        batch, reported = payload.get('data'), payload.get('total')
+        if not isinstance(batch, list) or not isinstance(reported, int) or (total is not None and reported != total):
+            raise RuntimeError(f'Incomplete NHL API response: received {len(rows)} of {total} rows')
+        total = reported
+        if not batch and len(rows) < total:
+            raise RuntimeError(f'Incomplete NHL API response: received {len(rows)} of {total} rows')
+        rows.extend(batch)
+        if len(rows) > 50 * page + total:
+            raise RuntimeError('NHL API pagination did not converge')
+    if len(rows) != total or len({(row.get('gameId'), row.get(key)) for row in rows}) != total:
+        raise RuntimeError(f'Incomplete NHL API response: received {len(rows)} unique of {total} rows')
     return rows
 
 
@@ -127,18 +181,20 @@ def fetch_schedule(game_date, timeout=30, *, regular_season_only=True):
     if not isinstance(weeks, list):
         raise RuntimeError('NHL schedule response is missing gameWeek')
     day = next((item for item in weeks if item.get('date') == game_date), None)
-    games = [] if day is None else day.get('games')
+    if day is None:
+        raise RuntimeError('NHL schedule response does not contain the requested date')
+    games = day.get('games')
     if not isinstance(games, list):
         raise RuntimeError('NHL schedule response has an invalid games list')
     required = {'id', 'gameType', 'gameState', 'awayTeam', 'homeTeam', 'startTimeUTC'}
     for game in games:
-        if not required.issubset(game):
+        if not isinstance(game, dict) or not required.issubset(game):
             raise RuntimeError('NHL schedule game is missing required fields')
         if not isinstance(game['awayTeam'], dict) or not isinstance(game['homeTeam'], dict):
             raise RuntimeError('NHL schedule game has invalid team objects')
         if 'abbrev' not in game['awayTeam'] or 'abbrev' not in game['homeTeam']:
             raise RuntimeError('NHL schedule game is missing a team abbreviation')
-    return ([game for game in games if game['gameType'] == 2 and game['gameState'] == 'FUT']
+    return ([game for game in games if game['gameType'] == 2 and game['gameState'] in PREGAME_STATES]
             if regular_season_only else games)
 
 

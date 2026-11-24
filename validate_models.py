@@ -16,7 +16,7 @@ from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_
 from NHL import (BASE_STATS, ELO_HOME_ADVANTAGE, assemble_dataset, build_goalie_features,
                  build_team_features, fit_candidate, load_and_clean, predict_probabilities)
 import live_model
-from update_data import atomic_csv, atomic_json, fetch_json, fetch_season_games, WEB_API_BASE
+from update_data import atomic_csv, atomic_json, fetch_json, fetch_season_games, WEB_API_BASE, current_season
 
 PROJECT = Path(__file__).resolve().parent
 OUTPUT = PROJECT / 'data' / 'evaluations'
@@ -49,15 +49,20 @@ def prospective_study(database=None):
     with sqlite3.connect(database.resolve().as_uri() + '?mode=ro', uri=True) as connection:
         columns = {row[1] for row in connection.execute('PRAGMA table_info(prediction_snapshots)')}
         version = 'model_sha256' if 'model_sha256' in columns else 'NULL AS model_sha256'
+        excluded = 'excluded_from_performance' if 'excluded_from_performance' in columns else '0 AS excluded_from_performance'
         frame = pd.read_sql_query(f'''SELECT game_id, game_date, home, away, home_probability,
-            predicted_winner, actual_winner, captured_at, captured_state, {version} FROM prediction_snapshots''', connection)
+            predicted_winner, actual_winner, captured_at, captured_state, {version}, {excluded} FROM prediction_snapshots''', connection)
         has_live = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_estimates'").fetchone()
         live = (pd.read_sql_query('SELECT game_id, home_probability, home_win, model_sha256 FROM live_estimates', connection)
                 if has_live else pd.DataFrame(columns=['game_id', 'home_probability', 'home_win', 'model_sha256']))
-    eligible = frame[(frame['captured_state'] == 'FUT') &
+        has_reference = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reference_predictions'").fetchone()
+        references = (pd.read_sql_query('SELECT * FROM reference_predictions', connection) if has_reference
+                      else pd.DataFrame(columns=['game_id', 'protocol', 'home_probability']))
+    eligible = frame[(frame['captured_state'] == 'FUT') & frame['excluded_from_performance'].eq(0) &
                      (frame['actual_winner'].eq(frame['home']) | frame['actual_winner'].eq(frame['away']))].copy()
     report = {'saved_games': len(frame), 'scored_games': len(eligible),
               'excluded_not_pregame': int(frame['captured_state'].ne('FUT').sum()),
+              'excluded_from_performance': int(frame['excluded_from_performance'].ne(0).sum()),
               'pending_games': int(frame['actual_winner'].isna().sum()),
               'scored_games_without_model_version': int(eligible['model_sha256'].isna().sum()),
               'by_model': [],
@@ -66,8 +71,17 @@ def prospective_study(database=None):
         report['metrics'] = scores(eligible['actual_winner'].eq(eligible['home']).astype(int), eligible['home_probability'])
         report['first_game_day'], report['last_game_day'] = str(eligible['game_date'].min()), str(eligible['game_date'].max())
         for checksum, games in eligible.groupby('model_sha256', sort=True):
-            report['by_model'].append({'model_sha256': checksum, 'scored_games': len(games),
-                'metrics': scores(games['actual_winner'].eq(games['home']).astype(int), games['home_probability'])})
+            entry = {'model_sha256': checksum, 'scored_games': len(games),
+                'metrics': scores(games['actual_winner'].eq(games['home']).astype(int), games['home_probability']),
+                'reference_comparisons': []}
+            paired = games.merge(references.rename(columns={'home_probability': 'reference_probability'}),
+                                 on='game_id', how='inner', validate='one_to_one')
+            paired['home_win'] = paired['actual_winner'].eq(paired['home']).astype(int)
+            for protocol, sample in paired.groupby('protocol'):
+                entry['reference_comparisons'].append({'protocol': protocol,
+                    **paired_game_interval(sample, sample.home_probability, sample.reference_probability)})
+            report['by_model'].append(entry)
+    report['reference_predictions_saved'] = len(references)
     completed_live = live.dropna(subset=['home_win']).copy()
     report['live_states'] = {'saved_states': len(live), 'scored_states': len(completed_live),
         'scored_games': int(completed_live['game_id'].nunique()),
@@ -154,7 +168,7 @@ def pregame_study(fold_games=3):
                          ('even_save_pct', 'roll_even_save_pct'), ('days_rest', 'days_rest'), ('elo', 'pregame_elo')]:
         data['diff_' + name] = data['home_' + column] - data['away_' + column]
     features = [column for column in data if column.startswith('diff_')]
-    eligible = sorted(data.groupby('season').size().loc[lambda counts: counts >= 500].index)
+    eligible = sorted(data.groupby('season').size().loc[lambda counts: (counts >= 500) & (counts.index < current_season())].index)
     folds = []
     predictions = []
     if len(eligible) < fold_games + 2:
@@ -266,11 +280,73 @@ def live_study(fetch=False, validation_games=120, test_games=240):
     return report
 
 
+def live_strength_study():
+    """Compare state-only and prior Elo strength on whole recent seasons, privately."""
+    from backfill_live import merged_states
+    from threadpoolctl import threadpool_limits
+    states = merged_states()
+    reference = json.loads((PROJECT / 'data' / 'active_model.json').read_text())
+    directory = (PROJECT / reference['data_dir']).resolve()
+    if PROJECT not in directory.parents:
+        raise ValueError('Live strength data must remain inside the project.')
+    games, teams, _, _ = load_and_clean(directory)
+    history = build_team_features(games, teams)
+    home = history[history.HoA.eq('home')].set_index('game_id').pregame_elo
+    away = history[history.HoA.eq('away')].set_index('game_id').pregame_elo
+    strength = (home - away) / 400 * np.log(10)
+    states['pregame_strength'] = states.game_id.map(strength)
+    if states.pregame_strength.isna().any():
+        raise ValueError('Every live game needs a verified pregame strength; do not shrink the sample.')
+    # Freeze these held-out seasons; partial current-season states do not choose the model.
+    training = states[states.season < 20242025]
+    validation, test = states[states.season.eq(20242025)], states[states.season.eq(20252026)]
+    for season, sample in ((20242025, validation), (20252026, test)):
+        expected = set(games.loc[games.season.eq(season), 'game_id'])
+        if set(sample.game_id) != expected:
+            raise ValueError(f'Complete recent-season play-by-play required for {season}: {sample.game_id.nunique()}/{len(expected)} games.')
+    if training.game_id.isin(validation.game_id).any() or validation.game_id.isin(test.game_id).any():
+        raise ValueError('Live research holdout games overlap.')
+    configurations = {'state_only': live_model.FEATURES,
+                      'pregame_strength': [*live_model.FEATURES, 'pregame_strength']}
+    losses, leaves_by_model, probabilities = {}, {}, {}
+    with threadpool_limits(limits=1):
+        for name, columns in configurations.items():
+            candidates = []
+            for leaves in (7, 15):
+                model = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=leaves,
+                    min_samples_leaf=80, l2_regularization=5, early_stopping=False, random_state=42)
+                model.fit(training[columns], training.home_win, sample_weight=live_model.weights(training))
+                loss = live_model.metrics(validation, model.predict_proba(validation[columns])[:, 1])['log_loss']
+                candidates.append((loss, leaves))
+            losses[name], leaves_by_model[name] = min(candidates)
+        selected = min(losses, key=losses.get)
+        fitted = states[states.season < 20252026]
+        for name, columns in configurations.items():
+            model = HistGradientBoostingClassifier(max_iter=120, max_leaf_nodes=leaves_by_model[name],
+                min_samples_leaf=80, l2_regularization=5, early_stopping=False, random_state=42)
+            model.fit(fitted[columns], fitted.home_win, sample_weight=live_model.weights(fitted))
+            probabilities[name] = model.predict_proba(test[columns])[:, 1]
+    result = {'selection': 'Earlier 2024–25 validation log loss only; no activation.',
+        'selected': selected, 'validation_log_loss': losses,
+        'training_games': int(training.game_id.nunique()), 'validation_games': int(validation.game_id.nunique()),
+        'test_games': int(test.game_id.nunique()), 'test_season': 20252026,
+        'test': {name: live_model.metrics(test, values) for name, values in probabilities.items()},
+        'paired_strength_comparison': paired_game_interval(test, probabilities['pregame_strength'], probabilities['state_only']),
+        'by_elapsed_minutes': {}, 'active_models_unchanged': True}
+    for low, high in ((0, 20), (20, 40), (40, 60)):
+        mask = test.seconds_left.between(3600 - high * 60 + 1, 3600 - low * 60)
+        result['by_elapsed_minutes'][f'{low}-{high}'] = {
+            name: live_model.metrics(test[mask], values[mask]) for name, values in probabilities.items()}
+    atomic_json(result, OUTPUT / 'live_strength_report.json')
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pregame', action='store_true')
     parser.add_argument('--pregame-folds', type=fold_count, default=3)
     parser.add_argument('--live', action='store_true')
+    parser.add_argument('--live-strength', action='store_true', help='Compare verified pregame Elo on complete recent live seasons')
     parser.add_argument('--fetch-live', action='store_true')
     parser.add_argument('--live-validation-games', type=sample_count, default=120)
     parser.add_argument('--live-test-games', type=sample_count, default=240)
@@ -278,6 +354,9 @@ def main():
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True, mode=0o700)
     OUTPUT.chmod(0o700)
+    if args.live_strength:
+        print(json.dumps(live_strength_study(), indent=2))
+        return
     active_paths = [PROJECT / 'data/active_model.json', PROJECT / 'data/live/active.json']
     before = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in active_paths}
     report = {'created_at': datetime.now(timezone.utc).isoformat(), 'active_models_unchanged': True,

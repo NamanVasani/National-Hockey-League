@@ -562,3 +562,13 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
   *,*::before,*::after { animation:none!important; transition:none!important; }
   .arena-progress i { transform:scaleX(0)!important; }
 }
+
+/* Owner-only admin page */
+.admin-shell { width:min(100%,980px); margin:4vh auto; padding:24px 16px; border:1px solid var(--line); border-radius:16px; }
+.admin-shell h2 { margin:28px 0 8px; font-size:1.1rem; }
+.admin-shell p { overflow-wrap:anywhere; line-height:1.6; }
+.admin-shell > div { overflow-x:auto; }
+.admin-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.admin-table th, .admin-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
+.admin-shell button { padding:6px 12px; border-radius:8px; cursor:pointer; }
+.admin-shell button.danger { border-color:#c0392b; color:#ff8a80; }
