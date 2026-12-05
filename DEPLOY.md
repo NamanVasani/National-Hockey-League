@@ -1,5 +1,33 @@
 # Deploying IceEdge
 
+> Status: prepared, **not deployed**. Scripts were reviewed on 2026-12-06 (see "Verified" below).
+
+## Quick path (Oracle Cloud Always Free + Caddy, ₹0)
+
+| Step | Where | Command |
+| --- | --- | --- |
+| 1. Build a private bundle (code, data, model, SQLite, `.env`) | Mac | `.venv/bin/python deploy/make_bundle.py` |
+| 2. Copy bundle + setup script | Mac | `scp data/bundles/iceedge-bundle-*.tar.gz deploy/oracle_setup.sh ubuntu@<VM_IP>:~/` |
+| 3. One-time setup (Python 3.11, Caddy HTTPS, systemd units, firewall) | VM | `bash oracle_setup.sh iceedge-bundle-<stamp>.tar.gz <VM-IP-with-dashes>.sslip.io` |
+| 4. Check | anywhere | `curl https://<domain>/health` → `{"status":"ok"}` |
+
+What runs on the VM:
+
+- `iceedge.service` — Waitress on `127.0.0.1:8000` (`production.py`) plus the daily learning worker. Never exposed directly.
+- `Caddyfile` — public HTTPS on 80/443: static assets straight from `/srv/iceedge/web`, everything else proxied to `:8000`.
+- `iceedge-probe.timer` / `iceedge-backup.timer` — minute health probe and daily SQLite backup.
+
+### Verified (2026-12-06)
+
+- `bash -n deploy/oracle_setup.sh` passes; units bind only to localhost; secrets stay in a `chmod 600` `.env`.
+- Fixed: `caddy validate` ran without `ICEEDGE_DOMAIN`, so `{$ICEEDGE_DOMAIN} {` collapsed to a global-options
+  block and the script aborted under `set -e`. The variable is now passed to `validate`.
+- Fixed: the probe and backup units use `ProtectSystem=strict` but wrote to `data/operations/` without a
+  `ReadWritePaths` entry (and backup needs SQLite's `-shm` next to the database). Both now have write access to the
+  paths they use, and the setup script creates those folders before the timers start.
+- Not verified here: a real VM run, DNS/HTTPS issuance, Google/Apple OAuth with real credentials.
+
+
 Public deployment is not yet activated: no hosting account/domain or real Google/Apple credentials
 have been supplied. All configuration below stays private on the server.
 
