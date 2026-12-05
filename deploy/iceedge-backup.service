@@ -12,4 +12,4 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/srv/iceedge/data/backups
+ReadWritePaths=/srv/iceedge/data

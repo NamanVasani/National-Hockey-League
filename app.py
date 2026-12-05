@@ -1,6 +1,5 @@
 """Hardened local-only web app for the NHL pregame prediction model."""
 
-import argparse
 import errno
 from http.cookies import SimpleCookie
 import hashlib
@@ -11,7 +10,6 @@ import math
 import os
 import re
 import secrets
-import shlex
 import tempfile
 import threading
 import time
@@ -20,14 +18,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 from zoneinfo import ZoneInfo
 
 import joblib
 import pandas as pd
 
 import auth
-from sports import SPORTS, SportsHub, selection
+from sports import BETA_SPORTS, SPORTS, SportsHub, selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from html import escape
 from validate_models import write_prospective_report
@@ -39,6 +37,9 @@ from update_data import (current_season, fetch_schedule, fetch_scores, fetch_sta
                          fetch_team_schedule, fetch_season_games, validate_season,
                          update, atomic_csv, atomic_json, PREGAME_STATES)
 from update_data import fetch_json, WEB_API_BASE
+from iceedge.config import load_environment, parse_args as _parse_args
+from iceedge.pages import PAGE_ROUTES, sport_return_destination
+from iceedge.results import FINAL_STATES, final_game_winner, recorded_predictions
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -53,82 +54,12 @@ LEARNING_RETRY_SECONDS = 600
 MAX_RATE_BUCKETS = 100000
 SESSION_COOKIE = 'ie_session'
 OAUTH_COOKIE = 'ie_oauth'
-FINAL_STATES = {'OFF', 'FINAL'}
 NHL_TIMEZONE = ZoneInfo('America/New_York')
 
 
 def current_game_day(now=None):
     """NHL fixture dates use Eastern time, not the viewer's or UTC calendar day."""
     return (now or datetime.now(timezone.utc)).astimezone(NHL_TIMEZONE).date()
-
-
-def final_game_winner(game):
-    """Never settle a pick from missing, tied or invalid official final scores."""
-    if game.get('gameState') not in FINAL_STATES:
-        return None
-    away, home = game['awayTeam'], game['homeTeam']
-    scores = [team.get('score') for team in (away, home)]
-    if any(not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 50 for score in scores) or scores[0] == scores[1]:
-        return None
-    return home['abbrev'] if scores[1] > scores[0] else away['abbrev']
-
-
-def recorded_predictions(payload):
-    """Join frozen picks onto results without recreating historical forecasts."""
-    snapshots = {row['game_id']: row for row in auth.prediction_history(None)}
-    games = []
-    for game in payload['games']:
-        snapshot = snapshots.get(game['game_id'])
-        eligible = snapshot and snapshot['captured_state'] == 'FUT' and not snapshot['excluded_from_performance']
-        result = ('not_scored' if not eligible else 'pending' if snapshot['correct'] is None else
-                  'true' if snapshot['correct'] else 'false')
-        games.append({**game, 'pregame': snapshot if snapshot and snapshot['captured_state'] == 'FUT' else None,
-                      'pregame_result': result})
-    return {**payload, 'games': games}
-
-
-PAGE_ROUTES = {
-    '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
-    '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
-    '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
-    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
-    '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
-    '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
-    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
-    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
-    '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
-    '/model': ('model', 'Model & data', 'Behind the prediction', 'The model, its historical check, and the data behind this sport.'),
-    '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
-}
-
-
-def sport_return_destination(value):
-    if not isinstance(value, str) or len(value) > 1000 or '\\' in value or any(ord(c) < 32 for c in value):
-        return None
-    try:
-        parsed = urlparse(value)
-    except ValueError:
-        return None
-    query = parse_qs(parsed.query)
-    if parsed.scheme or parsed.netloc or parsed.fragment or parsed.path not in PAGE_ROUTES:
-        return None
-    if set(query) - {'sport', 'competition', 'day', 'team', 'season'} or any(len(v) != 1 for v in query.values()):
-        return None
-    sport = query.get('sport', [None])[0]
-    if sport not in SPORTS or sport == 'nhl':
-        return None
-    if 'competition' in query and query['competition'][0] not in ('auto', *dict(SPORTS[sport]['competitions'])):
-        return None
-    if 'team' in query and not re.fullmatch(r'[A-Za-z0-9_-]{1,50}', query['team'][0]):
-        return None
-    if 'season' in query and not re.fullmatch(r'20\d{2}', query['season'][0]):
-        return None
-    if 'day' in query:
-        try:
-            date.fromisoformat(query['day'][0])
-        except ValueError:
-            return None
-    return parsed.path + '?' + urlencode({key: value[0] for key, value in query.items()})
 
 
 def render_page(path, sport='nhl', competition=None, automatic=False, current=None):
@@ -149,8 +80,9 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
         html = html.replace('{{' + placeholder + '}}', value)
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
-    options = ''.join(f'<a href="{path}?sport={key}" aria-checked="{str(key == sport).lower()}"><span>{escape(meta["name"])}</span><small>{"Selected" if key == sport else "Switch sport"}</small></a>' for key, meta in SPORTS.items())
-    switch = f'<details class="sport-menu"><summary aria-label="Choose sport"><img src="/sport-icons/{sport}.svg" alt=""><strong>{escape(config["name"])}</strong><span aria-hidden="true">⌄</span></summary><div class="sport-options" aria-label="Sports">{options}</div></details>'
+    beta = '<em class="beta-badge">Beta</em>'
+    options = ''.join(f'<a href="{path}?sport={key}" aria-checked="{str(key == sport).lower()}"><span>{escape(meta["name"])}{beta if key in BETA_SPORTS else ""}</span><small>{"Selected" if key == sport else "Main product · validated" if key == "nhl" else "Beta · experimental"}</small></a>' for key, meta in SPORTS.items())
+    switch = f'<details class="sport-menu"><summary aria-label="Choose sport"><img src="/sport-icons/{sport}.svg" alt=""><strong>{escape(config["name"])}</strong>{beta if sport in BETA_SPORTS else ""}<span aria-hidden="true">⌄</span></summary><div class="sport-options" aria-label="Sports">{options}</div></details>'
     choices = ''.join(f'<option value="{escape(code)}" {"selected" if code == competition and not automatic else ""}>{escape(label)}</option>' for code, label in config['competitions'])
     if sport != 'nhl':
         automatic_label = "Automatic · " + dict(config["competitions"])[competition] if automatic else "Current competition · automatic"
@@ -158,6 +90,14 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
     note = f'<p id="current-competition-note" class="current-competition-note" role="status">{escape((current or {}).get("message", "Finding the current competition…"))}</p>' if automatic and sport != 'nhl' else ''
     selector = f'<label class="competition-control"><span>Competition</span><select id="competition-switch" aria-label="Choose competition">{choices}</select>{note}</label>' if sport != 'nhl' else ''
     html = html.replace('{{SPORT_SWITCH}}', switch).replace('{{COMPETITION_SWITCH}}', selector)
+    if sport in BETA_SPORTS:
+        html = html.replace('<main id="top">', '<main id="top"><p class="beta-banner" role="note"><strong>Beta.</strong> '
+                            f'{escape(config["name"])} predictions are an experimental extension. NHL is the main, '
+                            'fully validated model.</p>', 1)
+    if key in ('goal-prediction', 'goal-performance'):
+        html = html.replace('<main id="top">', '<main id="top"><p class="beta-banner" role="note"><strong>Experimental.</strong> '
+                            'Exact-score picks hit only about 7% of NHL games in historical testing. Treat them as '
+                            'a curiosity, not a forecast to rely on.</p>', 1)
     html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
     html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
     if sport != 'nhl':
@@ -271,23 +211,6 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=1')
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
-
-
-def load_environment(path):
-    """Load local server settings without executing shell expressions."""
-    if not path.is_file():
-        return
-    for line in path.read_text(encoding='utf-8').splitlines():
-        if not line.strip() or line.lstrip().startswith('#'):
-            continue
-        key, separator, value = line.partition('=')
-        key = key.strip()
-        if not separator or not key.replace('_', '').isalnum() or not key[0].isalpha():
-            raise ValueError('Invalid environment setting.')
-        parts = shlex.split(value, comments=True)
-        if len(parts) > 1:
-            raise ValueError(f'Quote values containing spaces for {key}.')
-        os.environ.setdefault(key, parts[0] if parts else '')
 
 
 def live_home_probability(pregame, home_score, away_score, period, seconds_in_period,
@@ -2094,15 +2017,7 @@ def configure_environment():
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--host', default='127.0.0.1', choices=['127.0.0.1', 'localhost'])
-    parser.add_argument('--port', type=int, default=8000)
-    parser.add_argument('--data-dir', type=Path)
-    parser.add_argument('--model', type=Path)
-    args = parser.parse_args()
-    if not 1024 <= args.port <= 65535:
-        parser.error('--port must be between 1024 and 65535')
-    return args
+    return _parse_args(__doc__)
 
 
 if __name__ == '__main__':

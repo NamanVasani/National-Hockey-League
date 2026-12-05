@@ -1,91 +1,27 @@
 name: NHL checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
-  check:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: pip
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: python -m pip install pip==26.2 setuptools==84.1.0
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements-dev.txt
       - run: python audit_dependencies.py
-      - run: python test_sports.py
-      - run: python test_goal_prediction.py
-      - run: python test_goal_live_validation.py
-      - run: python test_nhl_evaluation.py
-      - run: python test_research_goal_prediction.py
-      - run: python test_goal_checks.py
-      - run: python test_nhl_joint.py
-      - run: python test_nhl_distribution.py
-      - run: python test_nhl_matchup_model.py
-      - run: python test_nhl_shot_quality.py
-      - run: python test_nhl_joint_calibration.py
-      - run: python test_nhl_pregame.py
-      - run: python test_nhl_probability_trial.py
-      - run: python -m unittest test_nhl_five_hour test_nhl_match_success
-      - run: python test_nhl_starter_model.py
-      - run: python test_nhl_exact.py
-      - run: python test_nhl_player_features.py
-      - run: python test_goal_artifacts.py
-      - run: python test_research_nhl_features.py
-      - run: python test_research_nhl_usage.py
-      - run: python -m py_compile research_nhl_usage.py
-      - run: python -m py_compile research_nhl_features.py
-      - run: python -m py_compile nhl_exact.py nhl_exact_distribution.py nhl_telemetry.py nhl_player_features.py
-      - run: python test_research_nhl_plateau.py
-      - run: python test_research_nhl_goalie_quality.py
-      - run: python test_research_nhl_residual.py
-      - run: python test_research_nhl_decisions.py
-      - run: python -m py_compile goal_features.py goal_live.py goal_prediction.py goal_performance.py research_goal_prediction.py test_research_goal_prediction.py
-      - run: python -m py_compile check_goal_predictions.py research_nhl_joint.py test_goal_checks.py test_nhl_joint.py test_password_recovery.py deploy/local_service.py
-      - run: python -m py_compile nhl_distribution.py
-      - run: python -m py_compile nhl_matchup_model.py
-      - run: python -m py_compile nhl_shot_quality.py diagnose_goal_model.py
-      - run: python -m py_compile nhl_joint_calibration.py
-      - run: python -m py_compile nhl_pregame.py nhl_probability_trial.py
-      - run: python -m py_compile nhl_starter_model.py
-      - run: python -m py_compile research_nhl_plateau.py test_research_nhl_plateau.py
-      - run: python -m py_compile research_nhl_goalie_quality.py test_research_nhl_goalie_quality.py
-      - run: python -m py_compile research_nhl_residual.py test_research_nhl_residual.py
-      - run: python -m py_compile research_nhl_decisions.py test_research_nhl_decisions.py
-      - run: node test_goal_pages.js
-      - run: node --check web/goal-app.js
-      - run: python test_sports_repairs.py
-      - run: python test_research_sports.py
-      - run: python -m py_compile sports_validation.py table_tennis.py test_sports_repairs.py
-      - run: node test_sport_pages.js
-      - run: node test_sport_video.js
-      - run: node test_sport_motion.js
-      - run: node test_football_motion.js
-      - run: node --check web/football-motion.js
-      - run: node --check web/football-3d.mjs
-      - run: node --check web/football-state.mjs
-      - run: python test_pipeline.py
-      - run: python test_daily_cycle.py
-      - run: python test_live_operations.py
-      - run: python test_request_quality.py
-      - run: python test_security.py
-      - run: python test_capacity.py
-      - run: python test_email_verification.py
-      - run: python test_password_recovery.py
-      - run: python test_model_validation.py
-      - run: python local_load_check.py
-      - run: python -m py_compile app.py auth.py production.py NHL.py update_data.py live_model.py operations.py validate_models.py improve_models.py research_strength.py sports.py model_selection.py data_quality.py backfill_live.py check_nhl.py
-      - run: node --check web/app.js
-      - run: node --check web/sport-app.js
-      - run: node --check web/sport-ui.js
-      - run: node --check web/login.js
-      - run: node --check web/motion.js
-      - run: node --check web/arena.js
-      - run: node test_arena.js
-      - run: node test_motion.js
-      - run: node --check web/verify-email.js
-      - run: node test_web_pages.js
-      - run: node test_verification_ui.js
-      - run: node test_recovery_ui.js
-      - run: node --check web/reset-password.js
+      - name: Syntax check Python and JavaScript
+        run: |
+          python -m compileall -q $(git ls-files '*.py')
+          for f in $(git ls-files 'web/*.js'); do node --check "$f"; done
+      - name: All test scripts (one runner)
+        run: python -m pytest -v
