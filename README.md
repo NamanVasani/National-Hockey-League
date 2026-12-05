@@ -36,7 +36,7 @@ pick timestamped before the game starts.
 All numbers are **time-ordered**: the model is fitted on earlier seasons and judged on later ones. Nothing is
 shuffled, and the test season was not used to choose the model.
 
-| Winner accuracy (regular season, incl. OT/SO) | 2024–25 validation (1,312 games) | 2025–26 test (1,312 games) |
+| Winner accuracy (regular season, incl. OT/SO) | 2024–25 validation | 2025–26 test |
 | --- | ---: | ---: |
 | Home team always wins | 56.3% | 52.2% |
 | Better record so far this season wins | 56.4% | 53.9% |
@@ -49,6 +49,7 @@ shuffled, and the test season was not used to choose the model.
 - Takeaway: a real but small edge — roughly +1 to +3 points over the best naive rule. That is about what public
   hockey models achieve; anyone claiming 70–80% on every game is not being honest.
 
+Baselines use all 1,312 games per season; the model is scored on the 1,309 with complete pre-game features.
 Baselines are reproducible with `python scripts/baselines.py`; model metrics come from the saved release
 (`promotion.json`, `test_metrics`).
 
