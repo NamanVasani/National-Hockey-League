@@ -27,3 +27,4 @@ data/research/nhl_plateau/vendor/
 
 # Private runtime data, logs, backups, research and deployment bundles never go to the repository.
 data/*
+.pytest_cache/
