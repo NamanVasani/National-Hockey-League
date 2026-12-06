@@ -26,8 +26,6 @@ sudo useradd --system --create-home --home-dir /srv/iceedge --shell /usr/sbin/no
 sudo tar -xzf "$BUNDLE" -C /srv/iceedge
 sudo chown -R iceedge:iceedge /srv/iceedge
 sudo chmod 700 /srv/iceedge/data
-# systemd ReadWritePaths= must exist before the probe/backup units start
-sudo -u iceedge mkdir -p -m 700 /srv/iceedge/data/operations /srv/iceedge/data/backups
 sudo -u iceedge python3.11 -m venv /srv/iceedge/.venv
 sudo -u iceedge /srv/iceedge/.venv/bin/pip install --upgrade pip setuptools
 sudo -u iceedge /srv/iceedge/.venv/bin/pip install -r /srv/iceedge/requirements.txt
@@ -49,7 +47,7 @@ sudo cp /srv/iceedge/deploy/Caddyfile /etc/caddy/Caddyfile
 sudo mkdir -p /etc/systemd/system/caddy.service.d
 printf '[Service]\nEnvironment=ICEEDGE_DOMAIN=%s\n' "$DOMAIN" | sudo tee /etc/systemd/system/caddy.service.d/domain.conf >/dev/null
 sudo usermod -aG iceedge caddy
-sudo ICEEDGE_DOMAIN="$DOMAIN" caddy validate --config /etc/caddy/Caddyfile
+sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl daemon-reload && sudo systemctl restart caddy
 
 # Ubuntu images on Oracle ship an iptables REJECT rule; allow web traffic.

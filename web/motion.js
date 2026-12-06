@@ -32,7 +32,7 @@ function sceneAt(seconds) {
       radius:8.2-2.2*travel};
   }
   return {t, travel, player, puck,
-    goal:smooth(GOAL_TIME,15.1,t)*(1-smooth(18,19,t)), brand:smooth(19.5,22,t)*(1-smooth(23.2,24,t)),
+    goal:smooth(GOAL_TIME,15.1,t)*(1-smooth(18,19,t)), brand:smooth(19.5,22,t),
     phase:t<4.5?'The rink wakes':t<12.6?'The player takes the ice':t<SHOT_TIME?'Set the shot':t<GOAL_TIME?'The release':t<20?'Into the net':'IceEdge · read the moment'};
 }
 if (typeof module !== 'undefined') module.exports = {sceneAt, DURATION, PLAYER_FRAMES, SHOT_TIME, GOAL_TIME};

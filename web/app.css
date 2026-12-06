@@ -572,10 +572,3 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
 .admin-table th, .admin-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
 .admin-shell button { padding:6px 12px; border-radius:8px; cursor:pointer; }
 .admin-shell button.danger { border-color:#c0392b; color:#ff8a80; }
-
-/* Scope labels: NHL is the main product; other sports and exact scores are beta/experimental. */
-.beta-badge { display: inline-block; margin-left: .45em; padding: .1em .5em; border-radius: 999px;
-  font: 700 .62rem/1.4 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; font-style: normal;
-  color: #1b1300; background: #ffc857; vertical-align: middle; }
-.beta-banner { margin: 0 0 1rem; padding: .7rem 1rem; border-radius: 12px; border: 1px solid rgba(255, 200, 87, .45);
-  background: rgba(255, 200, 87, .1); color: inherit; font-size: .9rem; }

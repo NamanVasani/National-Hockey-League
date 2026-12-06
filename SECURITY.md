@@ -74,7 +74,7 @@ assistive-technology, public HTTPS or realistic production-load testing.
   Python pickle and loading a malicious artifact can execute code.
 - NHL data needs no API key. Google/Apple OAuth requires private registered provider credentials.
   Do not add them to source files; local `.env`, private keys, SQLite journals and private
-  data/model backups are ignored by Git. See `DEPLOY.md` for registration instructions.
+  data/model backups are ignored by Git. See `deploy/README.md` for registration instructions.
 - Backups copy captured release-manifest bytes, validate active/previous release coverage and
   model checksums before publication, and restore only to a new empty destination. A real scratch
   recovery loaded both verified models and historical data; it does not replace off-server testing.
