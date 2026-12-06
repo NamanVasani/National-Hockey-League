@@ -41,11 +41,13 @@ You can re-run them:
 | Conference League | 3-way | 52.1% | 53.2% | 44.4% (24/54) | No (log loss worse) |
 | Nations League | 3-way | 49.4% | 48.8% | 59.1% (26/44) | No |
 | Int. friendlies | 3-way | 53.3% | 54.6% | 67.6% (25/37) | Yes (v4 offered) |
-| Tennis ATP | winner | 64.6% | 64.6% | 53.3% (144/270) | Yes (v4 offered) |
-| Tennis WTA | winner | 63.4% | 64.7% | 53.4% (272/509) | **Yes** (v4, clear gain) |
+| Tennis ATP | winner | 64.6% | 64.6% | 64.8% (142/219)† | Yes (v4 offered) |
+| Tennis WTA | winner | 63.4% | 64.7% | 67.2% (272/405)† | **Yes** (v4, clear gain) |
 | Volleyball NCAA women | winner | 74.8% | 77.3% | 72.8% (1194/1641) | **Yes** (v4, clear gain) |
 | Volleyball NCAA men | winner | 76.3% | 77.9% | none yet | Yes (v4 offered) |
 | Rugby internationals | winner | skipped: 771 matches | | 1/4 | No |
+
+† Tennis live figures corrected 2026-12-07: the earlier 53.3% (144/270) and 53.4% (272/509) divided correct picks by *all* stored picks, including 49 + 104 excluded ones (mostly forecasts made for undecided "TBD" draw slots). See [TENNIS_LIVE_GAP.md](TENNIS_LIVE_GAP.md).
 
 \* The production NHL score model was scored by its own protocol on games from Dec 2021 onward,
 so it is not a same-games comparison.
