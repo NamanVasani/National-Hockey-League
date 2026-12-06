@@ -323,7 +323,7 @@ def check_wsgi_accounts_and_social_callbacks():
                     'APPLE_CLIENT_ID': 'apple-test', 'APPLE_CLIENT_SECRET': 'test-secret',
                     'APPLE_REDIRECT_URI': 'https://iceedge.example/api/auth/apple/callback'}):
                 for provider in ('google', 'apple'):
-                    redirect = request('GET', f'/api/auth/{provider}', host='iceedge.example')
+                    redirect = request('GET', f'/api/auth/{provider}')
                     location = next(value for name, value in redirect.response_headers if name == 'Location')
                     query = parse_qs(urlparse(location).query)
                     assert query.get('prompt') == ['select_account'] if provider == 'google' else query.get('response_mode') == ['form_post']
@@ -332,9 +332,9 @@ def check_wsgi_accounts_and_social_callbacks():
                     params = urlencode({'state': query['state'][0], 'code': 'provider-test-code'})
                     with patch.object(auth, 'verified_profile', return_value={
                             'email': f'{provider}@example.test', 'subject': 'provider-test-id'}) as verified:
-                        response = (request('GET', callback + '?' + params, cookie=state_cookie, host='iceedge.example')
+                        response = (request('GET', callback + '?' + params, cookie=state_cookie)
                                     if provider == 'google' else
-                                    request('POST', callback, params.encode(), cookie=state_cookie, host='iceedge.example',
+                                    request('POST', callback, params.encode(), cookie=state_cookie,
                                             content_type='application/x-www-form-urlencoded'))
                         assert response.status.startswith('303')
                         assert ('Location', '/') in response.response_headers

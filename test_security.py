@@ -107,7 +107,7 @@ def check_http_security():
         def request(path, cookie='', method='GET', body=b'', address='127.0.0.1', **headers):
             route = urlparse(path)
             env = {'REQUEST_METHOD': method, 'PATH_INFO': route.path, 'QUERY_STRING': route.query,
-                   'REMOTE_ADDR': address, 'HTTP_HOST': 'iceedge.example', 'HTTP_COOKIE': cookie,
+                   'REMOTE_ADDR': address, 'HTTP_HOST': '127.0.0.1:8000', 'HTTP_COOKIE': cookie,
                    'CONTENT_TYPE': 'application/json', 'CONTENT_LENGTH': str(len(body)), 'wsgi.input': BytesIO(body)}
             env.update(headers)
             return WSGIHandler(env, service)

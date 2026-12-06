@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import {loadHumanAssets,createPlayer} from './football-human.mjs?v=turf-human-3';
 export {createPlayer} from './football-human.mjs?v=turf-human-3';
-import {FOOTBALL as C,footballSceneAt,footballTrailAt,worldToLocal,ease,mix,clamp} from './football-state.mjs?v=turf-human-4';
+import {FOOTBALL as C,footballSceneAt,footballTrailAt,worldToLocal,ease,mix,clamp} from './football-state.mjs?v=turf-human-3';
 
 const up=new THREE.Vector3(0,1,0),sphere=new THREE.SphereGeometry(1,16,12);
 const material=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.86,...extra});

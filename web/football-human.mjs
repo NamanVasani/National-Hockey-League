@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {clone} from './vendor/SkeletonUtils.js';
-import {solveJoint,ease,mix} from './football-state.mjs?v=turf-human-4';
+import {solveJoint,ease,mix} from './football-state.mjs?v=turf-human-3';
 
 let assets;
 export async function loadHumanAssets(){

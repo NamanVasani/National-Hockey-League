@@ -100,7 +100,7 @@ export function footballSceneAt(seconds){
   const action=actionAt(actionTime),timeScale=t<4.5?1.6/4.5:t<12.65?4.8/8.15:1;
   for(const actor of [action.hero,action.defender,action.defender2,action.teammate])actor.speed*=timeScale;
   const players=ease(4.5,5.1,t)*(1-ease(18,20,t));
-  return {...action,t,actionTime,players,keeperAlpha:1-ease(18,20,t),brand:ease(19.5,22,t)*(1-ease(23.4,24,t)),fade:1-ease(23.6,24,t),
+  return {...action,t,actionTime,players,keeperAlpha:1-ease(18,20,t),brand:ease(19.5,22,t),fade:1-ease(23.6,24,t),
     phase:t<4.5?'The pitch wakes':t<12.65?'The player approaches the ball':t<13.4?'Set the kick':t<FOOTBALL.goalTime?'The release · keeper dives':t<15.95?'Into the net':t<19.5?'The celebration':'IceEdge · read the moment'};
 }
 export function footballTrailAt(seconds){
