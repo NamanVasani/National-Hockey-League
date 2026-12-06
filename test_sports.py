@@ -87,7 +87,8 @@ class SportsChecks(unittest.TestCase):
         with TemporaryDirectory() as directory:
             hub = SportsHub(directory)
             games = [match(i) for i in range(140)]
-            with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]):
+            with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]), \
+                 patch('sports.V4_COMPETITIONS', {('football', 'ger.1')}):
                 hub.fit('football', 'ger.1', games)
             path = hub.directory('football', 'ger.1')
             atomic_json(games, path / 'history.json')
@@ -104,11 +105,16 @@ class SportsChecks(unittest.TestCase):
 
     def test_v4_features_only_offered_to_held_out_winners(self):
         games = [match(i) for i in range(140)]
-        with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]):
+        with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]), \
+             patch('sports.V4_COMPETITIONS', {('football', 'ger.1')}):
             v3, _ = train(games, 'football', competition='eng.1')
             v4, _ = train(games, 'football', competition='ger.1')
         self.assertEqual((v3['feature_version'], len(v3['features'])), ('sport_context_v3', 10))
         self.assertEqual((v4['feature_version'], len(v4['features'])), ('sport_context_v4', 14))
+
+    def test_v4_limited_to_clear_held_out_gains(self):
+        import sports
+        self.assertEqual(sports.V4_COMPETITIONS, {('tennis', 'wta'), ('volleyball', 'womens-college-volleyball')})
 
     def test_capture_runs_without_training_or_existing_history(self):
         with TemporaryDirectory() as directory:

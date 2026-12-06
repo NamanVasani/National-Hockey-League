@@ -37,9 +37,8 @@ MODERN_VERSIONS = ('sport_context_v3', 'sport_context_v4')
 # Competitions where v4 beat the production model on the held-out window (higher-or-equal accuracy AND
 # lower log loss) in docs/sports_model_study_2026_12.json. Everyone else keeps offering v3 candidates.
 # The normal validation-only promotion gate in train() still decides each retrain.
-V4_COMPETITIONS = {('football', 'ger.1'), ('football', 'fra.1'), ('football', 'uefa.europa'), ('football', 'fifa.friendly'),
-                   ('tennis', 'atp'), ('tennis', 'wta'), ('volleyball', 'womens-college-volleyball'),
-                   ('volleyball', 'mens-college-volleyball')}
+# Only competitions with a clear held-out gain (CI above zero) in docs/MODEL_STUDY_2026-12.md.
+V4_COMPETITIONS = {('tennis', 'wta'), ('volleyball', 'womens-college-volleyball')}
 DATA_VERSION = 'played_phase_v1'
 TENNIS_SURFACES = {
     ('Australian Open', 'Melbourne, Australia'): ('hard', 'https://ausopen.com/visit/tournament-info/venue'),

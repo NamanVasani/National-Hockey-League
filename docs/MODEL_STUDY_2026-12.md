@@ -208,6 +208,9 @@ competitions marked "Yes" above get v4 candidates (`V4_COMPETITIONS`). The other
 the next retrain, the existing validation-only gate compares the v4 candidate with the refitted
 current model and keeps whichever is better. Old v3 releases still load and serve exactly as before.
 
+**Owner decision (2026-12-07):** v4 is enabled only for the two competitions whose held-out gain is clearly above noise — WTA and women's college volleyball. The other "Yes" rows passed by margins that could be luck, so they keep v3 for now.
+
+
 ## 4. Honest whole-project rating
 
 | Area | Rating | Why |
