@@ -4,7 +4,10 @@ Protocol (strictly chronological, no shuffling):
   train  = every regular season before VALIDATION_SEASON
   select = VALIDATION_SEASON (model choice only)
   test   = TEST_SEASON (touched once, after selection; refit on train+validation)
-Baselines: home team always wins, training home-win rate, pregame Elo only.
+Baselines: home team always wins, training home-win rate, pregame Elo (fixed formula and a
+logistic fit on Elo difference). The live production ensemble is re-fitted with the same
+protocol (clone of the deployed estimator, fit on train+validation) so every model is scored on
+identical test games, with paired bootstrap 95% intervals for accuracy differences.
 Writes docs/model_study.json. Run:  .venv/bin/python research/win_model_study.py
 """
 import json
@@ -97,6 +100,30 @@ def metrics(y, p):
             'roc_auc': round(float(roc_auc_score(y, p)), 4) if len(set(y)) > 1 else None}
 
 
+def live_production_bundle():
+    pointer = json.loads((ROOT / 'data' / 'active_model.json').read_text())
+    import joblib
+    return joblib.load(ROOT / pointer['model'])
+
+
+def accuracy_interval(y, p, n_boot=2000, seed=0):
+    """95% bootstrap interval for accuracy (games resampled with replacement)."""
+    rng = np.random.default_rng(seed)
+    hits = (np.asarray(p) >= .5) == np.asarray(y).astype(bool)
+    draws = rng.integers(0, len(hits), (n_boot, len(hits)))
+    return [round(float(v), 4) for v in np.percentile(hits[draws].mean(axis=1), [2.5, 97.5])]
+
+
+def paired_difference(y, p_a, p_b, n_boot=2000, seed=0):
+    """Accuracy of A minus B on the same games, with a paired bootstrap 95% interval."""
+    rng = np.random.default_rng(seed)
+    y = np.asarray(y).astype(bool)
+    diff = ((np.asarray(p_a) >= .5) == y).astype(float) - ((np.asarray(p_b) >= .5) == y).astype(float)
+    draws = rng.integers(0, len(diff), (n_boot, len(diff)))
+    low, high = np.percentile(diff[draws].mean(axis=1), [2.5, 97.5])
+    return {'difference': round(float(diff.mean()), 4), 'ci95': [round(float(low), 4), round(float(high), 4)]}
+
+
 def models():
     return {
         'logistic_C0.1': make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=2000)),
@@ -123,11 +150,21 @@ def main():
         rows = [r for r in selection if r['features'] == fs_name]
         best[fs_name] = min(rows, key=lambda r: r['validation']['log_loss'])
     refit = pd.concat([train, valid])
-    test_results = {}
+    test_results, test_probs = {}, {}
     for fs_name, row in best.items():
         cols = feature_sets[fs_name]
         model = clone(models()[row['model']]).fit(refit[cols], refit.home_win)
-        test_results[fs_name] = {'model': row['model'], **metrics(test.home_win, model.predict_proba(test[cols])[:, 1])}
+        test_probs[fs_name] = model.predict_proba(test[cols])[:, 1]
+        test_results[fs_name] = {'model': row['model'], **metrics(test.home_win, test_probs[fs_name])}
+    bundle = live_production_bundle()
+    assert list(bundle['feat_cols']) == list(base_cols), 'study features differ from the live model'
+    production = clone(bundle['model']).fit(refit[base_cols], refit.home_win)
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', category=RuntimeWarning)
+        test_probs['production'] = production.predict_proba(test[base_cols])[:, 1]
+    elo_fit = LogisticRegression().fit(refit[['diff_elo']], refit.home_win)
+    test_probs['elo_logistic'] = elo_fit.predict_proba(test[['diff_elo']])[:, 1]
+    test_probs['home_always'] = np.ones(len(test))
     home_rate = refit.home_win.mean()
     elo_p = 1 / (1 + 10 ** (-(test.diff_elo + NHL.ELO_HOME_ADVANTAGE) / 400))
     report = {
@@ -135,9 +172,15 @@ def main():
         'games': {'train': len(train), 'validation': len(valid), 'test': len(test)},
         'baselines_test': {'home_always': {'accuracy': round(float(test.home_win.mean()), 4)},
                            'home_win_rate': metrics(test.home_win, np.full(len(test), home_rate)),
-                           'elo_only': metrics(test.home_win, elo_p)},
-        'production_ensemble_test_reference': {'accuracy': 0.5500, 'log_loss': 0.6895, 'brier': 0.2481, 'roc_auc': 0.5575,
-            'source': 'live release 20261206T074144 bundle test_metrics (same test season)'},
+                           'elo_only': metrics(test.home_win, elo_p),
+                           'elo_logistic': metrics(test.home_win, test_probs['elo_logistic'])},
+        'production_ensemble_test': {'model': bundle['model_name'], **metrics(test.home_win, test_probs['production']),
+            'accuracy_ci95': accuracy_interval(test.home_win, test_probs['production']),
+            'bundle_reported_test_metrics': {k: round(float(v), 4) for k, v in bundle['test_metrics'].items()}},
+        'paired_accuracy_differences': {
+            'production_minus_home_always': paired_difference(test.home_win, test_probs['production'], test_probs['home_always']),
+            'production_minus_elo_logistic': paired_difference(test.home_win, test_probs['production'], test_probs['elo_logistic']),
+            'study_plus_new_minus_production': paired_difference(test.home_win, test_probs['production_plus_new'], test_probs['production'])},
         'decision': 'NOT SHIPPED: new features improve log loss/Brier/AUC but lower accuracy vs production; '
                     'the promotion policy requires no accuracy regression.',
         'selection_on_validation': selection, 'test': test_results, 'new_features': new_cols,
@@ -145,7 +188,7 @@ def main():
     out = ROOT / 'docs' / 'model_study.json'
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + '\n')
-    print(json.dumps({k: report[k] for k in ('protocol', 'games', 'baselines_test', 'test')}, indent=2))
+    print(json.dumps({k: report[k] for k in ('protocol', 'games', 'baselines_test', 'production_ensemble_test', 'paired_accuracy_differences', 'test')}, indent=2))
 
 
 if __name__ == '__main__':

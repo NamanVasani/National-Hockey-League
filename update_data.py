@@ -264,11 +264,26 @@ def season_team_abbreviations(season, timeout=30):
             return teams
     except RuntimeError:
         pass
-    path = PROJECT_DIR / 'team_info.csv'
-    teams = sorted(pd.read_csv(path)['abbreviation'].dropna().astype(str).unique()) if path.exists() else []
+    teams = recent_processed_team_abbreviations()
     if not teams:
         raise RuntimeError('Could not determine the NHL clubs for this season. Retry shortly.')
     return teams
+
+
+def recent_processed_team_abbreviations(data_dir=None):
+    """Clubs that played in the latest season of the local processed data (not defunct legacy teams)."""
+    data_dir = Path(data_dir or PROJECT_DIR / 'data' / 'processed')
+    try:
+        games = pd.read_csv(data_dir / 'game.csv', usecols=['season', 'home_team_id', 'away_team_id'])
+        info = pd.read_csv(data_dir / 'team_info.csv', usecols=['team_id', 'abbreviation'])
+    except (OSError, ValueError, pd.errors.ParserError):
+        return []
+    if games.empty:
+        return []
+    latest = games[games.season == games.season.max()]
+    ids = set(latest.home_team_id) | set(latest.away_team_id)
+    abbreviations = info[info.team_id.isin(ids)].abbreviation.dropna().astype(str)
+    return sorted(abbreviations.unique())
 
 
 def web_game_to_registry_row(game, season):

@@ -20,14 +20,54 @@
       "log_loss": 0.7001,
       "brier": 0.2528,
       "roc_auc": 0.5446
+    },
+    "elo_logistic": {
+      "accuracy": 0.534,
+      "log_loss": 0.6908,
+      "brier": 0.2487,
+      "roc_auc": 0.5446
     }
   },
-  "production_ensemble_test_reference": {
+  "production_ensemble_test": {
+    "model": "logistic_C0.01 + logistic_C0.1 + logistic_C1.0 + histogram_leaves15",
     "accuracy": 0.55,
     "log_loss": 0.6895,
     "brier": 0.2481,
     "roc_auc": 0.5575,
-    "source": "live release 20261206T074144 bundle test_metrics (same test season)"
+    "accuracy_ci95": [
+      0.5233,
+      0.5768
+    ],
+    "bundle_reported_test_metrics": {
+      "accuracy": 0.55,
+      "roc_auc": 0.5575,
+      "log_loss": 0.6895,
+      "brier": 0.2481,
+      "calibration_error": 0.0259
+    }
+  },
+  "paired_accuracy_differences": {
+    "production_minus_home_always": {
+      "difference": 0.0283,
+      "ci95": [
+        -0.0008,
+        0.0581
+      ]
+    },
+    "production_minus_elo_logistic": {
+      "difference": 0.016,
+      "ci95": [
+        -0.0038,
+        0.0367
+      ]
+    },
+    "study_plus_new_minus_production": {
+      "difference": -0.0084,
+      "ci95": [
+        -0.0298,
+        0.0115
+      ]
+    }
   },
   "decision": "NOT SHIPPED: new features improve log loss/Brier/AUC but lower accuracy vs production; the promotion policy requires no accuracy regression.",
   "selection_on_validation": [

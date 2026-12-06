@@ -42,16 +42,23 @@ on the later 2025-26 season (1,309 games). No shuffling; test results never sele
 |---|---|---|---|---|
 | Always pick the home team | 52.2% | - | - | - |
 | Training home-win rate (constant) | 52.2% | 0.693 | 0.250 | 0.500 |
-| Elo only | 52.7% | 0.700 | 0.253 | 0.545 |
+| Elo only (fixed Elo formula) | 52.7% | 0.700 | 0.253 | 0.545 |
+| Elo difference, logistic fit (fairer Elo baseline) | 53.4% | 0.691 | 0.249 | 0.545 |
 | **Production ensemble (logistic regressions + gradient boosting)** | **55.0%** | **0.690** | **0.248** | **0.558** |
 | Study: production + goal/shot differential, EWM form, back-to-back, venue win %, margin Elo (logistic) | 54.2% | 0.687 | 0.247 | 0.568 |
 
-**What this means.** NHL games are close to coin flips: even professional models and betting markets
-are usually around 55-60% accurate, because of goaltending variance, overtime and shootouts. Our
-model beats the simple baselines by about 3 percentage points, which is real but modest.
+**What this means.** NHL games are close to coin flips (goaltending variance, overtime and
+shootouts), so even strong public models usually land in the mid-to-high 50s. Our model beats
+"always pick home" by 2.8 percentage points, but on one season of 1,309 games that edge is
+**not yet statistically conclusive**: the paired bootstrap 95% interval is -0.1 to +5.8 points
+(vs the logistic Elo baseline: +1.6 points, interval -0.4 to +3.7). The model's accuracy itself
+has a 95% interval of 52.3%-57.7%. Its probabilities are slightly better calibrated than every
+baseline (lowest log loss and Brier). The production row is re-computed inside the study by
+re-fitting a clone of the deployed estimator with the same protocol, and it matches the numbers
+stored in the deployed model bundle exactly.
 
 The extra-feature study (`research/win_model_study.py`, results in `docs/model_study.json`) gave
-better probability quality (log loss, Brier, AUC) but *lower* accuracy, so it was **not shipped**:
+better probability quality (log loss, Brier, AUC) but *lower* accuracy (-0.8 points, interval -3.0 to +1.2), so it was **not shipped**:
 the promotion rule requires no regression on any headline metric. The app's `/api/model-info`
 endpoint shows the live model's own test numbers.
 

@@ -99,6 +99,25 @@ def test_web_state_mapping_matches_statistics_api():
     assert update_data.web_game_to_registry_row({'id': 1, 'gameState': '???'}, 20262027) is None
 
 
+def test_team_list_fallback_uses_latest_season_clubs_only(tmp=None):
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        (folder / 'game.csv').write_text('season,home_team_id,away_team_id\n20102011,11,1\n20262027,1,59\n')
+        (folder / 'team_info.csv').write_text('team_id,abbreviation\n1,NJD\n11,ATL\n59,UTA\n')
+        assert update_data.recent_processed_team_abbreviations(folder) == ['NJD', 'UTA']
+        assert update_data.recent_processed_team_abbreviations(folder / 'missing') == []
+    with patch.object(update_data, 'fetch_standings', side_effect=RuntimeError('down')), \
+            patch.object(update_data, 'recent_processed_team_abbreviations', return_value=[]):
+        try:
+            update_data.season_team_abbreviations(20262027)
+        except RuntimeError as error:
+            assert 'Retry shortly' in str(error)
+        else:
+            raise AssertionError('expected a fail-closed error')
+
+
 def test_friendly_feed_error_hides_provider_details():
     raw = RuntimeError('Could not download https://api.nhle.com/x: HTTP Error 400: Bad Request')
     assert app.friendly_feed_error(raw) == app.FEED_UNAVAILABLE_MESSAGE

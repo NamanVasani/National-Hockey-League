@@ -2025,7 +2025,7 @@ class AppHandler(BaseHTTPRequestHandler):
             result = self.server.predictor.predict(payload['home'], payload['away'], payload['game_date'])
             self._json(200, {**result, 'forecast_message': message})
         except (json.JSONDecodeError, RuntimeError, TypeError, ValueError) as exc:
-            self._json(400, {'error': str(exc)})
+            self._json(400, {'error': friendly_feed_error(exc)})
 
     def _oauth_callback(self, provider, params):
         if any(len(params.get(key, [])) != 1 for key in ('state',)) or any(
