@@ -31,7 +31,14 @@ import numpy as np
 from update_data import atomic_json
 
 ROOT = Path(__file__).resolve().parent / 'data' / 'sports'
-FEATURE_VERSION = 'sport_context_v3'
+FEATURE_VERSION = 'sport_context_v4'
+# Versions whose history includes non-target games (their state uses every eligible match).
+MODERN_VERSIONS = ('sport_context_v3', 'sport_context_v4')
+# Competitions where v4 beat the production model on the held-out window (higher-or-equal accuracy AND
+# lower log loss) in docs/sports_model_study_2026_12.json. Everyone else keeps offering v3 candidates.
+# The normal validation-only promotion gate in train() still decides each retrain.
+# Only competitions with a clear held-out gain (CI above zero) in docs/MODEL_STUDY_2026-12.md.
+V4_COMPETITIONS = {('tennis', 'wta'), ('volleyball', 'womens-college-volleyball')}
 DATA_VERSION = 'played_phase_v1'
 TENNIS_SURFACES = {
     ('Australian Open', 'Melbourne, Australia'): ('hard', 'https://ausopen.com/visit/tournament-info/venue'),
@@ -338,12 +345,15 @@ def decision_winner(values, sport):
 
 
 def feature_rows(games, sport, feature_version=FEATURE_VERSION):
-    if feature_version not in ('legacy_v1', 'utc_day_form_v2', FEATURE_VERSION):
+    if feature_version not in ('legacy_v1', 'utc_day_form_v2') + MODERN_VERSIONS:
         raise ValueError('Unsupported sports feature version.')
     ratings, forms, margins, previous = {}, defaultdict(lambda: deque(maxlen=10)), defaultdict(lambda: deque(maxlen=10)), {}
     scored, conceded = defaultdict(lambda: deque(maxlen=10)), defaultdict(lambda: deque(maxlen=10))
     played, counts, surface_ratings = defaultdict(lambda: deque(maxlen=20)), defaultdict(int), {}
-    modern = feature_version == FEATURE_VERSION
+    modern = feature_version in MODERN_VERSIONS
+    # v4 (Dec 2026 study): margin Elo, decayed margin form, last-20 win share, surface-blended Elo.
+    v4 = feature_version == 'sport_context_v4'
+    mov_elo, margin_ewm, last20, blend_surface = {}, defaultdict(float), defaultdict(lambda: deque(maxlen=20)), {}
     half_life = {'tennis': 180, 'basketball': 180, 'volleyball': 180, 'rugby': 730}.get(sport, 365)
     def rating(identity, day):
         value = ratings.get(identity, 1500)
@@ -366,6 +376,13 @@ def feature_rows(games, sport, feature_version=FEATURE_VERSION):
                             if surface != 'unknown' else 0.)
             result += [mean(scored[home]) - mean(scored[away]), mean(conceded[home]) - mean(conceded[away]),
                        recent(home) - recent(away), math.log1p(counts[home]) - math.log1p(counts[away]), surface_diff]
+        if v4:
+            share = lambda identity: mean(last20[identity]) if last20[identity] else .5
+            margin_diff = (mov_elo.get(home, 1500) - mov_elo.get(away, 1500)) / 400
+            surface = game.get('surface', 'unknown')
+            blend = lambda identity: .5 * mov_elo.get(identity, 1500) + .5 * blend_surface.get((identity, surface), mov_elo.get(identity, 1500))
+            result += [margin_diff, margin_ewm[home] - margin_ewm[away], share(home) - share(away),
+                       (blend(home) - blend(away)) / 400 if surface != 'unknown' else margin_diff]
         return result
     from itertools import groupby
     ordered = sorted(games, key=lambda game: (game['start_time_utc'], game['game_id']))
@@ -397,14 +414,27 @@ def feature_rows(games, sport, feature_version=FEATURE_VERSION):
                 sh, sa = surface_ratings.get((home, surface), 1500), surface_ratings.get((away, surface), 1500)
                 delta = 20 * weight * (actual - 1 / (1 + 10 ** (-(sh - sa) / 400)))
                 surface_ratings[(home, surface)], surface_ratings[(away, surface)] = sh + delta, sa - delta
+            if v4:
+                mh, ma = mov_elo.get(home, 1500), mov_elo.get(away, 1500)
+                expected_mov = 1 / (1 + 10 ** (-(mh - ma + (0 if game['neutral'] else 35)) / 400))
+                k = 24 if sport == 'tennis' else 20 * (1 + math.log1p(abs(margin)) / 2)
+                mov_elo[home], mov_elo[away] = mh + k * (actual - expected_mov), ma - k * (actual - expected_mov)
+                if surface != 'unknown':
+                    bh, ba = blend_surface.get((home, surface), mh), blend_surface.get((away, surface), ma)
+                    delta = 24 * (actual - 1 / (1 + 10 ** (-(bh - ba) / 400)))
+                    blend_surface[(home, surface)], blend_surface[(away, surface)] = bh + delta, ba - delta
+                margin_ewm[home] = .85 * margin_ewm[home] + .15 * margin
+                margin_ewm[away] = .85 * margin_ewm[away] - .15 * margin
+                last20[home].append(actual); last20[away].append(1 - actual)
             previous[home] = previous[away] = day
     return rows, labels, dates, features
 
 
-def train(games, sport, incumbent=None, incumbent_estimator=None):
+def train(games, sport, incumbent=None, incumbent_estimator=None, competition=None):
     # Current-day games are excluded until a subsequent day, including partially completed boards.
     games = [game for game in games if game['game_date'] < datetime.now(timezone.utc).date().isoformat()]
-    X, y, dates, _ = feature_rows(games, sport)
+    version = FEATURE_VERSION if competition is None or (sport, competition) in V4_COMPETITIONS else 'sport_context_v3'
+    X, y, dates, _ = feature_rows(games, sport, version)
     if len(X) < 120 or len(set(y)) < 2:
         raise RuntimeError('At least 120 completed historical matches with multiple outcomes are needed to train this competition.')
     X, y = np.asarray(X), np.asarray(y)
@@ -417,9 +447,10 @@ def train(games, sport, incumbent=None, incumbent_estimator=None):
     selected, comparison = select_sport_models(X, y, dates, symmetric=symmetric,
                                               incumbent=incumbent_estimator, incumbent_x=incumbent_x,
                                               outcomes=('away', 'draw', 'home') if sport in ('football', 'rugby') else ('away', 'home'))
-    version = FEATURE_VERSION
     feature_names = ['Time-decayed Elo difference', 'Recent form difference', 'Scoring margin difference', 'Rest difference', 'Home advantage',
-                     'Recent scoring difference', 'Recent conceded difference', 'Seven-day workload difference', 'Experience difference', 'Verified surface Elo difference']
+                     'Recent scoring difference', 'Recent conceded difference', 'Seven-day workload difference', 'Experience difference', 'Verified surface Elo difference',
+                     'Margin Elo difference', 'Decayed margin form difference', 'Last-20 win share difference', 'Surface-blended Elo difference']
+    feature_names = feature_names[:X.shape[1]]
     if (incumbent_estimator is not None and (
             comparison['incumbent_validation_log_loss'] < comparison['selected_validation_log_loss'] or
             comparison['incumbent_validation_accuracy'] > comparison['selected_validation_accuracy'])):
@@ -448,7 +479,7 @@ def train(games, sport, incumbent=None, incumbent_estimator=None):
               'trained_games': len(X), 'trained_through': dates[-1], 'report': report,
               'target': '90-minute result' if sport == 'football' else 'match winner',
               'features': feature_names,
-              'strength_through': max(game['start_time_utc'] for game in games if version == FEATURE_VERSION or game.get('_model_target', True)),
+              'strength_through': max(game['start_time_utc'] for game in games if version in MODERN_VERSIONS or game.get('_model_target', True)),
               'data_version': DATA_VERSION,
               'validation_version': VALIDATION_VERSION,
               'feature_coverage': {'target_matches': len(X),
@@ -879,7 +910,7 @@ class SportsHub:
             if hashlib.sha256(artifact.read_bytes()).hexdigest() != incumbent['artifact_sha256']:
                 raise RuntimeError('Incumbent model failed its integrity check; refusing promotion.')
             incumbent_estimator = joblib.load(artifact)
-        bundle, fitted = train(games, sport, incumbent, incumbent_estimator)
+        bundle, fitted = train(games, sport, incumbent, incumbent_estimator, competition)
         probe = feature_rows(games, sport, bundle['feature_version'])[0][-16:]
         predicted(fitted, probe, bundle['symmetric'])
         bundle['promotion'] = promotion_decision(bundle, incumbent)
@@ -939,7 +970,7 @@ class SportsHub:
                 history = self.input_history(sport, competition, bundle)
                 prior = [game for game in history if game['game_date'] < day
                          and game['start_time_utc'] <= bundle.get('strength_through', bundle['trained_through'])
-                         and (bundle.get('feature_version') == FEATURE_VERSION or game.get('_model_target', True))]
+                         and (bundle.get('feature_version') in MODERN_VERSIONS or game.get('_model_target', True))]
                 known = {game[side]: game[side + '_participant'] for game in prior if game.get('model_eligible', True) for side in ('home', 'away')}
                 counts = defaultdict(int)
                 for game in prior:

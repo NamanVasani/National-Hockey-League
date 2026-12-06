@@ -755,6 +755,8 @@ def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
             'threshold': CONFIDENT_PROBABILITY, 'success_points': confident_success,
             'failure_points': len(confident) - confident_success, 'scored': len(confident),
             'accuracy': None if not confident else confident_success / len(confident),
+            # Share of all settled pregame picks that were confident (honest coverage next to accuracy).
+            'settled': len(settled), 'coverage': None if not settled else len(confident) / len(settled),
         },
     }
 

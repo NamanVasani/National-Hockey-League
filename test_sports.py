@@ -87,20 +87,34 @@ class SportsChecks(unittest.TestCase):
         with TemporaryDirectory() as directory:
             hub = SportsHub(directory)
             games = [match(i) for i in range(140)]
-            with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]):
-                hub.fit('football', 'eng.1', games)
-            path = hub.directory('football', 'eng.1')
+            with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]), \
+                 patch('sports.V4_COMPETITIONS', {('football', 'ger.1')}):
+                hub.fit('football', 'ger.1', games)
+            path = hub.directory('football', 'ger.1')
             atomic_json(games, path / 'history.json')
             future = match(); future.update(home='new-club', home_name='New club',
                 home_participant={'id': 'new-club', 'name': 'New club'}, state='FUT',
                 game_date=date.today().isoformat(), start_time_utc=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())
-            prediction = hub.predict('football', 'eng.1', future['home'], future['away'], future['game_date'], fixture=future)
+            prediction = hub.predict('football', 'ger.1', future['home'], future['away'], future['game_date'], fixture=future)
             self.assertTrue(prediction['limited_history'])
             self.assertEqual(prediction['participant_history']['home'], 0)
             self.assertAlmostEqual(sum(prediction[side + '_probability'] for side in ('home', 'away', 'draw')), 1)
-            self.assertEqual(hub.model('football', 'eng.1')['feature_version'], FEATURE_VERSION)
+            self.assertEqual(hub.model('football', 'ger.1')['feature_version'], FEATURE_VERSION)
             with self.assertRaises(ValueError):
-                hub.predict('football', 'eng.1', 'injected', future['away'], future['game_date'], fixture=future)
+                hub.predict('football', 'ger.1', 'injected', future['away'], future['game_date'], fixture=future)
+
+    def test_v4_features_only_offered_to_held_out_winners(self):
+        games = [match(i) for i in range(140)]
+        with patch('model_selection.candidates', return_value=[('logistic', LogisticRegression())]), \
+             patch('sports.V4_COMPETITIONS', {('football', 'ger.1')}):
+            v3, _ = train(games, 'football', competition='eng.1')
+            v4, _ = train(games, 'football', competition='ger.1')
+        self.assertEqual((v3['feature_version'], len(v3['features'])), ('sport_context_v3', 10))
+        self.assertEqual((v4['feature_version'], len(v4['features'])), ('sport_context_v4', 14))
+
+    def test_v4_limited_to_clear_held_out_gains(self):
+        import sports
+        self.assertEqual(sports.V4_COMPETITIONS, {('tennis', 'wta'), ('volleyball', 'womens-college-volleyball')})
 
     def test_capture_runs_without_training_or_existing_history(self):
         with TemporaryDirectory() as directory:

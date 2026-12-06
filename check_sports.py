@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from sports import FEATURE_VERSION, SPORTS, SportsHub, feature_rows
+from sports import MODERN_VERSIONS, SPORTS, SportsHub, feature_rows
 from update_data import atomic_json
 
 
@@ -58,7 +58,7 @@ def check():
                     # The served features must reproduce the immutable release's history.
                     prior = [g for g in frozen if g['game_date'] < today
                              and g['start_time_utc'] <= bundle.get('strength_through', bundle['trained_through'])
-                             and (version == FEATURE_VERSION or g.get('_model_target', True))]
+                             and (version in MODERN_VERSIONS or g.get('_model_target', True))]
                     expected = feature_rows(prior, sport, version)[3](matchup)
                     np.testing.assert_allclose(list(prediction['input_features'].values()), expected, atol=1e-12)
                     probabilities = [prediction[key + '_probability'] for key in ('home', 'away', 'draw')]

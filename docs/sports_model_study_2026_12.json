@@ -1,0 +1,2320 @@
+[
+  {
+    "sport": "basketball",
+    "competition": "nba",
+    "games": {
+      "train": 2509,
+      "validation": 532,
+      "test": 763
+    },
+    "test_start": "2026-02-28T00:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.01 + logistic_C0.1 + logistic_C1.0 + histogram_leaves7 + elo",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5583,
+        "log_loss": 0.687,
+        "brier": 0.4939
+      },
+      "production": {
+        "accuracy": 0.7025,
+        "log_loss": 0.5766,
+        "brier": 0.392
+      },
+      "best_candidate": {
+        "accuracy": 0.6986,
+        "log_loss": 0.5763,
+        "brier": 0.393
+      }
+    },
+    "selected": {
+      "features": "v3_features",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0039,
+      "accuracy_ci95": [
+        -0.0183,
+        0.0092
+      ],
+      "log_loss": -0.0002,
+      "log_loss_ci95": [
+        -0.0042,
+        0.004
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 76,
+        "accuracy": 0.8947,
+        "ci95": [
+          0.8058,
+          0.9457
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 229,
+        "accuracy": 0.8821,
+        "ci95": [
+          0.8339,
+          0.9177
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 763,
+        "accuracy": 0.7025,
+        "ci95": [
+          0.6691,
+          0.7338
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.6222,
+          "log_loss": 0.6652,
+          "brier": 0.4699
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5959,
+          "log_loss": 0.6697,
+          "brier": 0.4757
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6165,
+          "log_loss": 0.6641,
+          "brier": 0.4702
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.6278,
+          "log_loss": 0.6642,
+          "brier": 0.4695
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5977,
+          "log_loss": 0.6748,
+          "brier": 0.4792
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6053,
+          "log_loss": 0.6655,
+          "brier": 0.4715
+        }
+      }
+    ],
+    "live": {
+      "picks": 272,
+      "correct": 173,
+      "accuracy": 0.636,
+      "ci95": [
+        0.5773,
+        0.6909
+      ]
+    }
+  },
+  {
+    "sport": "basketball",
+    "competition": "wnba",
+    "games": {
+      "train": 610,
+      "validation": 133,
+      "test": 188
+    },
+    "test_start": "2026-07-11T02:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.01 + logistic_C1.0 + histogram_leaves15 + elo",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.6011,
+        "log_loss": 0.6799,
+        "brier": 0.4868
+      },
+      "production": {
+        "accuracy": 0.734,
+        "log_loss": 0.5577,
+        "brier": 0.3756
+      },
+      "best_candidate": {
+        "accuracy": 0.7074,
+        "log_loss": 0.559,
+        "brier": 0.376
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0266,
+      "accuracy_ci95": [
+        -0.0638,
+        0.0106
+      ],
+      "log_loss": 0.0013,
+      "log_loss_ci95": [
+        -0.0119,
+        0.0168
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 19,
+        "accuracy": 1.0,
+        "ci95": [
+          0.8318,
+          1.0
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 56,
+        "accuracy": 0.9464,
+        "ci95": [
+          0.8539,
+          0.9816
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 188,
+        "accuracy": 0.734,
+        "ci95": [
+          0.6667,
+          0.7921
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.6466,
+          "log_loss": 0.6482,
+          "brier": 0.4533
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6391,
+          "log_loss": 0.6654,
+          "brier": 0.4679
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6316,
+          "log_loss": 0.6462,
+          "brier": 0.4533
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.6692,
+          "log_loss": 0.6375,
+          "brier": 0.4447
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6165,
+          "log_loss": 0.6699,
+          "brier": 0.4692
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6241,
+          "log_loss": 0.6426,
+          "brier": 0.45
+        }
+      }
+    ],
+    "live": {
+      "picks": 4,
+      "correct": 2,
+      "accuracy": 0.5,
+      "ci95": [
+        0.15,
+        0.85
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "eng.1",
+    "games": {
+      "train": 4344,
+      "validation": 918,
+      "test": 1320
+    },
+    "test_start": "2023-05-06T14:00:00+00:00",
+    "production_feature_version": "utc_day_form_v2",
+    "production_model": "logistic_C0.01 + logistic_C1.0",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4348,
+        "log_loss": 1.0735,
+        "brier": 0.6498
+      },
+      "production": {
+        "accuracy": 0.5242,
+        "log_loss": 0.9906,
+        "brier": 0.5919
+      },
+      "best_candidate": {
+        "accuracy": 0.5235,
+        "log_loss": 0.9943,
+        "brier": 0.5941
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0008,
+      "accuracy_ci95": [
+        -0.0114,
+        0.0098
+      ],
+      "log_loss": 0.0036,
+      "log_loss_ci95": [
+        -0.0021,
+        0.0093
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 132,
+        "accuracy": 0.7727,
+        "ci95": [
+          0.6941,
+          0.8359
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 396,
+        "accuracy": 0.6515,
+        "ci95": [
+          0.6033,
+          0.6968
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1320,
+        "accuracy": 0.5242,
+        "ci95": [
+          0.4973,
+          0.5511
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.5468,
+          "log_loss": 0.9821,
+          "brier": 0.5817
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5327,
+          "log_loss": 0.9935,
+          "brier": 0.5878
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5338,
+          "log_loss": 0.9825,
+          "brier": 0.5817
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5414,
+          "log_loss": 0.9794,
+          "brier": 0.5805
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5316,
+          "log_loss": 0.9845,
+          "brier": 0.5826
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5468,
+          "log_loss": 0.9762,
+          "brier": 0.5783
+        }
+      }
+    ],
+    "live": {
+      "picks": 61,
+      "correct": 23,
+      "accuracy": 0.377,
+      "ci95": [
+        0.2661,
+        0.5025
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "esp.1",
+    "games": {
+      "train": 4257,
+      "validation": 898,
+      "test": 1296
+    },
+    "test_start": "2023-06-04T16:30:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.1",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4529,
+        "log_loss": 1.068,
+        "brier": 0.6454
+      },
+      "production": {
+        "accuracy": 0.5347,
+        "log_loss": 0.9833,
+        "brier": 0.5845
+      },
+      "best_candidate": {
+        "accuracy": 0.5309,
+        "log_loss": 0.978,
+        "brier": 0.5809
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0039,
+      "accuracy_ci95": [
+        -0.0116,
+        0.0039
+      ],
+      "log_loss": -0.0053,
+      "log_loss_ci95": [
+        -0.0092,
+        -0.0015
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 130,
+        "accuracy": 0.8154,
+        "ci95": [
+          0.74,
+          0.8727
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 389,
+        "accuracy": 0.7095,
+        "ci95": [
+          0.6625,
+          0.7524
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1296,
+        "accuracy": 0.5347,
+        "ci95": [
+          0.5075,
+          0.5617
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.5256,
+          "log_loss": 1.0007,
+          "brier": 0.5958
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5056,
+          "log_loss": 1.0163,
+          "brier": 0.6051
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.529,
+          "log_loss": 1.0034,
+          "brier": 0.5978
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5267,
+          "log_loss": 0.9996,
+          "brier": 0.5954
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5189,
+          "log_loss": 1.0214,
+          "brier": 0.6073
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5234,
+          "log_loss": 1.0052,
+          "brier": 0.5985
+        }
+      }
+    ],
+    "live": {
+      "picks": 60,
+      "correct": 31,
+      "accuracy": 0.5167,
+      "ci95": [
+        0.3931,
+        0.6383
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "ger.1",
+    "games": {
+      "train": 3406,
+      "validation": 722,
+      "test": 1033
+    },
+    "test_start": "2023-05-27T13:30:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.01 + logistic_C1.0",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4288,
+        "log_loss": 1.0757,
+        "brier": 0.6514
+      },
+      "production": {
+        "accuracy": 0.5169,
+        "log_loss": 0.9896,
+        "brier": 0.5903
+      },
+      "best_candidate": {
+        "accuracy": 0.5227,
+        "log_loss": 0.9867,
+        "brier": 0.5885
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0058,
+      "accuracy_ci95": [
+        -0.0039,
+        0.0155
+      ],
+      "log_loss": -0.003,
+      "log_loss_ci95": [
+        -0.0064,
+        0.0007
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 103,
+        "accuracy": 0.7767,
+        "ci95": [
+          0.6872,
+          0.8463
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 310,
+        "accuracy": 0.6903,
+        "ci95": [
+          0.6368,
+          0.7392
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1033,
+        "accuracy": 0.5169,
+        "ci95": [
+          0.4865,
+          0.5473
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.5166,
+          "log_loss": 1.004,
+          "brier": 0.5993
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4889,
+          "log_loss": 1.0335,
+          "brier": 0.6195
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5014,
+          "log_loss": 1.0122,
+          "brier": 0.6054
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.518,
+          "log_loss": 0.998,
+          "brier": 0.5955
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4903,
+          "log_loss": 1.0332,
+          "brier": 0.6183
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.4972,
+          "log_loss": 1.0087,
+          "brier": 0.6031
+        }
+      }
+    ],
+    "live": {
+      "picks": 49,
+      "correct": 28,
+      "accuracy": 0.5714,
+      "ci95": [
+        0.4327,
+        0.6998
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "ita.1",
+    "games": {
+      "train": 4243,
+      "validation": 896,
+      "test": 1290
+    },
+    "test_start": "2023-05-28T10:30:00+00:00",
+    "production_feature_version": "utc_day_form_v2",
+    "production_model": "logistic_C0.01 + logistic_C0.1 + logistic_C1.0 + boosting_depth3 + histogram_leaves7",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4093,
+        "log_loss": 1.0856,
+        "brier": 0.6581
+      },
+      "production": {
+        "accuracy": 0.5326,
+        "log_loss": 0.9756,
+        "brier": 0.5819
+      },
+      "best_candidate": {
+        "accuracy": 0.5357,
+        "log_loss": 0.9775,
+        "brier": 0.5826
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0031,
+      "accuracy_ci95": [
+        -0.0062,
+        0.0124
+      ],
+      "log_loss": 0.0019,
+      "log_loss_ci95": [
+        -0.0042,
+        0.008
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 129,
+        "accuracy": 0.7907,
+        "ci95": [
+          0.7126,
+          0.852
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 387,
+        "accuracy": 0.6667,
+        "ci95": [
+          0.6183,
+          0.7118
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1290,
+        "accuracy": 0.5326,
+        "ci95": [
+          0.5053,
+          0.5596
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": true,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.529,
+          "log_loss": 0.9826,
+          "brier": 0.5852
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5324,
+          "log_loss": 0.9819,
+          "brier": 0.5854
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5324,
+          "log_loss": 0.9769,
+          "brier": 0.5822
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5335,
+          "log_loss": 0.9798,
+          "brier": 0.5832
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5368,
+          "log_loss": 0.9738,
+          "brier": 0.5792
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5346,
+          "log_loss": 0.9715,
+          "brier": 0.5781
+        }
+      }
+    ],
+    "live": {
+      "picks": 69,
+      "correct": 41,
+      "accuracy": 0.5942,
+      "ci95": [
+        0.4764,
+        0.7021
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "fra.1",
+    "games": {
+      "train": 4002,
+      "validation": 852,
+      "test": 1218
+    },
+    "test_start": "2023-01-29T12:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.1 + logistic_C1.0 + boosting_depth2 + elo",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4392,
+        "log_loss": 1.0729,
+        "brier": 0.649
+      },
+      "production": {
+        "accuracy": 0.5172,
+        "log_loss": 1.0067,
+        "brier": 0.6019
+      },
+      "best_candidate": {
+        "accuracy": 0.5222,
+        "log_loss": 1.006,
+        "brier": 0.6008
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0049,
+      "accuracy_ci95": [
+        -0.0049,
+        0.014
+      ],
+      "log_loss": -0.0008,
+      "log_loss_ci95": [
+        -0.0062,
+        0.0049
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 122,
+        "accuracy": 0.7295,
+        "ci95": [
+          0.6446,
+          0.8004
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 365,
+        "accuracy": 0.6493,
+        "ci95": [
+          0.599,
+          0.6965
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1218,
+        "accuracy": 0.5172,
+        "ci95": [
+          0.4892,
+          0.5452
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.493,
+          "log_loss": 1.0254,
+          "brier": 0.6111
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4566,
+          "log_loss": 1.051,
+          "brier": 0.6265
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.4812,
+          "log_loss": 1.0324,
+          "brier": 0.6155
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.4906,
+          "log_loss": 1.0244,
+          "brier": 0.6104
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4613,
+          "log_loss": 1.0434,
+          "brier": 0.6211
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.4836,
+          "log_loss": 1.0282,
+          "brier": 0.6123
+        }
+      }
+    ],
+    "live": {
+      "picks": 56,
+      "correct": 29,
+      "accuracy": 0.5179,
+      "ci95": [
+        0.3901,
+        0.6433
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "uefa.champions",
+    "games": {
+      "train": 2071,
+      "validation": 441,
+      "test": 630
+    },
+    "test_start": "2022-11-02T17:45:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.1 + logistic_C1.0 + boosting_depth2",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5063,
+        "log_loss": 1.0056,
+        "brier": 0.6077
+      },
+      "production": {
+        "accuracy": 0.6159,
+        "log_loss": 0.8962,
+        "brier": 0.5233
+      },
+      "best_candidate": {
+        "accuracy": 0.6143,
+        "log_loss": 0.8969,
+        "brier": 0.5219
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0016,
+      "accuracy_ci95": [
+        -0.0206,
+        0.0159
+      ],
+      "log_loss": 0.0007,
+      "log_loss_ci95": [
+        -0.0138,
+        0.015
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 63,
+        "accuracy": 0.8571,
+        "ci95": [
+          0.7503,
+          0.923
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 189,
+        "accuracy": 0.7937,
+        "ci95": [
+          0.7304,
+          0.8452
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 630,
+        "accuracy": 0.6159,
+        "ci95": [
+          0.5773,
+          0.653
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.5918,
+          "log_loss": 0.923,
+          "brier": 0.5429
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5714,
+          "log_loss": 0.9629,
+          "brier": 0.5634
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5918,
+          "log_loss": 0.9327,
+          "brier": 0.5475
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5986,
+          "log_loss": 0.9137,
+          "brier": 0.536
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5964,
+          "log_loss": 0.9584,
+          "brier": 0.556
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6077,
+          "log_loss": 0.9248,
+          "brier": 0.5401
+        }
+      }
+    ],
+    "live": {
+      "picks": 45,
+      "correct": 25,
+      "accuracy": 0.5556,
+      "ci95": [
+        0.4118,
+        0.6906
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "uefa.europa",
+    "games": {
+      "train": 3907,
+      "validation": 864,
+      "test": 1195
+    },
+    "test_start": "2019-11-28T15:50:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C1.0 + boosting_depth2 + boosting_depth3 + histogram_leaves7",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4644,
+        "log_loss": 1.0509,
+        "brier": 0.635
+      },
+      "production": {
+        "accuracy": 0.5264,
+        "log_loss": 1.0122,
+        "brier": 0.6043
+      },
+      "best_candidate": {
+        "accuracy": 0.5372,
+        "log_loss": 0.9943,
+        "brier": 0.5913
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0109,
+      "accuracy_ci95": [
+        -0.0075,
+        0.0285
+      ],
+      "log_loss": -0.0179,
+      "log_loss_ci95": [
+        -0.0268,
+        -0.0083
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 120,
+        "accuracy": 0.7083,
+        "ci95": [
+          0.6216,
+          0.7822
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 358,
+        "accuracy": 0.6173,
+        "ci95": [
+          0.566,
+          0.6662
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1195,
+        "accuracy": 0.5264,
+        "ci95": [
+          0.498,
+          0.5545
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.5602,
+          "log_loss": 0.9406,
+          "brier": 0.5562
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.566,
+          "log_loss": 0.9474,
+          "brier": 0.5605
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.566,
+          "log_loss": 0.9376,
+          "brier": 0.5539
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.5729,
+          "log_loss": 0.9216,
+          "brier": 0.542
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5671,
+          "log_loss": 0.9292,
+          "brier": 0.5474
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5741,
+          "log_loss": 0.9188,
+          "brier": 0.5398
+        }
+      }
+    ],
+    "live": {
+      "picks": 54,
+      "correct": 25,
+      "accuracy": 0.463,
+      "ci95": [
+        0.3369,
+        0.5939
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "uefa.europa.conf",
+    "games": {
+      "train": 513,
+      "validation": 117,
+      "test": 171
+    },
+    "test_start": "2025-11-27T17:45:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.01",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5263,
+        "log_loss": 1.0206,
+        "brier": 0.6132
+      },
+      "production": {
+        "accuracy": 0.5205,
+        "log_loss": 0.9857,
+        "brier": 0.5881
+      },
+      "best_candidate": {
+        "accuracy": 0.5322,
+        "log_loss": 0.9884,
+        "brier": 0.5896
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0117,
+      "accuracy_ci95": [
+        -0.0175,
+        0.0409
+      ],
+      "log_loss": 0.0027,
+      "log_loss_ci95": [
+        -0.0074,
+        0.0127
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 17,
+        "accuracy": 0.7059,
+        "ci95": [
+          0.4687,
+          0.8672
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 51,
+        "accuracy": 0.6667,
+        "ci95": [
+          0.5297,
+          0.7803
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 171,
+        "accuracy": 0.5205,
+        "ci95": [
+          0.446,
+          0.5941
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": true,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.4615,
+          "log_loss": 1.0533,
+          "brier": 0.6336
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.359,
+          "log_loss": 1.2012,
+          "brier": 0.7144
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.453,
+          "log_loss": 1.0944,
+          "brier": 0.6614
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.453,
+          "log_loss": 1.0508,
+          "brier": 0.6318
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.3932,
+          "log_loss": 1.2237,
+          "brier": 0.7348
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.453,
+          "log_loss": 1.1023,
+          "brier": 0.6693
+        }
+      }
+    ],
+    "live": {
+      "picks": 54,
+      "correct": 24,
+      "accuracy": 0.4444,
+      "ci95": [
+        0.32,
+        0.5762
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "uefa.nations",
+    "games": {
+      "train": 536,
+      "validation": 118,
+      "test": 164
+    },
+    "test_start": "2025-06-04T19:10:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.01 + logistic_C0.1 + boosting_depth2",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4207,
+        "log_loss": 1.0748,
+        "brier": 0.6511
+      },
+      "production": {
+        "accuracy": 0.4939,
+        "log_loss": 1.0077,
+        "brier": 0.6036
+      },
+      "best_candidate": {
+        "accuracy": 0.4878,
+        "log_loss": 1.0266,
+        "brier": 0.6166
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": -0.0061,
+      "accuracy_ci95": [
+        -0.0305,
+        0.0183
+      ],
+      "log_loss": 0.0188,
+      "log_loss_ci95": [
+        0.004,
+        0.0341
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 16,
+        "accuracy": 0.875,
+        "ci95": [
+          0.6398,
+          0.965
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 49,
+        "accuracy": 0.6531,
+        "ci95": [
+          0.5131,
+          0.7708
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 164,
+        "accuracy": 0.4939,
+        "ci95": [
+          0.4184,
+          0.5697
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": false,
+      "accuracy_not_worse": false,
+      "log_loss_better": false
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.4915,
+          "log_loss": 1.0396,
+          "brier": 0.6232
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4322,
+          "log_loss": 1.1424,
+          "brier": 0.6733
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5169,
+          "log_loss": 1.058,
+          "brier": 0.6329
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5,
+          "log_loss": 1.0307,
+          "brier": 0.6171
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.4661,
+          "log_loss": 1.1619,
+          "brier": 0.6851
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5085,
+          "log_loss": 1.059,
+          "brier": 0.6335
+        }
+      }
+    ],
+    "live": {
+      "picks": 44,
+      "correct": 26,
+      "accuracy": 0.5909,
+      "ci95": [
+        0.4441,
+        0.7231
+      ]
+    }
+  },
+  {
+    "sport": "football",
+    "competition": "fifa.friendly",
+    "games": {
+      "train": 3064,
+      "validation": 649,
+      "test": 934
+    },
+    "test_start": "2024-01-06T13:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C1.0 + boosting_depth2",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.4957,
+        "log_loss": 1.0436,
+        "brier": 0.6277
+      },
+      "production": {
+        "accuracy": 0.5332,
+        "log_loss": 0.9891,
+        "brier": 0.5888
+      },
+      "best_candidate": {
+        "accuracy": 0.546,
+        "log_loss": 0.9567,
+        "brier": 0.5676
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "logistic_C0.01"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0128,
+      "accuracy_ci95": [
+        -0.0043,
+        0.031
+      ],
+      "log_loss": -0.0324,
+      "log_loss_ci95": [
+        -0.0446,
+        -0.0202
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 93,
+        "accuracy": 0.7204,
+        "ci95": [
+          0.6219,
+          0.8015
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 280,
+        "accuracy": 0.7071,
+        "ci95": [
+          0.6513,
+          0.7574
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 934,
+        "accuracy": 0.5332,
+        "ci95": [
+          0.5011,
+          0.565
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.5424,
+          "log_loss": 0.9643,
+          "brier": 0.5724
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5331,
+          "log_loss": 0.9931,
+          "brier": 0.5904
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5439,
+          "log_loss": 0.9724,
+          "brier": 0.5779
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.567,
+          "log_loss": 0.9382,
+          "brier": 0.5556
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.5455,
+          "log_loss": 0.9623,
+          "brier": 0.5712
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.5716,
+          "log_loss": 0.9442,
+          "brier": 0.5596
+        }
+      }
+    ],
+    "live": {
+      "picks": 37,
+      "correct": 25,
+      "accuracy": 0.6757,
+      "ci95": [
+        0.5146,
+        0.8037
+      ]
+    }
+  },
+  {
+    "sport": "tennis",
+    "competition": "atp",
+    "games": {
+      "train": 5100,
+      "validation": 1067,
+      "test": 1566
+    },
+    "test_start": "2026-06-29T10:05:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C1.0",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5211,
+        "log_loss": 0.6927,
+        "brier": 0.4995
+      },
+      "production": {
+        "accuracy": 0.6456,
+        "log_loss": 0.6374,
+        "brier": 0.4461
+      },
+      "best_candidate": {
+        "accuracy": 0.6456,
+        "log_loss": 0.6348,
+        "brier": 0.4438
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "hgb"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0,
+      "accuracy_ci95": [
+        -0.0134,
+        0.0128
+      ],
+      "log_loss": -0.0026,
+      "log_loss_ci95": [
+        -0.0089,
+        0.0038
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 157,
+        "accuracy": 0.7962,
+        "ci95": [
+          0.7264,
+          0.8518
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 470,
+        "accuracy": 0.7426,
+        "ci95": [
+          0.7012,
+          0.78
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 1566,
+        "accuracy": 0.6456,
+        "ci95": [
+          0.6216,
+          0.6689
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.6289,
+          "log_loss": 0.6397,
+          "brier": 0.4488
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6242,
+          "log_loss": 0.6437,
+          "brier": 0.4526
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.627,
+          "log_loss": 0.6404,
+          "brier": 0.4495
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.6214,
+          "log_loss": 0.6434,
+          "brier": 0.4516
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6289,
+          "log_loss": 0.6391,
+          "brier": 0.4483
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6214,
+          "log_loss": 0.6391,
+          "brier": 0.4483
+        }
+      }
+    ],
+    "live": {
+      "picks": 270,
+      "correct": 144,
+      "accuracy": 0.5333,
+      "ci95": [
+        0.4738,
+        0.592
+      ]
+    }
+  },
+  {
+    "sport": "tennis",
+    "competition": "wta",
+    "games": {
+      "train": 8076,
+      "validation": 1757,
+      "test": 2462
+    },
+    "test_start": "2026-07-23T09:05:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C0.1 + logistic_C1.0 + histogram_leaves15",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5102,
+        "log_loss": 0.6929,
+        "brier": 0.4998
+      },
+      "production": {
+        "accuracy": 0.634,
+        "log_loss": 0.6291,
+        "brier": 0.4398
+      },
+      "best_candidate": {
+        "accuracy": 0.647,
+        "log_loss": 0.6236,
+        "brier": 0.4344
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.013,
+      "accuracy_ci95": [
+        0.0012,
+        0.0244
+      ],
+      "log_loss": -0.0054,
+      "log_loss_ci95": [
+        -0.0092,
+        -0.0017
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 246,
+        "accuracy": 0.8293,
+        "ci95": [
+          0.7773,
+          0.8711
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 739,
+        "accuracy": 0.7835,
+        "ci95": [
+          0.7524,
+          0.8117
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 2462,
+        "accuracy": 0.634,
+        "ci95": [
+          0.6148,
+          0.6528
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.6511,
+          "log_loss": 0.6288,
+          "brier": 0.4383
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6471,
+          "log_loss": 0.6305,
+          "brier": 0.4403
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6477,
+          "log_loss": 0.6289,
+          "brier": 0.4386
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.646,
+          "log_loss": 0.6264,
+          "brier": 0.4367
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.6448,
+          "log_loss": 0.6262,
+          "brier": 0.4364
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.6397,
+          "log_loss": 0.6253,
+          "brier": 0.4357
+        }
+      }
+    ],
+    "live": {
+      "picks": 509,
+      "correct": 272,
+      "accuracy": 0.5344,
+      "ci95": [
+        0.491,
+        0.5773
+      ]
+    }
+  },
+  {
+    "sport": "volleyball",
+    "competition": "womens-college-volleyball",
+    "games": {
+      "train": 6673,
+      "validation": 1417,
+      "test": 2038
+    },
+    "test_start": "2026-10-15T20:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C1.0",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5707,
+        "log_loss": 0.6832,
+        "brier": 0.4901
+      },
+      "production": {
+        "accuracy": 0.7483,
+        "log_loss": 0.4901,
+        "brier": 0.3251
+      },
+      "best_candidate": {
+        "accuracy": 0.7733,
+        "log_loss": 0.4796,
+        "brier": 0.316
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.025,
+      "accuracy_ci95": [
+        0.0142,
+        0.0358
+      ],
+      "log_loss": -0.0104,
+      "log_loss_ci95": [
+        -0.0179,
+        -0.0036
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 204,
+        "accuracy": 0.9804,
+        "ci95": [
+          0.9507,
+          0.9923
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 611,
+        "accuracy": 0.9296,
+        "ci95": [
+          0.9065,
+          0.9473
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 2038,
+        "accuracy": 0.7483,
+        "ci95": [
+          0.729,
+          0.7666
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.7332,
+          "log_loss": 0.5389,
+          "brier": 0.3618
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.729,
+          "log_loss": 0.5539,
+          "brier": 0.3742
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.7403,
+          "log_loss": 0.5447,
+          "brier": 0.3666
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.01",
+        "validation": {
+          "accuracy": 0.7466,
+          "log_loss": 0.5212,
+          "brier": 0.3476
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.7544,
+          "log_loss": 0.5188,
+          "brier": 0.3454
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.7551,
+          "log_loss": 0.5181,
+          "brier": 0.345
+        }
+      }
+    ],
+    "live": {
+      "picks": 1641,
+      "correct": 1194,
+      "accuracy": 0.7276,
+      "ci95": [
+        0.7056,
+        0.7486
+      ]
+    }
+  },
+  {
+    "sport": "volleyball",
+    "competition": "mens-college-volleyball",
+    "games": {
+      "train": 1255,
+      "validation": 265,
+      "test": 384
+    },
+    "test_start": "2026-03-14T01:00:00+00:00",
+    "production_feature_version": "sport_context_v3",
+    "production_model": "logistic_C1.0",
+    "test": {
+      "always_most_common": {
+        "accuracy": 0.5833,
+        "log_loss": 0.6835,
+        "brier": 0.4902
+      },
+      "production": {
+        "accuracy": 0.763,
+        "log_loss": 0.4649,
+        "brier": 0.3051
+      },
+      "best_candidate": {
+        "accuracy": 0.7786,
+        "log_loss": 0.4592,
+        "brier": 0.3004
+      }
+    },
+    "selected": {
+      "features": "v3_plus_extra",
+      "model": "ensemble"
+    },
+    "paired_best_minus_production": {
+      "accuracy": 0.0156,
+      "accuracy_ci95": [
+        -0.0052,
+        0.0365
+      ],
+      "log_loss": -0.0057,
+      "log_loss_ci95": [
+        -0.0208,
+        0.0085
+      ]
+    },
+    "confidence_top_k_production": [
+      {
+        "top_percent": 10,
+        "games": 38,
+        "accuracy": 0.9737,
+        "ci95": [
+          0.865,
+          0.9953
+        ]
+      },
+      {
+        "top_percent": 30,
+        "games": 115,
+        "accuracy": 0.9565,
+        "ci95": [
+          0.9022,
+          0.9813
+        ]
+      },
+      {
+        "top_percent": 100,
+        "games": 384,
+        "accuracy": 0.763,
+        "ci95": [
+          0.718,
+          0.8028
+        ]
+      }
+    ],
+    "promotion": {
+      "promote": true,
+      "accuracy_not_worse": true,
+      "log_loss_better": true
+    },
+    "selection_validation": [
+      {
+        "features": "v3_features",
+        "model": "logistic_C1.0",
+        "validation": {
+          "accuracy": 0.7509,
+          "log_loss": 0.486,
+          "brier": 0.3225
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.7811,
+          "log_loss": 0.4936,
+          "brier": 0.3268
+        }
+      },
+      {
+        "features": "v3_features",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.7698,
+          "log_loss": 0.4866,
+          "brier": 0.3214
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "logistic_C0.1",
+        "validation": {
+          "accuracy": 0.7547,
+          "log_loss": 0.4669,
+          "brier": 0.3074
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "hgb",
+        "validation": {
+          "accuracy": 0.7736,
+          "log_loss": 0.4713,
+          "brier": 0.3116
+        }
+      },
+      {
+        "features": "v3_plus_extra",
+        "model": "ensemble",
+        "validation": {
+          "accuracy": 0.7623,
+          "log_loss": 0.4655,
+          "brier": 0.3063
+        }
+      }
+    ],
+    "live": {
+      "picks": 0,
+      "correct": 0,
+      "accuracy": null,
+      "ci95": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "sport": "rugby",
+    "competition": "289234",
+    "skipped": "only 771 completed matches",
+    "live": {
+      "picks": 4,
+      "correct": 1,
+      "accuracy": 0.25,
+      "ci95": [
+        0.0456,
+        0.6994
+      ]
+    }
+  }
+]

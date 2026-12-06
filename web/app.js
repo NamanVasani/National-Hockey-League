@@ -791,6 +791,10 @@ function renderConfidentPicks(confident) {
   card.replaceChildren(
     node('div', 'chart-heading', ''), value,
     node('p', 'chart-caption', `Settled picks where the model gave the picked team ${share}% or more before the game. Part of the overall record above, not a separate model.`));
+  if (typeof confident.coverage === 'number' && confident.settled) {
+    // Honest coverage: how many of all settled picks reach the confident threshold.
+    card.append(node('p', 'chart-caption', `Covers ${percent(confident.coverage)} of settled picks (${confident.scored} of ${confident.settled}). Held-out 2025-26 test: picks at ${share}%+ were about 61% right on roughly 30% of games.`));
+  }
   card.firstChild.append(node('h3', '', `Confident picks (${share}%+)`));
 }
 

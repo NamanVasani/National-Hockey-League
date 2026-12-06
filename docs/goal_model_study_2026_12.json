@@ -1,0 +1,203 @@
+{
+  "games": {
+    "train": 16457,
+    "validation": 1307,
+    "test": 1307
+  },
+  "selection_validation": {
+    "league_average": {
+      "alpha": 1.0,
+      "validation": {
+        "exact_score_hit": 0.0145,
+        "total_goals_mae": 1.8621,
+        "over_under_5_5_accuracy": 0.5363,
+        "score_log_loss": 3.8942,
+        "over_5_5_calibration": [
+          {
+            "b": "(0.5, 0.6]",
+            "games": 1307,
+            "predicted": 0.52,
+            "actual": 0.536
+          }
+        ]
+      }
+    },
+    "team_strength": {
+      "alpha": 0.0001,
+      "validation": {
+        "exact_score_hit": 0.0528,
+        "total_goals_mae": 1.8722,
+        "over_under_5_5_accuracy": 0.5302,
+        "score_log_loss": 3.8747,
+        "over_5_5_calibration": [
+          {
+            "b": "(0.0, 0.4]",
+            "games": 1,
+            "predicted": 0.387,
+            "actual": 1.0
+          },
+          {
+            "b": "(0.4, 0.5]",
+            "games": 119,
+            "predicted": 0.48,
+            "actual": 0.529
+          },
+          {
+            "b": "(0.5, 0.6]",
+            "games": 914,
+            "predicted": 0.551,
+            "actual": 0.53
+          },
+          {
+            "b": "(0.6, 1.0]",
+            "games": 273,
+            "predicted": 0.63,
+            "actual": 0.56
+          }
+        ]
+      }
+    },
+    "team_strength_plus": {
+      "alpha": 0.0001,
+      "validation": {
+        "exact_score_hit": 0.0444,
+        "total_goals_mae": 1.8677,
+        "over_under_5_5_accuracy": 0.5096,
+        "score_log_loss": 3.8857,
+        "over_5_5_calibration": [
+          {
+            "b": "(0.0, 0.4]",
+            "games": 73,
+            "predicted": 0.384,
+            "actual": 0.411
+          },
+          {
+            "b": "(0.4, 0.5]",
+            "games": 868,
+            "predicted": 0.457,
+            "actual": 0.528
+          },
+          {
+            "b": "(0.5, 0.6]",
+            "games": 350,
+            "predicted": 0.53,
+            "actual": 0.583
+          },
+          {
+            "b": "(0.6, 1.0]",
+            "games": 16,
+            "predicted": 0.617,
+            "actual": 0.562
+          }
+        ]
+      }
+    }
+  },
+  "dispersion": {
+    "mean": 2.904,
+    "variance": 2.85,
+    "note": "variance ~ mean means Poisson is adequate; negative binomial adds little"
+  },
+  "selected": "team_strength",
+  "test": {
+    "league_average": {
+      "exact_score_hit": 0.0551,
+      "total_goals_mae": 1.8457,
+      "over_under_5_5_accuracy": 0.5746,
+      "score_log_loss": 3.879,
+      "over_5_5_calibration": [
+        {
+          "b": "(0.5, 0.6]",
+          "games": 1307,
+          "predicted": 0.523,
+          "actual": 0.575
+        }
+      ]
+    },
+    "team_strength": {
+      "exact_score_hit": 0.0459,
+      "total_goals_mae": 1.838,
+      "over_under_5_5_accuracy": 0.5677,
+      "score_log_loss": 3.8585,
+      "over_5_5_calibration": [
+        {
+          "b": "(0.4, 0.5]",
+          "games": 45,
+          "predicted": 0.48,
+          "actual": 0.6
+        },
+        {
+          "b": "(0.5, 0.6]",
+          "games": 866,
+          "predicted": 0.558,
+          "actual": 0.567
+        },
+        {
+          "b": "(0.6, 1.0]",
+          "games": 396,
+          "predicted": 0.628,
+          "actual": 0.588
+        }
+      ]
+    },
+    "team_strength_negative_binomial": {
+      "exact_score_hit": 0.0459,
+      "total_goals_mae": 1.838,
+      "over_under_5_5_accuracy": 0.5677,
+      "score_log_loss": 3.8585,
+      "over_5_5_calibration": [
+        {
+          "b": "(0.4, 0.5]",
+          "games": 45,
+          "predicted": 0.48,
+          "actual": 0.6
+        },
+        {
+          "b": "(0.5, 0.6]",
+          "games": 866,
+          "predicted": 0.558,
+          "actual": 0.567
+        },
+        {
+          "b": "(0.6, 1.0]",
+          "games": 396,
+          "predicted": 0.628,
+          "actual": 0.588
+        }
+      ]
+    }
+  },
+  "live_score_ledger_all_sports": {
+    "nhl": {
+      "picks": 66,
+      "exact_score_hit": 0.0152,
+      "both_within_tolerance": 0.303,
+      "total_mae": 1.936
+    },
+    "football": {
+      "picks": 325,
+      "exact_score_hit": 0.1015,
+      "both_within_tolerance": 0.5908,
+      "total_mae": 1.434
+    },
+    "basketball": {
+      "picks": 244,
+      "exact_score_hit": 0.0,
+      "both_within_tolerance": 0.3648,
+      "total_mae": 16.057
+    },
+    "tennis": {
+      "picks": 170,
+      "exact_score_hit": 0.0941,
+      "both_within_tolerance": 0.9588,
+      "total_mae": 0.451
+    },
+    "volleyball": {
+      "picks": 1217,
+      "exact_score_hit": 0.2046,
+      "both_within_tolerance": 0.7962,
+      "total_mae": 0.645
+    }
+  },
+  "note": "The production NHL score model was evaluated by its own sequential protocol on games from 2021-12-31 (exact-match 7.3%, total MAE 1.99, constant-score baseline 6.7% / 2.00); it was not refit on this split, so no paired comparison and no promotion is claimed."
+}
