@@ -363,6 +363,19 @@ def future_forecast_state(target_date, today_games, learned_game_ids, today=None
             else 'ready')
 
 
+FEED_UNAVAILABLE_MESSAGE = ('Live NHL data is temporarily unavailable from the official NHL feed. '
+                            'Saved predictions are unchanged and the app retries automatically.')
+
+
+def friendly_feed_error(error):
+    """Replace raw provider download errors (URLs, HTTP codes) with a clear in-app message."""
+    text = str(error)
+    if text.startswith(('Could not download ', 'NHL API returned', 'Unexpected NHL API', 'NHL API response exceeded')):
+        logging.getLogger(__name__).warning('NHL feed unavailable: %s', text)
+        return FEED_UNAVAILABLE_MESSAGE
+    return text
+
+
 class Predictor:
     def __init__(self, data_dir, model_path):
         data_dir = local_path(data_dir, 'Data directory')
@@ -1882,7 +1895,7 @@ class AppHandler(BaseHTTPRequestHandler):
             else:
                 self._json(404, {'error': 'Not found.'})
         except (RuntimeError, ValueError) as exc:
-            self._json(400, {'error': str(exc)})
+            self._json(400, {'error': friendly_feed_error(exc)})
 
     def do_POST(self):
         if not self._request_allowed():

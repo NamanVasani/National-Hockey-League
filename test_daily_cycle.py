@@ -322,8 +322,10 @@ def check_wsgi_accounts_and_social_callbacks():
                     'GOOGLE_REDIRECT_URI': 'https://iceedge.example/api/auth/google/callback',
                     'APPLE_CLIENT_ID': 'apple-test', 'APPLE_CLIENT_SECRET': 'test-secret',
                     'APPLE_REDIRECT_URI': 'https://iceedge.example/api/auth/apple/callback'}):
+                # Localhost requests keep their own base URL, so OAuth checks use the public host.
+                PUBLIC_HOST = 'iceedge.example'
                 for provider in ('google', 'apple'):
-                    redirect = request('GET', f'/api/auth/{provider}')
+                    redirect = request('GET', f'/api/auth/{provider}', host=PUBLIC_HOST)
                     location = next(value for name, value in redirect.response_headers if name == 'Location')
                     query = parse_qs(urlparse(location).query)
                     assert query.get('prompt') == ['select_account'] if provider == 'google' else query.get('response_mode') == ['form_post']
@@ -332,16 +334,16 @@ def check_wsgi_accounts_and_social_callbacks():
                     params = urlencode({'state': query['state'][0], 'code': 'provider-test-code'})
                     with patch.object(auth, 'verified_profile', return_value={
                             'email': f'{provider}@example.test', 'subject': 'provider-test-id'}) as verified:
-                        response = (request('GET', callback + '?' + params, cookie=state_cookie)
+                        response = (request('GET', callback + '?' + params, cookie=state_cookie, host=PUBLIC_HOST)
                                     if provider == 'google' else
                                     request('POST', callback, params.encode(), cookie=state_cookie,
-                                            content_type='application/x-www-form-urlencoded'))
+                                            content_type='application/x-www-form-urlencoded', host=PUBLIC_HOST))
                         assert response.status.startswith('303')
                         assert ('Location', '/') in response.response_headers
                         assert verified.call_args.args[0] == provider
                         assert any('ie_session=' in value and 'Secure' in value
                                    for name, value in response.response_headers if name == 'Set-Cookie')
-                assert ('Location', '/') not in request('GET', '/api/auth/google/callback?state=wrong&code=x').response_headers
+                assert ('Location', '/') not in request('GET', '/api/auth/google/callback?state=wrong&code=x', host=PUBLIC_HOST).response_headers
             live_pick = {'game_date': '2026-10-06', 'away': 'DET', 'home': 'WPG',
                          'away_name': 'Detroit', 'home_name': 'Winnipeg', 'winner': 'WPG',
                          'winner_name': 'Winnipeg', 'home_probability': .6}

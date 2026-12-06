@@ -1,0 +1,123 @@
+{
+  "protocol": "train < 20242025, select on 20242025, test once on 20252026",
+  "games": {
+    "train": 16465,
+    "validation": 1309,
+    "test": 1309
+  },
+  "baselines_test": {
+    "home_always": {
+      "accuracy": 0.5218
+    },
+    "home_win_rate": {
+      "accuracy": 0.5218,
+      "log_loss": 0.6931,
+      "brier": 0.25,
+      "roc_auc": 0.5
+    },
+    "elo_only": {
+      "accuracy": 0.5271,
+      "log_loss": 0.7001,
+      "brier": 0.2528,
+      "roc_auc": 0.5446
+    }
+  },
+  "production_ensemble_test_reference": {
+    "accuracy": 0.55,
+    "log_loss": 0.6895,
+    "brier": 0.2481,
+    "roc_auc": 0.5575,
+    "source": "live release 20261206T074144 bundle test_metrics (same test season)"
+  },
+  "decision": "NOT SHIPPED: new features improve log loss/Brier/AUC but lower accuracy vs production; the promotion policy requires no accuracy regression.",
+  "selection_on_validation": [
+    {
+      "features": "production_features",
+      "model": "logistic_C0.1",
+      "validation": {
+        "accuracy": 0.5943,
+        "log_loss": 0.6651,
+        "brier": 0.2364,
+        "roc_auc": 0.6145
+      }
+    },
+    {
+      "features": "production_features",
+      "model": "logistic_C0.01",
+      "validation": {
+        "accuracy": 0.5936,
+        "log_loss": 0.6653,
+        "brier": 0.2365,
+        "roc_auc": 0.6145
+      }
+    },
+    {
+      "features": "production_features",
+      "model": "hist_gradient_boosting",
+      "validation": {
+        "accuracy": 0.5737,
+        "log_loss": 0.6716,
+        "brier": 0.2396,
+        "roc_auc": 0.6009
+      }
+    },
+    {
+      "features": "production_plus_new",
+      "model": "logistic_C0.1",
+      "validation": {
+        "accuracy": 0.589,
+        "log_loss": 0.66,
+        "brier": 0.2341,
+        "roc_auc": 0.6273
+      }
+    },
+    {
+      "features": "production_plus_new",
+      "model": "logistic_C0.01",
+      "validation": {
+        "accuracy": 0.5875,
+        "log_loss": 0.6598,
+        "brier": 0.234,
+        "roc_auc": 0.6277
+      }
+    },
+    {
+      "features": "production_plus_new",
+      "model": "hist_gradient_boosting",
+      "validation": {
+        "accuracy": 0.5844,
+        "log_loss": 0.6709,
+        "brier": 0.2392,
+        "roc_auc": 0.6036
+      }
+    }
+  ],
+  "test": {
+    "production_features": {
+      "model": "logistic_C0.1",
+      "accuracy": 0.5462,
+      "log_loss": 0.6899,
+      "brier": 0.2483,
+      "roc_auc": 0.5557
+    },
+    "production_plus_new": {
+      "model": "logistic_C0.01",
+      "accuracy": 0.5416,
+      "log_loss": 0.6868,
+      "brier": 0.2469,
+      "roc_auc": 0.5675
+    }
+  },
+  "new_features": [
+    "diff_roll_goal_diff",
+    "diff_ewm_goal_diff",
+    "diff_roll_shot_diff",
+    "diff_ewm_shot_diff",
+    "diff_season_goal_diff",
+    "diff_back_to_back",
+    "diff_venue_win_pct",
+    "home_back_to_back",
+    "away_back_to_back",
+    "diff_margin_elo"
+  ]
+}

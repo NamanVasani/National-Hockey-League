@@ -8,7 +8,8 @@ import tempfile
 from http.client import HTTPException
 from datetime import date, datetime, timezone
 from pathlib import Path
-from urllib.error import URLError
+import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -111,19 +112,32 @@ def _complete_capped_report(url, payload, timeout):
     return {**payload, 'data': collected}
 
 
+# Short, bounded retries for temporary provider failures (rate limit / 5xx). Client errors such as
+# HTTP 400 are never retried because the same request will fail again.
+TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
+TRANSIENT_RETRY_DELAYS = (0.5, 1.5)
+
+
 def _fetch_json_once(url, timeout=30):
     validate_api_url(url)
     request = Request(url, headers={'Accept': 'application/json', 'User-Agent': 'nhl-prediction/1.0'})
-    try:
-        with build_opener(SafeRedirectHandler()).open(request, timeout=timeout) as response:
-            if response.status != 200:
-                raise RuntimeError(f'NHL API returned HTTP {response.status}')
-            content_type = response.headers.get_content_type()
-            if content_type != 'application/json':
-                raise RuntimeError(f'Unexpected NHL API content type: {content_type}')
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except (URLError, OSError, HTTPException) as exc:
-        raise RuntimeError(f'Could not download {url}: {exc}') from exc
+    for attempt in range(len(TRANSIENT_RETRY_DELAYS) + 1):
+        try:
+            with build_opener(SafeRedirectHandler()).open(request, timeout=timeout) as response:
+                if response.status != 200:
+                    raise RuntimeError(f'NHL API returned HTTP {response.status}')
+                content_type = response.headers.get_content_type()
+                if content_type != 'application/json':
+                    raise RuntimeError(f'Unexpected NHL API content type: {content_type}')
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+            break
+        except HTTPError as exc:
+            if exc.code in TRANSIENT_HTTP_CODES and attempt < len(TRANSIENT_RETRY_DELAYS):
+                time.sleep(TRANSIENT_RETRY_DELAYS[attempt])
+                continue
+            raise RuntimeError(f'Could not download {url}: {exc}') from exc
+        except (URLError, OSError, HTTPException) as exc:
+            raise RuntimeError(f'Could not download {url}: {exc}') from exc
     if len(raw) > MAX_RESPONSE_BYTES:
         raise RuntimeError(f'NHL API response exceeded {MAX_RESPONSE_BYTES:,} bytes')
     try:
@@ -216,9 +230,87 @@ def fetch_scores(game_date, timeout=30, *, regular_season_only=True):
     return [game for game in games if game['gameType'] == 2] if regular_season_only else games
 
 
+# api-web.nhle.com gameState -> statistics-API gameStateId (verified against both feeds, Dec 2026).
+WEB_GAME_STATE_IDS = {'FUT': 1, 'PRE': 2, 'LIVE': 3, 'CRIT': 4, 'FINAL': 6, 'OFF': 7}
+
+
+def _is_rejected_filter(error):
+    cause = getattr(error, '__cause__', None)
+    return isinstance(cause, HTTPError) and cause.code == 400
+
+
 def fetch_season_games(season, timeout=30):
-    """Return the full official season registry, including all clubs and game types."""
+    """Return the full official season registry, including all clubs and game types.
+
+    The statistics API ``/game`` endpoint started rejecting the ``season=`` filter with
+    HTTP 400 ("Invalid filter") in late 2026. When that happens, the same registry rows are
+    rebuilt from the per-club season schedules on api-web.nhle.com.
+    """
     season = validate_season(season)
+    try:
+        return _fetch_season_games_stats(season, timeout)
+    except RuntimeError as error:
+        if not _is_rejected_filter(error):
+            raise
+    return fetch_season_games_from_club_schedules(season, timeout)
+
+
+def season_team_abbreviations(season, timeout=30):
+    """Club abbreviations for a season: current standings, else the legacy team list."""
+    try:
+        rows = fetch_standings(timeout)
+        teams = sorted({(row.get('teamAbbrev') or {}).get('default') for row in rows} - {None})
+        if len(teams) >= 30:
+            return teams
+    except RuntimeError:
+        pass
+    path = PROJECT_DIR / 'team_info.csv'
+    teams = sorted(pd.read_csv(path)['abbreviation'].dropna().astype(str).unique()) if path.exists() else []
+    if not teams:
+        raise RuntimeError('Could not determine the NHL clubs for this season. Retry shortly.')
+    return teams
+
+
+def web_game_to_registry_row(game, season):
+    """Convert one api-web schedule game into the statistics-API registry row format."""
+    state = WEB_GAME_STATE_IDS.get(game.get('gameState'))
+    if state is None or not isinstance(game.get('homeTeam'), dict) or not isinstance(game.get('awayTeam'), dict):
+        return None
+    home, away = game['homeTeam'], game['awayTeam']
+    return {
+        'id': int(game['id']), 'season': int(game.get('season', season)), 'gameType': int(game['gameType']),
+        'gameDate': str(game.get('gameDate') or str(game.get('startTimeUTC', ''))[:10]),
+        'gameStateId': state, 'homeTeamId': int(home['id']), 'visitingTeamId': int(away['id']),
+        'homeScore': int(home.get('score') or 0), 'visitingScore': int(away.get('score') or 0),
+        'period': int((game.get('periodDescriptor') or {}).get('number') or 1),
+    }
+
+
+def fetch_season_games_from_club_schedules(season, timeout=30):
+    season = validate_season(season)
+    rows, failures, teams = {}, [], season_team_abbreviations(season, timeout)
+    for abbreviation in teams:
+        try:
+            games = fetch_team_schedule(abbreviation, season, timeout)
+        except (RuntimeError, ValueError) as error:
+            failures.append(f'{abbreviation}: {error}')
+            continue
+        for game in games:
+            if not isinstance(game, dict) or int(game.get('season', season)) != season:
+                continue
+            row = web_game_to_registry_row(game, season)
+            if row is not None:
+                rows[row['id']] = row
+    # Every game appears in two club schedules, so a few missing clubs still leave a complete
+    # registry only if none were missing; fail closed rather than silently dropping games.
+    if failures:
+        raise RuntimeError('The NHL schedule feed is temporarily incomplete. Retry shortly. ' + '; '.join(failures[:3]))
+    if not rows:
+        raise RuntimeError('The NHL schedule feed returned no matches for this season. Retry shortly.')
+    return sorted(rows.values(), key=lambda row: row['id'])
+
+
+def _fetch_season_games_stats(season, timeout=30):
     params = urlencode({'cayenneExp': f'season={season}', 'start': 0, 'limit': -1})
     payload = fetch_json(f'{API_BASE}/game?{params}', timeout)
     rows, total = payload.get('data'), payload.get('total')
