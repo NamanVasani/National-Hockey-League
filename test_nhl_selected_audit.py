@@ -62,3 +62,24 @@ class AuditChecks(TestCase):
                 result = audit.audit()
                 self.assertEqual(result['status'],'ok')
                 self.assertEqual(result['captures_missing'],0)
+                # A miss older than the grace period cannot be recovered: it stays visible and counted,
+                # but no longer masks new failures behind a permanent "failed".
+                with sqlite3.connect(goals/'predictions.sqlite3') as db:
+                    old=datetime.now(timezone.utc)-timedelta(days=3)
+                    db.execute('INSERT INTO fixed_pair_picks VALUES (?,?,?,?,?,?,?,?)',
+                        ('fixed','4',old.date().isoformat(),json.dumps({**fixture,'start_time_utc':old.isoformat()}),None,None,'scheduled',None))
+                    db.execute("UPDATE fixed_pair_picks SET game_date=date('now') WHERE game_id='4'")
+                result = audit.audit()
+                self.assertEqual(result['status'],'missed_unrecoverable')
+                self.assertEqual(result['errors'],[])
+                self.assertEqual(result['captures_missing'],1)
+                self.assertEqual(result['captures_missed_unrecoverable'],1)
+                self.assertTrue(result['missed_unrecoverable'][0].startswith('4: missed (unrecoverable)'))
+                self.assertTrue(next(r for r in result['records'] if r['game_id']=='4')['missed_unrecoverable'])
+                # A fresh miss (inside the grace period) is still a real failure and stands out.
+                with sqlite3.connect(goals/'predictions.sqlite3') as db:
+                    db.execute("UPDATE fixed_pair_picks SET status='scheduled' WHERE game_id='2'")
+                result = audit.audit()
+                self.assertEqual(result['status'],'failed')
+                self.assertEqual(len(result['errors']),1)
+                self.assertEqual(result['captures_missed_unrecoverable'],1)

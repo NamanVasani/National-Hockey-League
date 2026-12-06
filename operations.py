@@ -378,6 +378,20 @@ def backup_status(project=PROJECT, now=None):
         return {'status': 'invalid'}
 
 
+def readiness_failure(route, error):
+    issues = []
+    try:
+        body = json.loads(error.read(65_537) or b'{}') if error.fp is not None else {}
+        issues = [str(item)[:60] for item in body.get('issues') or []][:8] if isinstance(body, dict) else []
+    except (OSError, ValueError):
+        pass
+    finally:
+        if error.fp is not None:
+            error.close()
+    detail = ', '.join(issues) if issues else 'no details'
+    return f'Our service /{route} returned HTTP {error.code} (not ready): {detail}'
+
+
 def probe(origin='http://127.0.0.1:8000'):
     origin = origin.rstrip('/')
     parsed = urlparse(origin)
@@ -387,10 +401,15 @@ def probe(origin='http://127.0.0.1:8000'):
     public = parsed.scheme == 'https'
     opener = build_opener(ProbeRedirect())
     for route in ('health', 'ready'):
-        with opener.open(origin + '/' + route, timeout=10) as response:
-            raw = response.read(65_537)
-            if len(raw) > 65_536 or response.status != 200 or json.loads(raw).get('status') != 'ok':
-                raise RuntimeError('Service health check failed.')
+        try:
+            with opener.open(origin + '/' + route, timeout=10) as response:
+                raw = response.read(65_537)
+                if len(raw) > 65_536 or response.status != 200 or json.loads(raw).get('status') != 'ok':
+                    raise RuntimeError('Service health check failed.')
+        except HTTPError as error:
+            # Our own /ready answers 503 with the list of failing checks; report them instead of a bare
+            # "HTTP Error 503" so the log says which internal job is behind (not an upstream outage).
+            raise RuntimeError(readiness_failure(route, error)) from error
     if public:
         for route in ('login', 'verify-email', 'reset-password'):
             with opener.open(origin + '/' + route, timeout=10) as response:

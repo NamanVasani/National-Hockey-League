@@ -68,6 +68,9 @@
     if (a) {
       nhl.push(el('p', `Goal-pick capture audit (${when(a.checked_at)}): ${a.captured} captured, ${a.captures_missing} missed, `
         + `${a.official_finals_verified} results verified, ${a.results_pending} pending.`));
+      if (a.missed_unrecoverable && a.missed_unrecoverable.length) {
+        nhl.push(el('p', `Missed (unrecoverable, no pick saved in time; excluded from accuracy): ${a.missed_unrecoverable.length} games - ${a.missed_unrecoverable.join(', ')}`));
+      }
       if (a.recent_errors && a.recent_errors.length) nhl.push(el('p', `Latest audit notes: ${a.recent_errors.join('; ')}`));
     }
     $('admin-nhl').replaceChildren(...nhl);

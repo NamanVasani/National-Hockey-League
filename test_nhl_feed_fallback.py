@@ -125,6 +125,18 @@ def test_friendly_feed_error_hides_provider_details():
         'Exactly one team parameter is required.'
 
 
+def test_only_update_data_queries_the_rejected_season_game_filter():
+    # api.nhle.com /stats/rest/en/game rejects cayenneExp=season=... with HTTP 400. Every season match
+    # list must go through update_data.fetch_season_games (which falls back to club schedules).
+    import re
+    from pathlib import Path
+    pattern = re.compile(r"/game\?|'/game'|cayenneExp'?\s*[:=]\s*f?['\"]season=")
+    offenders = [path.name for path in Path(__file__).resolve().parent.glob('*.py')
+                 if not path.name.startswith('test_') and path.name != 'update_data.py'
+                 and pattern.search(path.read_text(encoding='utf-8'))]
+    assert offenders == [], offenders
+
+
 if __name__ == '__main__':
     for name, check in list(globals().items()):
         if name.startswith('test_') and callable(check):
