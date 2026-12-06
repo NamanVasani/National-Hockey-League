@@ -654,6 +654,56 @@ def prediction_history(limit=100):
 CONFIDENT_PROBABILITY = 0.6
 
 
+def wilson_interval(successes, trials, z=1.96):
+    """95% Wilson score interval for a hit rate; honest on small samples."""
+    if not trials:
+        return None, None
+    rate = successes / trials
+    centre = (rate + z * z / (2 * trials)) / (1 + z * z / trials)
+    half = z * math.sqrt(rate * (1 - rate) / trials + z * z / (4 * trials * trials)) / (1 + z * z / trials)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def reliability_summary(settled, window_days=7):
+    """Live accuracy per week with a 95% band, plus what a calibrated model and simple baselines would score.
+
+    ``settled`` are honestly scored pregame rows (correct in 0/1). "Expected" is the
+    mean probability the model gave its own pick: if the probabilities are honest,
+    accuracy should wander around that line. "Home team" is the always-pick-home baseline.
+    """
+    rows = [row for row in settled if row['home_probability'] is not None]
+    if not rows:
+        return {'windows': [], 'bins': [], 'overall': None}
+    start = datetime.fromisoformat(PERFORMANCE_START_DATE).date()
+
+    def stats(group):
+        hits = sum(row['correct'] for row in group)
+        low, high = wilson_interval(hits, len(group))
+        return {
+            'scored': len(group), 'success_points': hits, 'accuracy': hits / len(group),
+            'low': low, 'high': high,
+            'expected': sum(max(row['home_probability'], 1 - row['home_probability']) for row in group) / len(group),
+            'home_baseline': sum(row['actual_winner'] == row['home'] for row in group) / len(group),
+        }
+
+    windows = {}
+    for row in rows:
+        offset = (datetime.fromisoformat(row['game_date']).date() - start).days // window_days
+        windows.setdefault(offset, []).append(row)
+    weekly = []
+    for offset in sorted(windows):
+        first = start + timedelta(days=offset * window_days)
+        weekly.append({'start': first.isoformat(),
+                       'end': (first + timedelta(days=window_days - 1)).isoformat(),
+                       **stats(windows[offset])})
+    bins = []
+    for low, high in ((.5, .55), (.55, .6), (.6, .65), (.65, 1.01)):
+        group = [row for row in rows if low <= max(row['home_probability'], 1 - row['home_probability']) < high]
+        if group:
+            bins.append({'from': low, 'to': min(high, 1.0), **stats(group)})
+    return {'window_days': window_days, 'windows': weekly, 'bins': bins, 'overall': stats(rows)}
+
+
 def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
     """Count one success or failure point for each honestly scored pregame pick."""
     rows = [row for row in prediction_history(limit)
@@ -691,7 +741,9 @@ def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
                  and row['home_probability'] is not None
                  and max(row['home_probability'], 1 - row['home_probability']) >= CONFIDENT_PROBABILITY]
     confident_success = sum(row['correct'] for row in confident)
+    settled = [row for row in rows if row['correct'] in (0, 1) and row['captured_state'] == 'FUT']
     return {
+        'reliability': reliability_summary(settled),
         'days': ordered,
         'total': {
             'success_points': success, 'failure_points': failure,

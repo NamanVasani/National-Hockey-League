@@ -67,10 +67,16 @@ def final_game_winner(game):
     if game.get('gameState') not in FINAL_STATES:
         return None
     away, home = game['awayTeam'], game['homeTeam']
-    scores = [team.get('score') for team in (away, home)]
-    if any(not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 50 for score in scores) or scores[0] == scores[1]:
+    away_score, home_score = away.get('score'), home.get('score')
+    if not (_plausible_score(away_score) and _plausible_score(home_score)) or away_score == home_score:
         return None
-    return home['abbrev'] if scores[1] > scores[0] else away['abbrev']
+    # Official finals include the shootout-deciding goal, so a valid final is never tied.
+    return home['abbrev'] if home_score > away_score else away['abbrev']
+
+
+def _plausible_score(score):
+    """A real final score: a plain int (bool is rejected) between 0 and 50."""
+    return isinstance(score, int) and not isinstance(score, bool) and 0 <= score <= 50
 
 
 def recorded_predictions(payload):
@@ -363,6 +369,19 @@ def future_forecast_state(target_date, today_games, learned_game_ids, today=None
             else 'ready')
 
 
+FEED_UNAVAILABLE_MESSAGE = ('Live NHL data is temporarily unavailable from the official NHL feed. '
+                            'Saved predictions are unchanged and the app retries automatically.')
+
+
+def friendly_feed_error(error):
+    """Replace raw provider download errors (URLs, HTTP codes) with a clear in-app message."""
+    text = str(error)
+    if text.startswith(('Could not download ', 'NHL API returned', 'Unexpected NHL API', 'NHL API response exceeded')):
+        logging.getLogger(__name__).warning('NHL feed unavailable: %s', text)
+        return FEED_UNAVAILABLE_MESSAGE
+    return text
+
+
 class Predictor:
     def __init__(self, data_dir, model_path):
         data_dir = local_path(data_dir, 'Data directory')
@@ -505,6 +524,21 @@ class Predictor:
             'model_sha256': self.model_sha256,
         }
 
+    @staticmethod
+    def _pick_uses_older_model(game_id, prediction):
+        """True when an unplayed saved pick came from an earlier model/data release.
+
+        The in-memory "refresh after learning" flag is lost on a restart or when a
+        capture attempt fails on a flaky network, which left some picks frozen with
+        inputs that were missing the teams' latest games. Comparing the saved model
+        checksum with the live one is stateless, so those picks still get re-made
+        before puck drop. Settled or started games are never touched.
+        """
+        current = prediction.get('model_sha256')
+        saved = auth.prediction_snapshot(game_id)
+        return bool(current and saved and saved['captured_state'] == 'FUT'
+                    and saved['actual_winner'] is None and saved['model_sha256'] != current)
+
     def scheduled_predictions(self, game_date, refresh_snapshots=False):
         scheduled = parse_live_date(game_date)
         cache_key = scheduled.isoformat()
@@ -532,7 +566,7 @@ class Predictor:
             # Inference can cross puck drop; never freeze or refresh a pick after start.
             if pd.Timestamp(game['startTimeUTC']) <= pd.Timestamp.now(tz='UTC'):
                 continue
-            if refresh_snapshots:
+            if refresh_snapshots or self._pick_uses_older_model(game['id'], prediction):
                 auth.refresh_pending_prediction(game['id'], prediction)
             else:
                 auth.record_prediction(game['id'], prediction, 'FUT')
@@ -1882,7 +1916,7 @@ class AppHandler(BaseHTTPRequestHandler):
             else:
                 self._json(404, {'error': 'Not found.'})
         except (RuntimeError, ValueError) as exc:
-            self._json(400, {'error': str(exc)})
+            self._json(400, {'error': friendly_feed_error(exc)})
 
     def do_POST(self):
         if not self._request_allowed():
@@ -2012,7 +2046,7 @@ class AppHandler(BaseHTTPRequestHandler):
             result = self.server.predictor.predict(payload['home'], payload['away'], payload['game_date'])
             self._json(200, {**result, 'forecast_message': message})
         except (json.JSONDecodeError, RuntimeError, TypeError, ValueError) as exc:
-            self._json(400, {'error': str(exc)})
+            self._json(400, {'error': friendly_feed_error(exc)})
 
     def _oauth_callback(self, provider, params):
         if any(len(params.get(key, [])) != 1 for key in ('state',)) or any(

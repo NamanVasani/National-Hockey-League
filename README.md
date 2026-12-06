@@ -1,13 +1,117 @@
-# NHL pregame win predictor
+# IceEdge: NHL game winner predictor
 
-Latest NHL audit and measured model trials: [NHL_AUDIT_2026-11-05.md](NHL_AUDIT_2026-11-05.md).
+A local web app that predicts the probability that the **home team wins** an NHL regular-season
+game, records every pregame pick before puck drop, and later scores those picks against official
+results. Built with Python (pandas, scikit-learn), a small standard-library web server (Waitress)
+and a plain HTML/CSS/JS front end.
+
+## Live results so far (honest)
+
+| Through 2026-12-05 | Accuracy | 95% range |
+|---|---|---|
+| **IceEdge live pregame picks (379, frozen before puck drop)** | **59.1%** (224-155) | 54.1-63.9% |
+| What the model's own probabilities predicted | 58.3% | - |
+| Always pick the home team (same games) | 52.0% | - |
+| Held-out 2025-26 backtest (1,309 games) | 55.0% | 52.3-57.7% |
+
+The first two weeks ran hot (64.6%) and later weeks cooled to about 54%. That fits normal luck
+around a ~58% model: the windows overlap, p ≈ 0.12. Part of the cooler stretch came from picks
+saved while the host's network was down. Those picks were never re-made with fresh inputs, and
+that is now fixed. Calibration holds: picks the model rated 65%+ won 78% of the time. Full analysis:
+[`docs/LIVE_PERFORMANCE_CHECK.md`](docs/LIVE_PERFORMANCE_CHECK.md). Hosting checklist:
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+## Quick start (3 commands)
+
+```bash
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python update_data.py && .venv/bin/python NHL.py --data-dir data/processed
+.venv/bin/python app.py          # then open http://127.0.0.1:8000 and create an account
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[api-web.nhle.com<br/>schedule, scores, club schedules] --> U[update_data.py<br/>validated downloads, retries, fallback]
+    B[api.nhle.com/stats<br/>team + goalie game reports] --> U
+    L[Legacy Kaggle CSVs] --> U
+    U --> P[data/processed/*.csv]
+    P --> M[NHL.py<br/>features + chronological train/validate/test]
+    M --> J[(model .joblib<br/>+ sha256)]
+    J --> S[app.py server<br/>Predictor, schedulers]
+    U --> S
+    S --> DB[(SQLite: users, sessions,<br/>frozen pregame picks)]
+    S --> W[web/ dashboard<br/>today, predictions, history, live]
+```
+
+## Model and honest results
+
+Features (all known before puck drop): 10-game rolling team form (goals, shots, special teams,
+faceoffs, turnovers, blocks, wins), season win %, rest days, tie-aware Elo, and the most recent
+starting goalie's rolling save %. Home/away is encoded by taking home-minus-away differences.
+
+Protocol: train on every season before 2024-25, choose the model on 2024-25, then evaluate **once**
+on the later 2025-26 season (1,309 games). No shuffling; test results never select the model.
+
+| Model (2025-26 held-out season) | Accuracy | Log loss | Brier | ROC-AUC |
+|---|---|---|---|---|
+| Always pick the home team | 52.2% | - | - | - |
+| Training home-win rate (constant) | 52.2% | 0.693 | 0.250 | 0.500 |
+| Elo only (fixed Elo formula) | 52.7% | 0.700 | 0.253 | 0.545 |
+| Elo difference, logistic fit (fairer Elo baseline) | 53.4% | 0.691 | 0.249 | 0.545 |
+| **Production ensemble (logistic regressions + gradient boosting)** | **55.0%** | **0.690** | **0.248** | **0.558** |
+| Study: production + goal/shot differential, EWM form, back-to-back, venue win %, margin Elo (logistic) | 54.2% | 0.687 | 0.247 | 0.568 |
+
+**What this means.** NHL games are close to coin flips (goaltending variance, overtime and
+shootouts), so even strong public models usually land in the mid-to-high 50s. Our model beats
+"always pick home" by 2.8 percentage points, but on one season of 1,309 games that edge is
+**not yet statistically conclusive**: the paired bootstrap 95% interval is -0.1 to +5.8 points
+(vs the logistic Elo baseline: +1.6 points, interval -0.4 to +3.7). The model's accuracy itself
+has a 95% interval of 52.3%-57.7%. Its probabilities are slightly better calibrated than every
+baseline (lowest log loss and Brier). The production row is re-computed inside the study by
+re-fitting a clone of the deployed estimator with the same protocol, and it matches the numbers
+stored in the deployed model bundle exactly.
+
+The extra-feature study (`research/win_model_study.py`, results in `docs/model_study.json`) gave
+better probability quality (log loss, Brier, AUC) but *lower* accuracy (-0.8 points, interval -3.0 to +1.2), so it was **not shipped**:
+the promotion rule requires no regression on any headline metric. The app's `/api/model-info`
+endpoint shows the live model's own test numbers.
+
+## Live data notes (December 2026)
+
+* The NHL statistics API `/game` endpoint now rejects the `season=` filter with HTTP 400
+  ("Invalid filter"). `update_data.fetch_season_games` detects this and rebuilds the same season
+  registry from the 32 official club schedules on `api-web.nhle.com` (verified identical rows),
+  failing closed if any club schedule is missing.
+* Temporary provider errors (429/5xx) are retried briefly; HTTP 400 is never retried.
+* If the feed is still unavailable, the app shows a clear message instead of a raw HTTP error,
+  and saved predictions stay unchanged.
+* The 2026-27 regular season has 84 games per team (1,344 games).
+
+## Limitations
+
+* Accuracy is modest (about 55%); treat outputs as estimates, not betting advice.
+* Upcoming starting goalies are not confirmed; the last known starter is used.
+* No injury, travel distance, or betting-line data.
+* Depends on unofficial NHL endpoints that can change without notice (as happened in late 2026).
+* Single-machine deployment (SQLite); see `deploy/README.md` for hosting notes.
+
+Older project reports were moved from the repository root to `docs/reports/`.
+
+---
+
+## Detailed project notes
+
+
+Latest NHL audit and measured model trials: [NHL_AUDIT_2026-11-05.md](docs/reports/NHL_AUDIT_2026-11-05.md).
 
 NHL **goal-score** forecasts now use a fail-closed exact-score path. Fresh official
 starters, both scratch lists, player-feature coverage and a qualified model are
 required; saved older estimates are never used as a current fallback. The new
 player-aware correlated regulation/OT/SO candidate failed walk-forward validation
 and remains inactive. Winner predictions remain a separate model. See
-[NHL_EXACT_HARDENING.md](NHL_EXACT_HARDENING.md) for recovery, source limitations,
+[NHL_EXACT_HARDENING.md](docs/reports/NHL_EXACT_HARDENING.md) for recovery, source limitations,
 validation results and the executable dry-fire report.
 
 Goal / point forecasts are available at `/goal-prediction`, with their separate
@@ -19,7 +123,7 @@ matchup form or prediction ranges are shown. Train from the project's collected 
 `.venv/bin/python goal_prediction.py --all`. The server then checks refreshed
 history hourly and freezes upcoming score forecasts independently of winner picks.
 Tennis, volleyball and table tennis predict sets because rally points are absent
-from the connected history. See [GOAL_PREDICTION.md](GOAL_PREDICTION.md) for each
+from the connected history. See [GOAL_PREDICTION.md](docs/reports/GOAL_PREDICTION.md) for each
 current NHL evaluation, archived competition results, the 30–35-match recent window and
 API connections. Ten competitions lack enough participant history for the new score policy.
 The requested greater-than-60% exact-score accuracy was not achieved.

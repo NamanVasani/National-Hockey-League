@@ -18,6 +18,8 @@ jobs:
       - run: python test_goal_prediction.py
       - run: python test_goal_live_validation.py
       - run: python test_nhl_evaluation.py
+      - run: python test_nhl_feed_fallback.py
+      - run: python test_win_model_study.py
       - run: python test_research_goal_prediction.py
       - run: python test_goal_checks.py
       - run: python test_nhl_joint.py
