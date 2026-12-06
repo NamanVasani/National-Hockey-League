@@ -169,7 +169,7 @@ def test_account_and_session_roundtrip():
             }
             # 57% picks are below the 60% confident threshold.
             assert scoreboard['confident'] == {'threshold': .6, 'success_points': 0,
-                'failure_points': 0, 'scored': 0, 'accuracy': None}
+                'failure_points': 0, 'scored': 0, 'accuracy': None, 'settled': 2, 'coverage': 0.0}
             through_october_8 = auth.prediction_scoreboard(through_date='2026-10-08')
             assert [day['date'] for day in through_october_8['days']] == ['2026-10-08']
             refreshed = {**prediction, 'winner': 'WPG', 'winner_name': 'Winnipeg Jets'}

@@ -1,0 +1,724 @@
+{
+  "protocol": "train < 20242025 (rolling-origin CV on [20202021, 20212022, 20222023, 20232024] for tuning), select on 20242025, test once on 20252026",
+  "games": {
+    "train": 16457,
+    "validation": 1307,
+    "test": 1307
+  },
+  "families": {
+    "rest_travel": [
+      "diff_back_to_back",
+      "diff_games_last_4d",
+      "diff_tz_shift",
+      "diff_tz_from_home",
+      "home_back_to_back",
+      "away_back_to_back"
+    ],
+    "form_windows": [
+      "diff_gd_roll5",
+      "diff_gd_roll20",
+      "diff_gd_ewm5",
+      "diff_gd_ewm15",
+      "diff_win_ewm10"
+    ],
+    "special_teams": [
+      "diff_pp_pct20",
+      "diff_pk_pct20"
+    ],
+    "shots": [
+      "diff_shot_share20",
+      "diff_shot_diff_ewm10"
+    ],
+    "standings": [
+      "diff_points_pct",
+      "diff_season_gd_pg"
+    ],
+    "elo_variants": [
+      "diff_margin_elo"
+    ],
+    "head_to_head": [
+      "h2h_home_share"
+    ],
+    "goalie_team": [
+      "diff_last_gsax",
+      "diff_team_sv20"
+    ],
+    "goalie_oracle": [
+      "diff_starter_gsax",
+      "diff_starter_rest",
+      "diff_starter_share"
+    ]
+  },
+  "ablation_validation": [
+    {
+      "feature_set": "production_features",
+      "deployable": true,
+      "n_features": 16,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5937,
+        "log_loss": 0.6649,
+        "brier": 0.2363,
+        "roc_auc": 0.6154
+      }
+    },
+    {
+      "feature_set": "+rest_travel",
+      "deployable": true,
+      "n_features": 22,
+      "C": 0.1,
+      "validation": {
+        "accuracy": 0.5891,
+        "log_loss": 0.6632,
+        "brier": 0.2355,
+        "roc_auc": 0.619
+      }
+    },
+    {
+      "feature_set": "+form_windows",
+      "deployable": true,
+      "n_features": 21,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5907,
+        "log_loss": 0.6643,
+        "brier": 0.236,
+        "roc_auc": 0.6195
+      }
+    },
+    {
+      "feature_set": "+special_teams",
+      "deployable": true,
+      "n_features": 18,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5937,
+        "log_loss": 0.665,
+        "brier": 0.2363,
+        "roc_auc": 0.6156
+      }
+    },
+    {
+      "feature_set": "+shots",
+      "deployable": true,
+      "n_features": 18,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5807,
+        "log_loss": 0.6626,
+        "brier": 0.2352,
+        "roc_auc": 0.6226
+      }
+    },
+    {
+      "feature_set": "+standings",
+      "deployable": true,
+      "n_features": 18,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5876,
+        "log_loss": 0.6639,
+        "brier": 0.2358,
+        "roc_auc": 0.6187
+      }
+    },
+    {
+      "feature_set": "+elo_variants",
+      "deployable": true,
+      "n_features": 17,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5822,
+        "log_loss": 0.6649,
+        "brier": 0.2363,
+        "roc_auc": 0.6159
+      }
+    },
+    {
+      "feature_set": "+head_to_head",
+      "deployable": true,
+      "n_features": 17,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5907,
+        "log_loss": 0.6652,
+        "brier": 0.2364,
+        "roc_auc": 0.6148
+      }
+    },
+    {
+      "feature_set": "+goalie_team",
+      "deployable": true,
+      "n_features": 18,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5907,
+        "log_loss": 0.6642,
+        "brier": 0.2359,
+        "roc_auc": 0.6184
+      }
+    },
+    {
+      "feature_set": "+goalie_oracle",
+      "deployable": false,
+      "n_features": 19,
+      "C": 0.1,
+      "validation": {
+        "accuracy": 0.5945,
+        "log_loss": 0.6656,
+        "brier": 0.2366,
+        "roc_auc": 0.6139
+      }
+    },
+    {
+      "feature_set": "all_deployable",
+      "deployable": true,
+      "n_features": 37,
+      "C": 0.1,
+      "validation": {
+        "accuracy": 0.5914,
+        "log_loss": 0.6601,
+        "brier": 0.2341,
+        "roc_auc": 0.6281
+      }
+    },
+    {
+      "feature_set": "helpful_only(rest_travel,form_windows,shots,standings,goalie_team)",
+      "deployable": true,
+      "n_features": 33,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5945,
+        "log_loss": 0.6599,
+        "brier": 0.234,
+        "roc_auc": 0.6297
+      }
+    },
+    {
+      "feature_set": "compact",
+      "deployable": true,
+      "n_features": 11,
+      "C": 1.0,
+      "validation": {
+        "accuracy": 0.5937,
+        "log_loss": 0.6603,
+        "brier": 0.2343,
+        "roc_auc": 0.6261
+      }
+    },
+    {
+      "feature_set": "all_deployable+goalie_oracle (NOT deployable)",
+      "deployable": false,
+      "n_features": 40,
+      "C": 0.03,
+      "validation": {
+        "accuracy": 0.5945,
+        "log_loss": 0.6613,
+        "brier": 0.2347,
+        "roc_auc": 0.6251
+      }
+    }
+  ],
+  "helpful_families": [
+    "rest_travel",
+    "form_windows",
+    "shots",
+    "standings",
+    "goalie_team"
+  ],
+  "model_selection_validation": [
+    {
+      "features": "production_features",
+      "model": "logistic_C1.0",
+      "validation": {
+        "accuracy": 0.5937,
+        "log_loss": 0.6649,
+        "brier": 0.2363,
+        "roc_auc": 0.6154
+      },
+      "cv_log_loss_logistic": 0.6577
+    },
+    {
+      "features": "production_features",
+      "model": "hgb_(7, 0.05, 400)",
+      "validation": {
+        "accuracy": 0.5884,
+        "log_loss": 0.6661,
+        "brier": 0.2368,
+        "roc_auc": 0.6145
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "production_features",
+      "model": "ensemble_logistic+hgb",
+      "validation": {
+        "accuracy": 0.5891,
+        "log_loss": 0.665,
+        "brier": 0.2363,
+        "roc_auc": 0.6162
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "all_deployable",
+      "model": "logistic_C0.1",
+      "validation": {
+        "accuracy": 0.5914,
+        "log_loss": 0.6601,
+        "brier": 0.2341,
+        "roc_auc": 0.6281
+      },
+      "cv_log_loss_logistic": 0.6527
+    },
+    {
+      "features": "all_deployable",
+      "model": "hgb_(7, 0.05, 400)",
+      "validation": {
+        "accuracy": 0.6006,
+        "log_loss": 0.6642,
+        "brier": 0.2359,
+        "roc_auc": 0.6225
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "all_deployable",
+      "model": "ensemble_logistic+hgb",
+      "validation": {
+        "accuracy": 0.596,
+        "log_loss": 0.6615,
+        "brier": 0.2347,
+        "roc_auc": 0.6273
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "compact",
+      "model": "logistic_C1.0",
+      "validation": {
+        "accuracy": 0.5937,
+        "log_loss": 0.6603,
+        "brier": 0.2343,
+        "roc_auc": 0.6261
+      },
+      "cv_log_loss_logistic": 0.6532
+    },
+    {
+      "features": "compact",
+      "model": "hgb_(7, 0.03, 200)",
+      "validation": {
+        "accuracy": 0.5922,
+        "log_loss": 0.6663,
+        "brier": 0.2369,
+        "roc_auc": 0.6162
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "compact",
+      "model": "ensemble_logistic+hgb",
+      "validation": {
+        "accuracy": 0.5968,
+        "log_loss": 0.6627,
+        "brier": 0.2353,
+        "roc_auc": 0.6227
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "helpful_only",
+      "model": "logistic_C1.0",
+      "validation": {
+        "accuracy": 0.5945,
+        "log_loss": 0.6599,
+        "brier": 0.234,
+        "roc_auc": 0.6297
+      },
+      "cv_log_loss_logistic": 0.6529
+    },
+    {
+      "features": "helpful_only",
+      "model": "hgb_(15, 0.03, 200)",
+      "validation": {
+        "accuracy": 0.5991,
+        "log_loss": 0.6616,
+        "brier": 0.2347,
+        "roc_auc": 0.6286
+      },
+      "cv_log_loss_logistic": null
+    },
+    {
+      "features": "helpful_only",
+      "model": "ensemble_logistic+hgb",
+      "validation": {
+        "accuracy": 0.5976,
+        "log_loss": 0.6599,
+        "brier": 0.2339,
+        "roc_auc": 0.632
+      },
+      "cv_log_loss_logistic": null
+    }
+  ],
+  "selected": {
+    "features": "helpful_only",
+    "model": "logistic_C1.0"
+  },
+  "test": {
+    "home_always": {
+      "accuracy": 0.521
+    },
+    "elo_formula": {
+      "accuracy": 0.5264,
+      "log_loss": 0.7005,
+      "brier": 0.253,
+      "roc_auc": 0.5441
+    },
+    "production": {
+      "model": "logistic_C0.01 + logistic_C0.1 + logistic_C1.0 + histogram_leaves15",
+      "accuracy": 0.5539,
+      "log_loss": 0.69,
+      "brier": 0.2483,
+      "roc_auc": 0.5559,
+      "ci": {
+        "accuracy": 0.5539,
+        "accuracy_ci95": [
+          0.5272,
+          0.5815
+        ],
+        "log_loss": 0.69,
+        "log_loss_ci95": [
+          0.6793,
+          0.7006
+        ]
+      }
+    },
+    "best_candidate": {
+      "features": "helpful_only",
+      "model": "logistic_C1.0",
+      "accuracy": 0.5402,
+      "log_loss": 0.6897,
+      "brier": 0.2482,
+      "roc_auc": 0.5612,
+      "ci": {
+        "accuracy": 0.5402,
+        "accuracy_ci95": [
+          0.5118,
+          0.5677
+        ],
+        "log_loss": 0.6897,
+        "log_loss_ci95": [
+          0.6774,
+          0.702
+        ]
+      }
+    },
+    "best_candidate_platt": {
+      "accuracy": 0.5302,
+      "log_loss": 0.6921,
+      "brier": 0.2494,
+      "roc_auc": 0.5609
+    },
+    "best_candidate_isotonic": {
+      "accuracy": 0.5333,
+      "log_loss": 0.6959,
+      "brier": 0.2507,
+      "roc_auc": 0.5607
+    }
+  },
+  "paired_best_minus_production": {
+    "accuracy": -0.0138,
+    "accuracy_ci95": [
+      -0.036,
+      0.0084
+    ],
+    "log_loss": -0.0004,
+    "log_loss_ci95": [
+      -0.0059,
+      0.0053
+    ]
+  },
+  "promotion": {
+    "promote": false,
+    "accuracy_not_worse": false,
+    "log_loss_better": true,
+    "rule": "held-out accuracy >= production AND held-out log loss better"
+  },
+  "confidence_tiers": {
+    "test_production": {
+      "buckets": [
+        {
+          "bucket": "50-55%",
+          "games": 511,
+          "share": 0.391,
+          "accuracy": 0.5479,
+          "mean_confidence": 0.5236
+        },
+        {
+          "bucket": "55-60%",
+          "games": 399,
+          "share": 0.305,
+          "accuracy": 0.5063,
+          "mean_confidence": 0.5738
+        },
+        {
+          "bucket": "60-65%",
+          "games": 252,
+          "share": 0.193,
+          "accuracy": 0.5913,
+          "mean_confidence": 0.6212
+        },
+        {
+          "bucket": "65-70%",
+          "games": 92,
+          "share": 0.07,
+          "accuracy": 0.663,
+          "mean_confidence": 0.668
+        },
+        {
+          "bucket": "70-100%",
+          "games": 53,
+          "share": 0.041,
+          "accuracy": 0.6038,
+          "mean_confidence": 0.7283
+        }
+      ],
+      "top_k": [
+        {
+          "top_percent": 10,
+          "games": 131,
+          "accuracy": 0.6489,
+          "ci95": [
+            0.5639,
+            0.7253
+          ],
+          "min_confidence": 0.653
+        },
+        {
+          "top_percent": 20,
+          "games": 261,
+          "accuracy": 0.6245,
+          "ci95": [
+            0.5644,
+            0.6811
+          ],
+          "min_confidence": 0.62
+        },
+        {
+          "top_percent": 30,
+          "games": 392,
+          "accuracy": 0.6097,
+          "ci95": [
+            0.5606,
+            0.6567
+          ],
+          "min_confidence": 0.601
+        },
+        {
+          "top_percent": 50,
+          "games": 654,
+          "accuracy": 0.5581,
+          "ci95": [
+            0.5198,
+            0.5957
+          ],
+          "min_confidence": 0.5659
+        },
+        {
+          "top_percent": 100,
+          "games": 1307,
+          "accuracy": 0.5539,
+          "ci95": [
+            0.5269,
+            0.5807
+          ],
+          "min_confidence": 0.5
+        }
+      ]
+    },
+    "test_best_candidate": {
+      "buckets": [
+        {
+          "bucket": "50-55%",
+          "games": 462,
+          "share": 0.353,
+          "accuracy": 0.5065,
+          "mean_confidence": 0.525
+        },
+        {
+          "bucket": "55-60%",
+          "games": 381,
+          "share": 0.292,
+          "accuracy": 0.5066,
+          "mean_confidence": 0.5742
+        },
+        {
+          "bucket": "60-65%",
+          "games": 249,
+          "share": 0.191,
+          "accuracy": 0.5663,
+          "mean_confidence": 0.6253
+        },
+        {
+          "bucket": "65-70%",
+          "games": 133,
+          "share": 0.102,
+          "accuracy": 0.6165,
+          "mean_confidence": 0.673
+        },
+        {
+          "bucket": "70-100%",
+          "games": 82,
+          "share": 0.063,
+          "accuracy": 0.6829,
+          "mean_confidence": 0.7358
+        }
+      ],
+      "top_k": [
+        {
+          "top_percent": 10,
+          "games": 131,
+          "accuracy": 0.6794,
+          "ci95": [
+            0.5953,
+            0.7532
+          ],
+          "min_confidence": 0.6792
+        },
+        {
+          "top_percent": 20,
+          "games": 261,
+          "accuracy": 0.6475,
+          "ci95": [
+            0.5878,
+            0.7029
+          ],
+          "min_confidence": 0.6436
+        },
+        {
+          "top_percent": 30,
+          "games": 392,
+          "accuracy": 0.6224,
+          "ci95": [
+            0.5735,
+            0.669
+          ],
+          "min_confidence": 0.612
+        },
+        {
+          "top_percent": 50,
+          "games": 654,
+          "accuracy": 0.5657,
+          "ci95": [
+            0.5275,
+            0.6032
+          ],
+          "min_confidence": 0.5743
+        },
+        {
+          "top_percent": 100,
+          "games": 1307,
+          "accuracy": 0.5402,
+          "ci95": [
+            0.5131,
+            0.567
+          ],
+          "min_confidence": 0.5
+        }
+      ]
+    },
+    "live_production_picks": {
+      "picks": 379,
+      "accuracy": 0.591,
+      "buckets": [
+        {
+          "bucket": "50-55%",
+          "games": 136,
+          "share": 0.359,
+          "accuracy": 0.4926,
+          "mean_confidence": 0.5236
+        },
+        {
+          "bucket": "55-60%",
+          "games": 111,
+          "share": 0.293,
+          "accuracy": 0.5946,
+          "mean_confidence": 0.5744
+        },
+        {
+          "bucket": "60-65%",
+          "games": 81,
+          "share": 0.214,
+          "accuracy": 0.6296,
+          "mean_confidence": 0.6216
+        },
+        {
+          "bucket": "65-70%",
+          "games": 33,
+          "share": 0.087,
+          "accuracy": 0.7879,
+          "mean_confidence": 0.6758
+        },
+        {
+          "bucket": "70-100%",
+          "games": 18,
+          "share": 0.047,
+          "accuracy": 0.7778,
+          "mean_confidence": 0.7369
+        }
+      ],
+      "top_k": [
+        {
+          "top_percent": 10,
+          "games": 38,
+          "accuracy": 0.7632,
+          "ci95": [
+            0.6079,
+            0.8701
+          ],
+          "min_confidence": 0.6673
+        },
+        {
+          "top_percent": 20,
+          "games": 76,
+          "accuracy": 0.75,
+          "ci95": [
+            0.6422,
+            0.8337
+          ],
+          "min_confidence": 0.6337
+        },
+        {
+          "top_percent": 30,
+          "games": 114,
+          "accuracy": 0.7018,
+          "ci95": [
+            0.6123,
+            0.778
+          ],
+          "min_confidence": 0.6077
+        },
+        {
+          "top_percent": 50,
+          "games": 190,
+          "accuracy": 0.6632,
+          "ci95": [
+            0.5933,
+            0.7265
+          ],
+          "min_confidence": 0.575
+        },
+        {
+          "top_percent": 100,
+          "games": 379,
+          "accuracy": 0.591,
+          "ci95": [
+            0.5409,
+            0.6394
+          ],
+          "min_confidence": 0.5001
+        }
+      ]
+    }
+  }
+}
