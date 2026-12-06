@@ -661,6 +661,66 @@ def check_backup_recovery():
                 pass
 
 
+def check_pick_from_older_model_is_remade_without_flag():
+    """A restart or failed capture must not leave a pick frozen on an older model's inputs."""
+    predictor = object.__new__(app.Predictor)
+    predictor.home_prior = .52
+    predictor._cache_lock, predictor._schedule_cache = threading.Lock(), {}
+    today = app.current_game_day()
+    start = (datetime.now(timezone.utc) + timedelta(hours=8)).isoformat()
+    games = [{'id': 7, 'gameState': 'FUT', 'startTimeUTC': start,
+              'homeTeam': {'abbrev': 'DET'}, 'awayTeam': {'abbrev': 'WPG'}}]
+    old, new = 'a' * 64, 'b' * 64
+    pick = {'game_date': today.isoformat(), 'away': 'WPG', 'home': 'DET',
+            'away_name': 'Winnipeg', 'home_name': 'Detroit', 'winner': 'DET',
+            'winner_name': 'Detroit', 'home_probability': .6, 'model_sha256': old}
+    with TemporaryDirectory() as directory, patch.object(auth, 'DB_PATH', Path(directory) / 'picks.sqlite3'), \
+            patch.object(app, 'fetch_schedule', return_value=games):
+        predictor.predict = Mock(return_value=dict(pick))
+        predictor.scheduled_predictions(today)
+        assert auth.prediction_snapshot(7)['model_sha256'] == old
+        # Same model again: the frozen pick is left alone (no churn).
+        predictor._schedule_cache.clear()
+        predictor.predict.return_value = {**pick, 'home_probability': .7}
+        predictor.scheduled_predictions(today)
+        assert auth.prediction_snapshot(7)['home_probability'] == .6
+        # Newer release (e.g. after a restart, so no in-memory refresh flag): re-made.
+        predictor._schedule_cache.clear()
+        predictor.predict.return_value = {**pick, 'winner': 'WPG', 'winner_name': 'Winnipeg',
+                                          'home_probability': .4, 'model_sha256': new}
+        predictor.scheduled_predictions(today)
+        saved = auth.prediction_snapshot(7)
+        assert saved['model_sha256'] == new and saved['predicted_winner'] == 'WPG'
+        # A settled pick is never rewritten, whatever the model.
+        auth.finalize_prediction(7, 'DET')
+        predictor._schedule_cache.clear()
+        predictor.predict.return_value = {**pick, 'model_sha256': 'c' * 64}
+        predictor.scheduled_predictions(today)
+        settled = auth.prediction_snapshot(7)
+        assert settled['model_sha256'] == new and settled['correct'] == 0
+
+
+def check_reliability_summary():
+    """Weekly band, expected line and baselines are computed from frozen pregame rows only."""
+    lo, hi = auth.wilson_interval(224, 379)
+    assert round(lo, 3) == 0.541 and round(hi, 3) == 0.639
+    assert auth.wilson_interval(0, 0) == (None, None)
+    rows = [{'game_date': '2026-10-08', 'home': 'DET', 'away': 'WPG', 'home_probability': .7,
+             'actual_winner': 'DET', 'correct': 1},
+            {'game_date': '2026-10-09', 'home': 'DET', 'away': 'WPG', 'home_probability': .4,
+             'actual_winner': 'DET', 'correct': 0},
+            {'game_date': '2026-10-15', 'home': 'BOS', 'away': 'TOR', 'home_probability': .55,
+             'actual_winner': 'TOR', 'correct': 0}]
+    summary = auth.reliability_summary(rows)
+    assert [(w['start'], w['scored']) for w in summary['windows']] == [('2026-10-08', 2), ('2026-10-15', 1)]
+    overall = summary['overall']
+    assert overall['scored'] == 3 and overall['success_points'] == 1
+    assert abs(overall['expected'] - (.7 + .6 + .55) / 3) < 1e-9
+    assert abs(overall['home_baseline'] - 2 / 3) < 1e-9
+    assert [b['scored'] for b in summary['bins']] == [1, 1, 1]
+    assert auth.reliability_summary([])['overall'] is None
+
+
 if __name__ == '__main__':
     check_public_probe_contract()
     check_live_states()
@@ -669,6 +729,8 @@ if __name__ == '__main__':
     check_fixture_is_not_a_prediction()
     check_interrupted_nhl_downloads()
     check_schedule_prediction_retry()
+    check_pick_from_older_model_is_remade_without_flag()
+    check_reliability_summary()
     check_live_prediction_coverage()
     check_coverage_uses_independent_schedule()
     check_operational_readiness()

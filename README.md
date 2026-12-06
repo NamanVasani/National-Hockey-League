@@ -5,6 +5,22 @@ game, records every pregame pick before puck drop, and later scores those picks 
 results. Built with Python (pandas, scikit-learn), a small standard-library web server (Waitress)
 and a plain HTML/CSS/JS front end.
 
+## Live results so far (honest)
+
+| Through 2026-12-05 | Accuracy | 95% range |
+|---|---|---|
+| **IceEdge live pregame picks (379, frozen before puck drop)** | **59.1%** (224-155) | 54.1-63.9% |
+| What the model's own probabilities predicted | 58.3% | - |
+| Always pick the home team (same games) | 52.0% | - |
+| Held-out 2025-26 backtest (1,309 games) | 55.0% | 52.3-57.7% |
+
+The first two weeks ran hot (64.6%) and later weeks cooled to about 54%. That fits normal luck
+around a ~58% model: the windows overlap, p ≈ 0.12. Part of the cooler stretch came from picks
+saved while the host's network was down. Those picks were never re-made with fresh inputs, and
+that is now fixed. Calibration holds: picks the model rated 65%+ won 78% of the time. Full analysis:
+[`docs/LIVE_PERFORMANCE_CHECK.md`](docs/LIVE_PERFORMANCE_CHECK.md). Hosting checklist:
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 ## Quick start (3 commands)
 
 ```bash

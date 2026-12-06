@@ -381,6 +381,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
   renderAccuracyChart(payload.days);
   renderConfidentPicks(payload.confident);
+  renderReliability(payload.reliability);
   $('#daily-score-date').textContent = new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {
     weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
   });
@@ -791,6 +792,46 @@ function renderConfidentPicks(confident) {
     node('div', 'chart-heading', ''), value,
     node('p', 'chart-caption', `Settled picks where the model gave the picked team ${share}% or more before the game. Part of the overall record above, not a separate model.`));
   card.firstChild.append(node('h3', '', `Confident picks (${share}%+)`));
+}
+
+function renderReliability(reliability) {
+  const grid = $('#performance');
+  if (!grid || !reliability || !reliability.overall) return;
+  // Weekly live accuracy with a 95% band, against what honest probabilities and
+  // always-pick-home would score. Built on first render, like the confident card.
+  let card = document.getElementById('reliability-card');
+  if (!card) {
+    card = node('article', 'analytics-card');
+    card.id = 'reliability-card';
+    grid.append(card);
+  }
+  const overall = reliability.overall;
+  const weeks = reliability.windows;
+  const value = node('div', 'chart-number', percent(overall.accuracy));
+  value.append(node('small', '', `95% range ${percent(overall.low)}–${percent(overall.high)} · expected ${percent(overall.expected)}`));
+  const x = (index) => weeks.length === 1 ? 140 : 12 + index * 256 / (weeks.length - 1);
+  const y = (rate) => 90 - Math.min(Math.max((rate - 0.2) / 0.8, 0), 1) * 85;
+  const svg = chartSVG('Weekly live pick accuracy with 95% range: ' + weeks.map((week) => `${week.start}: ${percent(week.accuracy)} of ${week.scored}`).join(', '));
+  if (weeks.length > 1) {
+    const band = [...weeks.map((week, index) => `${x(index)},${y(week.high)}`), ...weeks.map((week, index) => `${x(index)},${y(week.low)}`).reverse()];
+    svgPart(svg, 'polygon', {points: band.join(' '), fill: '#69c1ff22'});
+  }
+  for (const [rate, color, label] of [[overall.expected, '#f4c95d', 'Expected if probabilities are honest'], [overall.home_baseline, '#a4afbe', 'Always pick the home team'], [0.5, '#5b6678', 'Coin flip']]) {
+    svgPart(svg, 'line', {x1: 8, x2: 272, y1: y(rate), y2: y(rate), stroke: color, 'stroke-width': 1, 'stroke-dasharray': '3 3'}, `${label}: ${percent(rate)}`);
+  }
+  if (weeks.length > 1) {
+    svgPart(svg, 'polyline', {points: weeks.map((week, index) => `${x(index)},${y(week.accuracy)}`).join(' '), fill: 'none', stroke: '#69c1ff', 'stroke-width': 2, 'stroke-linejoin': 'round'});
+  }
+  weeks.forEach((week, index) => {
+    svgPart(svg, 'circle', {cx: x(index), cy: y(week.accuracy), r: 3, fill: '#f4f6fb', stroke: '#69c1ff', 'stroke-width': 1.5},
+      `Week of ${week.start}: ${percent(week.accuracy)} (${week.success_points}/${week.scored}), 95% range ${percent(week.low)}–${percent(week.high)}`);
+  });
+  const plot = node('div', 'chart-plot');
+  plot.append(svg);
+  const bins = reliability.bins.map((bin) => `${Math.round(bin.from * 100)}%+ said → ${percent(bin.accuracy)} hit (${bin.scored})`).join(' · ');
+  card.replaceChildren(node('div', 'chart-heading', ''), value, plot,
+    node('p', 'chart-caption', `Weekly accuracy (blue) with its 95% range (shaded). Yellow dashes: what honest probabilities should score. Grey: always pick home (${percent(overall.home_baseline)}). Calibration: ${bins}.`));
+  card.firstChild.append(node('h3', '', 'Is the model on track?'));
 }
 
 function renderAccuracyChart(days) {
