@@ -75,7 +75,23 @@ def test_confidence_tiers_and_paired_bootstrap():
     assert diff['accuracy'] == 0.5 and diff['log_loss'] < 0
 
 
+def test_sports_v4_matches_study_features_and_ignores_same_day_results():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from copy import deepcopy
+    import sports
+    import sports_model_study_2026_12 as sstudy
+    from test_sports import match
+    games = [match(i) for i in range(60)]
+    rows = np.asarray(sports.feature_rows(games, 'football', 'sport_context_v4')[0])
+    np.testing.assert_allclose(rows[:, 10:], np.asarray(sstudy.extra_rows(games, 'football')))
+    changed = deepcopy(games)
+    changed[30].update(home_score=99, winner='home')
+    other = np.asarray(sports.feature_rows(changed, 'football', 'sport_context_v4')[0])
+    np.testing.assert_allclose(rows[:31], other[:31])
+
+
 if __name__ == '__main__':
+    test_sports_v4_matches_study_features_and_ignores_same_day_results()
     test_changing_a_result_never_changes_that_game_or_earlier_features()
     test_games_in_prior_days_excludes_current_game()
     test_confidence_tiers_and_paired_bootstrap()
