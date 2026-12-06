@@ -8,6 +8,10 @@ from operations import PROJECT, digest, safe_path
 from update_data import atomic_json, fetch_json
 
 EVIDENCE = PROJECT/'data/operations/nhl-remaining-20261118'
+# A game with no saved pick by its five-hour deadline can never get one once it has started. Such misses
+# stay listed as errors for this grace period so a fresh failure stands out, then move to the separate
+# "missed (unrecoverable)" list: still counted in captures_missing and shown, still excluded from accuracy.
+UNRECOVERABLE_AFTER = timedelta(hours=24)
 
 
 def grade(actual, predicted):
@@ -27,7 +31,7 @@ def audit():
     with sqlite3.connect('file:'+str(PROJECT/'data/goals/predictions.sqlite3')+'?mode=ro',uri=True) as db:
         db.row_factory = sqlite3.Row
         rows = db.execute("SELECT * FROM fixed_pair_picks WHERE release=? AND (game_date>=date('now','-7 day') OR status='captured') ORDER BY game_id",(config['release'],)).fetchall()
-    feeds, records, errors = {}, [], []
+    feeds, records, errors, unrecoverable = {}, [], [], []
     for row in rows:
         fixture = json.loads(row['fixture'])
         start = datetime.fromisoformat(fixture['start_time_utc'].replace('Z','+00:00'))
@@ -35,7 +39,10 @@ def audit():
                 'captured_at':row['captured_at'],'official_final_verified':False}
         item['capture_due'] = row['status'] != 'excluded' and now > start-timedelta(hours=5)
         item['capture_missing'] = item['capture_due'] and not row['captured_at']
-        if item['capture_missing']:
+        item['missed_unrecoverable'] = item['capture_missing'] and now >= start+UNRECOVERABLE_AFTER
+        if item['missed_unrecoverable']:
+            unrecoverable.append(row['game_id']+': missed (unrecoverable) - no saved forecast before five-hour deadline')
+        elif item['capture_missing']:
             errors.append(row['game_id']+': no saved forecast before five-hour deadline')
         if row['captured_at']:
             remaining = (start-datetime.fromisoformat(row['captured_at'])).total_seconds()
@@ -63,13 +70,15 @@ def audit():
         records.append(item)
     EVIDENCE.mkdir(parents=True,exist_ok=True)
     atomic_json(baseline,baseline_path)
-    result = {'status':'failed' if errors else 'ok','checked_at':now.isoformat(),'release':config['release'],
+    status = 'failed' if errors else 'missed_unrecoverable' if unrecoverable else 'ok'
+    result = {'status':status,'checked_at':now.isoformat(),'release':config['release'],
               'captured':sum(bool(r['captured_at']) for r in records),
               'captures_due':sum(r['capture_due'] for r in records),
               'captures_missing':sum(r['capture_missing'] for r in records),
               'official_finals_verified':sum(r['official_final_verified'] for r in records),
               'results_pending':sum(bool(r['captured_at']) and not r['official_final_verified'] for r in records),
-              'errors':errors,'records':records}
+              'captures_missed_unrecoverable':len(unrecoverable),
+              'errors':errors,'missed_unrecoverable':unrecoverable,'records':records}
     atomic_json(result,EVIDENCE/'capture-and-results-audit.json')
     print(json.dumps(result))
     return result
@@ -80,7 +89,7 @@ if __name__ == '__main__':
     assert grade([4,2],[3,2])=='near_correct'
     assert grade([4,3],[3,2])=='missed'
     try:
-        raise SystemExit(0 if audit()['status']=='ok' else 1)
+        raise SystemExit(0 if audit()['status'] in ('ok','missed_unrecoverable') else 1)
     except (OSError,RuntimeError,ValueError,KeyError,AssertionError) as error:
         atomic_json({'status':'failed','checked_at':datetime.now(timezone.utc).isoformat(),
                      'error':str(error) or type(error).__name__},EVIDENCE/'capture-and-results-audit.json')

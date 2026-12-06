@@ -121,8 +121,9 @@ def summary(server):
     if audit_path.exists():
         data = json.loads(audit_path.read_text())
         audit = {key: data.get(key) for key in ('status', 'checked_at', 'captured', 'captures_due', 'captures_missing',
-                                                'official_finals_verified', 'results_pending')}
+                                                'official_finals_verified', 'results_pending', 'captures_missed_unrecoverable')}
         audit['recent_errors'] = (data.get('errors') or [])[-5:]
+        audit['missed_unrecoverable'] = [item.split(':')[0] for item in data.get('missed_unrecoverable') or []]
     try:
         board = auth.prediction_scoreboard()
         winner = {**board['total'], 'last_days': [{key: day.get(key) for key in ('date', 'success_points', 'failure_points', 'pending')}

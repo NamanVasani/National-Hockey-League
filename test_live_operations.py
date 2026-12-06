@@ -27,6 +27,24 @@ import update_data
 import backfill_live
 
 
+def check_probe_names_our_readiness_issues():
+    import io
+    body = io.BytesIO(b'{"status":"unavailable","issues":["goals_check_overdue","pregame_inputs_unavailable"]}')
+    healthy = Mock(status=200, headers={})
+    healthy.__enter__ = Mock(return_value=healthy)
+    healthy.__exit__ = Mock(return_value=False)
+    healthy.read.return_value = b'{"status":"ok"}'
+    with patch.object(operations, 'build_opener') as factory:
+        factory.return_value.open.side_effect = [healthy, HTTPError('http://127.0.0.1:8000/ready', 503, 'Service Unavailable', {}, body)]
+        try:
+            operations.probe()
+            raise AssertionError('Unready service was accepted')
+        except RuntimeError as error:
+            message = str(error)
+    assert '/ready returned HTTP 503' in message and 'goals_check_overdue, pregame_inputs_unavailable' in message, message
+    assert 'Our service' in message
+
+
 def check_public_probe_contract():
     headers = {'Content-Security-Policy': "default-src 'self'", 'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'no-store', 'Strict-Transport-Security': 'max-age=31536000'}
@@ -723,6 +741,7 @@ def check_reliability_summary():
 
 if __name__ == '__main__':
     check_public_probe_contract()
+    check_probe_names_our_readiness_issues()
     check_live_states()
     check_verified_fallback_and_learning_retry()
     check_daily_live_retry()
