@@ -48,7 +48,7 @@ jobs:
       - run: python test_research_nhl_residual.py
       - run: python test_research_nhl_decisions.py
       - run: python -m py_compile goal_features.py goal_live.py goal_prediction.py goal_performance.py research_goal_prediction.py test_research_goal_prediction.py
-      - run: python -m py_compile check_goal_predictions.py research_nhl_joint.py test_goal_checks.py test_nhl_joint.py test_password_recovery.py deploy/local_service.py
+      - run: python -m py_compile check_goal_predictions.py team_strength.py research_nhl_joint.py test_goal_checks.py test_nhl_joint.py test_password_recovery.py deploy/local_service.py
       - run: python -m py_compile nhl_distribution.py
       - run: python -m py_compile nhl_matchup_model.py
       - run: python -m py_compile nhl_shot_quality.py diagnose_goal_model.py
