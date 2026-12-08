@@ -337,6 +337,70 @@ class GoalChecks(unittest.TestCase):
         self.assertEqual(report['test_games'], after['test_games'])
         self.assertNotEqual(report['test']['mae'], after['test']['mae'])
 
+    def test_champions_league_serves_team_strength_and_other_competitions_do_not(self):
+        from team_strength import TeamStrengthModel, TEAM_STRENGTH_COMPETITIONS
+        self.assertEqual(TEAM_STRENGTH_COMPETITIONS, {('football', 'uefa.champions')})
+        model, report, rows, _ = train(self.history, 'football', competition='uefa.champions')
+        self.assertIsInstance(model, TeamStrengthModel)
+        self.assertEqual(report['name'], 'team_strength')
+        self.assertIn('team_strength', report['validation'])
+        self.assertTrue(rows)
+        default = train(self.history, 'football')[1]
+        for competition in ('esp.1', 'ita.1', 'eng.1'):
+            other, report, _, _ = train(self.history, 'football', competition=competition)
+            self.assertNotIsInstance(other, TeamStrengthModel)
+            self.assertNotEqual(report['name'], 'team_strength')
+            self.assertEqual(report['validation'], default['validation'])
+
+    def test_team_strength_test_outcomes_do_not_select_parameters(self):
+        _, report, _, _ = train(self.history, 'football', competition='uefa.champions')
+        changed = deepcopy(self.history)
+        for game in changed:
+            if game['start_time_utc'][:10] >= report['test_start']:
+                game['home_score'] = 9
+        _, after, _, _ = train(changed, 'football', competition='uefa.champions')
+        self.assertEqual(report['team_strength'], after['team_strength'])
+        self.assertEqual(report['validation'], after['validation'])
+        self.assertEqual(report['interval_radius'], after['interval_radius'])
+
+    def test_team_strength_state_ignores_same_day_and_later_results(self):
+        from team_strength import sequential_states
+        games = eligible(self.history)
+        index = 300
+        day = games[index]['start_time_utc'][:10]
+        changed = deepcopy(games)
+        for game in changed:
+            if game['start_time_utc'][:10] >= day:
+                game['home_score'], game['away_score'] = 7, 0
+        self.assertEqual(sequential_states(games, 10)[index], sequential_states(changed, 10)[index])
+
+    def test_champions_league_release_serves_and_keeps_captured_picks(self):
+        from team_strength import TeamStrengthModel
+        with TemporaryDirectory() as root:
+            service = GoalPrediction(root=root)
+            day = (datetime.now(timezone.utc) + timedelta(days=2)).date().isoformat()
+            game = {**match(), 'state': 'FUT', 'start_time_utc': day + 'T12:00:00+00:00'}
+            with patch('goal_prediction.uses_team_strength', return_value=False):
+                old = service.fit('football', 'uefa.champions', self.history)
+            self.assertNotEqual(old['name'], 'team_strength')
+            service.record('football', 'uefa.champions', [game])
+            with service.ledger() as connection:
+                saved = tuple(connection.execute('SELECT * FROM score_picks').fetchone())
+            service._cache.clear()
+            self.assertEqual(service.load('football', 'uefa.champions')[1]['version'], old['version'])
+            new = service.fit('football', 'uefa.champions', self.history)
+            self.assertEqual(new['name'], 'team_strength')
+            self.assertNotEqual(new['version'], old['version'])
+            service._cache.clear()
+            self.assertIsInstance(service.load('football', 'uefa.champions')[0], TeamStrengthModel)
+            forecast = service.predict('football', 'uefa.champions', str(game['home']), str(game['away']), day)
+            self.assertEqual(forecast['model_name'], 'team_strength')
+            self.assertEqual(len(forecast['score']), 2)
+            service.record('football', 'uefa.champions', [game])
+            with service.ledger() as connection:
+                self.assertEqual(tuple(connection.execute('SELECT * FROM score_picks').fetchone()), saved)
+                self.assertEqual(connection.execute('SELECT count(*) FROM score_picks').fetchone()[0], 1)
+
     def test_metrics_do_not_confuse_tolerance_with_exact(self):
         result = metrics([[1, 2], [3, 4]], [[2, 2], [3, 3]], 1)
         self.assertEqual(result['exact_team_accuracy'], .5)
