@@ -8,7 +8,7 @@
   <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
   <title>{{PAGE_TITLE}} — IceEdge NHL</title>
   <link rel="stylesheet" href="/app.css?v=multisport-1">
-  <link rel="stylesheet" href="/sports.css?v=1">
+  <link rel="stylesheet" href="/sports.css?v=2">
   <script src="/sport-ui.js?v=2" defer></script>
   <script src="/app.js?v=multisport-2" defer></script>
   <script src="/motion.js?v=multisport-1" defer></script>
@@ -145,6 +145,7 @@
       <div id="live-message" class="message" role="status" aria-live="polite"></div>
       <div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="live-updated">Connecting…</strong></div>
       <div id="prediction-games" class="live-games"></div>
+      <aside id="prediction-slip" class="prediction-slip" hidden aria-label="My prediction slip"></aside>
     </section>
     <!-- /page -->
     <!-- page:schedule -->
@@ -236,6 +237,7 @@
           <tbody id="history-games"></tbody>
         </table>
       </div>
+      <div id="standings" class="standings-block" hidden aria-label="Season table"></div>
     </section>
     <!-- /page -->
     <!-- page:goal-prediction -->

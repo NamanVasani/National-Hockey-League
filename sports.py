@@ -514,6 +514,75 @@ def probabilities(bundle, values):
     return dict(zip(bundle['classes'], map(float, output)))
 
 
+def _settled(game):
+    """A completed, eligible result with a known winner (draws allowed)."""
+    return game.get('model_eligible', True) and game.get('winner') in ('home', 'away', 'draw') and game.get('state', 'OFF') == 'OFF'
+
+
+def _result_for(game, team):
+    if game['winner'] == 'draw':
+        return 'D'
+    return 'W' if game[game['winner']] == team else 'L'
+
+
+def _line(game, team):
+    side = 'home' if game['home'] == team else 'away'
+    other = 'away' if side == 'home' else 'home'
+    return {'game_date': game['game_date'], 'opponent': game[other + '_name'], 'venue': side,
+            'score': f"{game[side + '_score']}-{game[other + '_score']}", 'result': _result_for(game, team)}
+
+
+def matchup_summary(history, home, away, before, limit=5):
+    """Form guide + head-to-head using only results strictly before `before` (no leakage of the match itself)."""
+    past = sorted((game for game in history if _settled(game) and game['game_date'] < before),
+                  key=lambda game: game['game_date'], reverse=True)
+
+    def form(team):
+        lines = [_line(game, team) for game in past if team in (game['home'], game['away'])][:limit]
+        return {'team': team, 'last': lines, 'wins': sum(line['result'] == 'W' for line in lines),
+                'draws': sum(line['result'] == 'D' for line in lines), 'losses': sum(line['result'] == 'L' for line in lines)}
+
+    meetings = [game for game in past if {game['home'], game['away']} == {home, away}]
+    h2h = [_line(game, home) for game in meetings[:limit]]
+    return {'before': before, 'home': form(home), 'away': form(away), 'head_to_head': h2h,
+            'head_to_head_total': {'meetings': len(meetings),
+                                   'home_wins': sum(_result_for(game, home) == 'W' for game in meetings),
+                                   'away_wins': sum(_result_for(game, away) == 'W' for game in meetings),
+                                   'draws': sum(game['winner'] == 'draw' for game in meetings)},
+            'note': 'Collected results only, strictly before the match date.'}
+
+
+def standings_table(history, sport, season):
+    """Table computed from collected results (not an official league table)."""
+    rows = {}
+    for game in history:
+        if game.get('season') != season or not _settled(game):
+            continue
+        for side, other in (('home', 'away'), ('away', 'home')):
+            row = rows.setdefault(game[side], {'id': game[side], 'name': game[side + '_name'], 'played': 0, 'wins': 0,
+                                               'draws': 0, 'losses': 0, 'scored': 0, 'conceded': 0, 'form': []})
+            result = _result_for(game, game[side])
+            row['played'] += 1
+            row[{'W': 'wins', 'D': 'draws', 'L': 'losses'}[result]] += 1
+            row['scored'] += game[side + '_score'] or 0
+            row['conceded'] += game[other + '_score'] or 0
+            row['form'].append((game['game_date'], result))
+    table = []
+    for row in rows.values():
+        row['form'] = [result for _, result in sorted(row['form'])[-5:]]
+        row['difference'] = row['scored'] - row['conceded']
+        row['points'] = (row['wins'] * 3 + row['draws'] if sport == 'football' else row['wins'] * 4 + row['draws'] * 2) if sport in ('football', 'rugby') else None
+        row['win_rate'] = row['wins'] / row['played'] if row['played'] else None
+        table.append(row)
+    key = (lambda row: (-row['points'], -row['difference'], -row['scored'], row['name'])) if sport in ('football', 'rugby') \
+        else (lambda row: (-row['win_rate'], -row['wins'], -row['difference'], row['name']))
+    table.sort(key=key)
+    for rank, row in enumerate(table, 1):
+        row['rank'] = rank
+    return {'season': season, 'rows': table, 'points_rule': {'football': '3 win / 1 draw', 'rugby': '4 win / 2 draw (no bonus points)'}.get(sport, 'win rate'),
+            'note': 'Computed from collected results; not an official league table (no bonus points, groups or tiebreakers).'}
+
+
 class SportsHub:
     def __init__(self, root=ROOT):
         self.root = Path(root)
@@ -1241,7 +1310,8 @@ class SportsHub:
         selection(sport, competition)
         allowed = {'status': set(), 'model': set(), 'predictions': set(), 'coverage': {'date'},
                    'schedule': {'date'}, 'live': {'date'}, 'estimates': {'date'},
-                   'archive': {'season'}, 'history': {'team'}, 'badge': {'id'}}
+                   'archive': {'season'}, 'history': {'team'}, 'badge': {'id'},
+                   'matchup': {'home', 'away', 'before'}, 'standings': {'season'}}
         if action not in allowed or set(query) != allowed[action] or any(len(values) != 1 for values in query.values()):
             raise ValueError('Invalid sports request parameters.')
         if action in ('status', 'model'):
@@ -1258,6 +1328,16 @@ class SportsHub:
                     'refresh_seconds': 30,
                     **({'coverage': self.coverage(sport, competition, day)} if action == 'estimates' else {})}
         history = self.history(sport, competition)
+        if action == 'matchup':
+            home, away = query['home'][0], query['away'][0]
+            if not all(re.fullmatch(r'[A-Za-z0-9_-]{1,50}', value) for value in (home, away)) or home == away:
+                raise ValueError('Choose two different valid participants.')
+            return matchup_summary(history, home, away, validate_day(query['before'][0]))
+        if action == 'standings':
+            season = query['season'][0]
+            if not re.fullmatch(r'20\d{2}', season):
+                raise ValueError('Choose a four-digit season year.')
+            return standings_table(history, sport, int(season))
         if action == 'archive':
             season = query['season'][0]
             if not re.fullmatch(r'20\d{2}', season):

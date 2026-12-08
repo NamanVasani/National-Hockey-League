@@ -51,6 +51,75 @@
     if (prediction.limited_history) block.append(make('p', 'Limited participant history · new participants use the model’s initial ratings. Treat this estimate with extra uncertainty.', 'forecast-caution'));
     return block;
   }
+  const formChips = results => { const row = make('div', undefined, 'form-chart mini-form'); row.append(...results.map(r => make('span', r, r === 'L' ? 'loss' : r === 'D' ? 'ot' : ''))); return row; };
+  function matchCentre(game) {
+    const details = make('details', undefined, 'match-centre'); let loaded = false;
+    details.append(make('summary', 'Match centre · form & head-to-head'));
+    const body = make('div', undefined, 'match-centre-body'); details.append(body);
+    const load = async () => {
+      if (loaded) return; loaded = true; body.replaceChildren(make('p', 'Loading collected results…', 'sport-empty'));
+      try {
+        const data = await api('matchup', {home: game.home, away: game.away, before: game.game_date});
+        const column = (side, name) => {
+          const block = make('div', undefined, 'match-centre-side'), form = data[side];
+          block.append(make('strong', name), formChips(form.last.map(line => line.result).reverse()),
+            make('small', form.last.length ? `${form.wins}W ${form.draws}D ${form.losses}L · last ${form.last.length}` : 'No collected results yet'));
+          return block;
+        };
+        const sides = make('div', undefined, 'match-centre-sides'); sides.append(column('away', game.away_name), column('home', game.home_name));
+        const total = data.head_to_head_total;
+        const h2h = make('div', undefined, 'match-centre-h2h');
+        h2h.append(make('strong', total.meetings ? `Head-to-head · ${total.meetings} collected meetings` : 'Head-to-head · no collected meetings'));
+        if (total.meetings) {
+          h2h.append(make('small', `${game.home_name} ${total.home_wins} · Draws ${total.draws} · ${game.away_name} ${total.away_wins}`));
+          const list = make('ul'); list.append(...data.head_to_head.map(line => make('li', `${line.game_date} · ${game.home_name} ${line.score} ${line.opponent} (${line.result})`))); h2h.append(list);
+        }
+        body.replaceChildren(sides, h2h, make('p', data.note, 'model-note'));
+      } catch (error) { loaded = false; body.replaceChildren(make('p', error.message, 'forecast-caution')); }
+    };
+    details.addEventListener('toggle', () => details.open ? load() : undefined);
+    return details;
+  }
+  // Free prediction slip: stored only in this browser, no money, no odds, no payments.
+  const slipKey = 'iceedge.slip.v1';
+  const readSlip = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(slipKey) || '[]'); return Array.isArray(v) ? v : []; } catch (_e) { return []; } };
+  const writeSlip = items => { try { globalThis.localStorage?.setItem(slipKey, JSON.stringify(items.slice(-50))); } catch (_e) { /* storage unavailable */ } };
+  function slipButtons(game) {
+    const wrap = make('div', undefined, 'slip-choices');
+    wrap.append(make('small', 'Your call (free, no money):'));
+    const options = [['away', game.away_name], ...(sport === 'football' || game.pregame?.draw_probability > 0 ? [['draw', 'Draw']] : []), ['home', game.home_name]];
+    for (const [side, name] of options) {
+      const button = make('button', name, 'slip-choice'); button.type = 'button';
+      button.addEventListener('click', () => {
+        const items = readSlip().filter(item => !(item.sport === sport && item.game_id === game.game_id));
+        items.push({sport, competition, game_id: game.game_id, game_date: game.game_date, label: `${game.away_name} vs ${game.home_name}`, pick: side, pick_name: name,
+          model_pick: game.pregame?.winner_name || null, model_probability: game.pregame ? game.pregame[side + '_probability'] : null});
+        writeSlip(items); renderSlip();
+      });
+      wrap.append(button);
+    }
+    return wrap;
+  }
+  let slipResults = new Map();
+  function renderSlip() {
+    const host = $('#prediction-slip'); if (!host) return;
+    const items = readSlip().filter(item => item.sport === sport && item.competition === competition);
+    host.hidden = false;
+    const list = make('ul', undefined, 'slip-list');
+    let right = 0, settled = 0;
+    for (const item of items) {
+      const result = slipResults.get(item.game_id);
+      const outcome = result ? (result === item.pick ? 'Correct' : 'Missed') : 'Pending';
+      if (result) { settled += 1; if (result === item.pick) right += 1; }
+      const row = make('li', `${item.game_date} · ${item.label} · you: ${item.pick_name}` + (Number.isFinite(item.model_probability) ? ` (model gives ${pct(item.model_probability)})` : '') + ` · ${outcome}`);
+      const remove = make('button', 'Remove', 'slip-remove'); remove.type = 'button';
+      remove.addEventListener('click', () => { writeSlip(readSlip().filter(other => !(other.sport === sport && other.game_id === item.game_id))); renderSlip(); });
+      row.append(remove); list.append(row);
+    }
+    host.replaceChildren(make('h3', 'My prediction slip'),
+      make('p', items.length ? `${items.length} picks · ${settled ? `${right} / ${settled} settled correct · 10 points each = ${right * 10} pts` : 'none settled yet'}` : 'Tap a side on any upcoming match to add your own call. Free game: points only, no money, no odds, stored on this device.', 'model-note'),
+      list);
+  }
   function card(game, predictions = false) {
     const article = make('article', undefined, 'live-game sport-game' + (game.state === 'LIVE' ? ' is-live' : ''));
     const heading = make('div', undefined, 'live-game-top');
@@ -83,6 +152,8 @@
       } else {
         article.append(make('p', game.prediction_error || (game.state === 'FUT' ? 'No verified forecast is available for this matchup yet.' : 'Not scored · no prediction was recorded before play.'), 'forecast-caution'));
       }
+      if (page === 'predictions' && game.state !== 'CANCELLED') article.append(matchCentre(game));
+      if (page === 'predictions' && game.state === 'FUT') article.append(slipButtons(game));
       if (game.state === 'LIVE') article.append(make('small', 'Live score updates are available. An in-game probability model has not been activated for this competition.'));
       if (page === 'archive' && game.pregame) {
         const link = make('a', 'View daily prediction performance ↗', 'module-inline-link');
@@ -95,6 +166,8 @@
   function empty(host, message) { host?.replaceChildren(make('p', message, 'sport-empty')); }
   function showGames(host, games, predictions = false) {
     remember(games);
+    for (const game of games) if (game.state === 'OFF' && game.model_eligible !== false && game.winner) slipResults.set(game.game_id, game.winner);
+    if (page === 'predictions') renderSlip();
     if (!games.length) empty(host, 'No matches were returned for this date and competition. Try another date or competition.');
     else host?.replaceChildren(...games.map(game => card(game, predictions)));
   }
@@ -218,6 +291,24 @@
       text('#history-message', `${participants.get(id)?.name || 'Participant'} · collected results, not an official league standings table`);
     } catch (error) { if (current === requestNumber) text('#history-message', error.message); }
   }
+  async function standings(season) {
+    const host = $('#standings'); if (!host) return;
+    try {
+      const data = await api('standings', {season: String(season)});
+      if (!data.rows.length) return;
+      const points = data.rows[0].points !== null;
+      const head = make('thead'), line = make('tr'), body = make('tbody');
+      line.append(...['#', individual ? 'Player' : 'Team', 'P', 'W', ...(points ? ['D'] : []), 'L', 'Diff', points ? 'Pts' : 'Win %', 'Last 5'].map(value => make('th', value))); head.append(line);
+      for (const row of data.rows) {
+        const tr = make('tr');
+        tr.append(...[row.rank, row.name, row.played, row.wins, ...(points ? [row.draws] : []), row.losses, row.difference > 0 ? '+' + row.difference : row.difference, points ? row.points : pct(row.win_rate)].map(value => make('td', String(value))));
+        const form = make('td'); form.append(formChips(row.form)); tr.append(form); body.append(tr);
+      }
+      const table = make('table'); table.append(head, body);
+      const wrap = make('div', undefined, 'history-table-wrap'); wrap.append(table);
+      host.replaceChildren(make('h3', `${data.season} table · ${data.points_rule}`), wrap, make('p', data.note, 'model-note')); host.hidden = false;
+    } catch (error) { host.replaceChildren(make('p', error.message, 'forecast-caution')); host.hidden = false; }
+  }
   async function initialize() {
     try {
       status = await api('status');
@@ -256,6 +347,7 @@
         if (status.seasons.length) await archive(status.seasons[0]);
         else text('#archive-message', 'Historical match data has not been collected for this competition yet.');
       }
+      if (page === 'teams' && status.seasons?.length) standings(status.seasons[0]);
       if (page === 'teams') {
         if (participants.size) await history($('#history-team').value);
         else text('#history-message', 'Participant records will appear when this competition’s historical feed is connected.');
