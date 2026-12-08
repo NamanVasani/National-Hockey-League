@@ -142,6 +142,36 @@ class SportsChecks(unittest.TestCase):
             self.assertEqual(hub.coverage('football', 'eng.1', future['game_date'])['predicted'], 1)
             self.assertEqual(hub.coverage('football', 'esp.1', future['game_date'])['scheduled'], 0)
 
+    def test_tbd_draw_slots_are_never_forecast_or_scored(self):
+        from sports import result_policy, pick_matches_fixture
+        tbd = match(sport='tennis'); tbd.update(away='-4', away_name='TBD')
+        policy = result_policy(tbd, 'tennis')
+        self.assertFalse(policy['model_eligible'])
+        self.assertIn('TBD', policy['exclusion_reason'])
+        self.assertTrue(result_policy(match(sport='tennis'), 'tennis')['model_eligible'])
+        real = match(sport='tennis')
+        self.assertFalse(pick_matches_fixture({'home': real['home'], 'away': '-4', 'away_name': 'TBD'}, dict(real, away='-4'), real['game_date']))
+        with TemporaryDirectory() as directory:
+            hub = SportsHub(directory)
+            now = datetime.now(timezone.utc)
+            future = match(sport='tennis'); future.update(state='FUT', game_date=now.date().isoformat(),
+                start_time_utc=(now + timedelta(hours=2)).isoformat())
+            stale_pick = {'home': future['home'], 'away': '-3', 'home_name': 'A', 'away_name': 'TBD', 'winner': 'home'}
+            with hub.ledger() as connection:
+                connection.execute('INSERT INTO picks VALUES (?,?,?,?,?,?,?)', ('tennis', 'atp', future['game_id'],
+                    future['game_date'], json.dumps(stale_pick), None, now.isoformat()))
+            fresh = {'home': future['home'], 'away': future['away'], 'home_name': 'A', 'away_name': 'B', 'winner': 'away'}
+            with patch.object(hub, 'board', return_value=([future], False)), patch.object(hub, 'predict', return_value=fresh):
+                games, _ = hub.estimates('tennis', 'atp', future['game_date'])
+            self.assertEqual(games[0]['pregame']['away'], future['away'])
+            # A TBD pick that was already graded stays visible as excluded, never counted as a hit or miss.
+            with hub.ledger() as connection:
+                connection.execute('INSERT INTO picks VALUES (?,?,?,?,?,?,?)', ('tennis', 'atp', 'old', future['game_date'],
+                    json.dumps(stale_pick), 'home', now.isoformat()))
+            scores = hub.scores('tennis', 'atp')
+            self.assertEqual(scores['excluded_placeholder'], 1)
+            self.assertEqual(scores['summary']['scored'], 0)
+
     def test_prediction_finishing_after_start_is_never_saved_as_pregame(self):
         with TemporaryDirectory() as directory:
             hub = SportsHub(directory)

@@ -184,8 +184,17 @@ def source_link(event, match):
     return None
 
 
+def placeholder(identity, name=None):
+    """ESPN fills undecided draw slots with negative ids named TBD/TBA; they are not real players."""
+    return str(identity).startswith('-') or str(name if name is not None else 'x').strip().upper() in ('TBD', 'TBA', '')
+
+
+def placeholder_pick(prediction):
+    return any(placeholder(prediction.get(side), prediction.get(side + '_name')) for side in ('home', 'away'))
+
+
 def pick_matches_fixture(prediction, game, captured_day):
-    return captured_day == game['game_date'] and all(
+    return not placeholder_pick(prediction) and captured_day == game['game_date'] and all(
         prediction.get(side, game[side]) == game[side] for side in ('home', 'away'))
 
 
@@ -206,6 +215,8 @@ def result_policy(game, sport):
         reason = 'No played result: ' + game.get('status_detail', '')
         if 'cancel' in detail or 'abandon' in detail:
             game['state'] = 'CANCELLED'
+    elif any(placeholder(game.get(side), game.get(side + '_name')) for side in ('home', 'away') if game.get(side) is not None):
+        reason = 'Players not decided yet (TBD placeholder); no forecast is made or scored.'
     elif sport == 'basketball' and game.get('season_phase') == 'preseason':
         reason = 'Preseason is outside the regular-season/playoff prediction model.'
     if reason:
@@ -1069,6 +1080,12 @@ class SportsHub:
             args = sport, competition, game['game_id']
             with self.ledger() as connection:
                 row = connection.execute('SELECT prediction, result, game_date FROM picks WHERE sport=? AND competition=? AND game_id=?', args).fetchone()
+            if (row and placeholder_pick(json.loads(row['prediction'])) and game.get('model_eligible', True)
+                    and game['state'] == 'FUT' and datetime.fromisoformat(game['start_time_utc']) > now):
+                # A pick frozen while a draw slot was TBD says nothing about the real match; replace it before play.
+                with self.ledger() as connection:
+                    connection.execute('DELETE FROM picks WHERE sport=? AND competition=? AND game_id=?', args)
+                row = None
             if not row:
                 if not game.get('model_eligible', True):
                     error = game.get('exclusion_reason', 'This match is excluded from model evaluation.')
@@ -1142,11 +1159,13 @@ class SportsHub:
                 LEFT JOIN fixtures f ON p.sport=f.sport AND p.competition=f.competition AND p.game_id=f.game_id
                 WHERE p.sport=? AND p.competition=? ORDER BY p.game_date DESC''', (sport, competition)).fetchall()
         days, versions, phases, records = {}, defaultdict(list), defaultdict(list), []
-        excluded = 0
+        excluded = placeholders = 0
         for row in rows:
             game = result_policy(json.loads(row['fixture']), sport) if row['fixture'] else None
             pick = json.loads(row['prediction'])
-            if row['result'] == 'excluded' or game and (not game.get('model_eligible', True) or not pick_matches_fixture(pick, game, row['game_date'])):
+            if placeholder_pick(pick):
+                placeholders += 1
+            if row['result'] == 'excluded' or placeholder_pick(pick) or game and (not game.get('model_eligible', True) or not pick_matches_fixture(pick, game, row['game_date'])):
                 excluded += 1
                 continue
             day = days.setdefault(row['game_date'], {'date': row['game_date'], 'success_points': 0, 'failure_points': 0, 'pending': 0})
@@ -1164,6 +1183,7 @@ class SportsHub:
                      and (pick.get(pick['winner'] + '_probability') or 0) >= 0.6]
         confident_correct = sum(pick['winner'] == result for pick, result in confident)
         return {'days': list(days.values()), 'summary': prediction_metrics(records), 'excluded': excluded,
+                'excluded_placeholder': placeholders,
                 'confident': {'threshold': 0.6, 'scored': len(confident), 'correct': confident_correct,
                               'accuracy': confident_correct / len(confident) if confident else None},
                 'versions': [{'model_version': key, **prediction_metrics(values)} for key, values in versions.items()],
