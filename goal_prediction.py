@@ -28,7 +28,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from goal_performance import metrics, intervals, nhl_rate_metrics, nhl_joint_metrics, score_quality
+from goal_performance import metrics, total_measures, intervals, nhl_rate_metrics, nhl_joint_metrics, score_quality
 from goal_live import live_score, train_remaining
 from goal_features import WINDOW, MIN_SAMPLES, FEATURE_NAMES, score_features, final_scores, score_day, nhl_season_masks
 from nhl_distribution import score_distribution
@@ -582,6 +582,9 @@ class GoalPrediction:
         exact_overall=summary(exact_rows)
         if day is not None: exact_rows=[row for row in exact_rows if row['game_day']==day]
         overall_summary, live_overall_summary, count_overall = summary(pregame_rows), summary(live_rows), summary(count_rows)
+        # Separate total-score measures over all graded original pregame picks (excluded/pending never count).
+        overall_totals = total_measures(sport, competition, [(row.get('expected', row['score']), row['actual']) for row in pregame_rows
+                                                             if row['result'] in ('correct', 'missed')])
         days = [{'date': date, **summary([row for row in pregame_rows if row['game_day'] == date])}
                 for date in sorted({row['game_day'] for row in pregame_rows}, reverse=True)]
         live_days = [{'date': date, **summary([row for row in live_rows if row['game_day'] == date])}
@@ -629,6 +632,7 @@ class GoalPrediction:
                     'metrics': metrics(actual, predicted, TOLERANCE[sport]) if settled else None},
                 'live': {'recorded': len(live), 'settled': len(live_settled), 'metrics': live_metrics,
                          'note': 'First genuinely observed live score forecast per game. Game stages differ; final scores are never counted as forecasts.'},
+                'totals': overall_totals,
                 'recent': pregame_rows if day is not None else pregame_rows[:100],
                 'live_recent': live_rows if day is not None else live_rows[:100]}
 

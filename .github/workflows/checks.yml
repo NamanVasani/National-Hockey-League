@@ -21,6 +21,8 @@ jobs:
       - run: python test_nhl_feed_fallback.py
       - run: python test_win_model_study.py
       - run: python test_model_study_2026_12.py
+      - run: python test_goals_and_winners_2026_12.py
+      - run: python -m py_compile research/goals_and_winners_2026_12.py
       - run: python -m py_compile research/model_study_2026_12.py research/win_feature_families.py research/goal_model_study_2026_12.py research/sports_model_study_2026_12.py
       - run: python test_research_goal_prediction.py
       - run: python test_goal_checks.py

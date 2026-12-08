@@ -1,0 +1,2230 @@
+{
+ "score_models": [
+  {
+   "sport": "nhl",
+   "competition": "nhl",
+   "kind": "count",
+   "split": {
+    "validation_start": "2024-10-04",
+    "test_start": "2025-10-07",
+    "test_games": 1312,
+    "production_split": "completed NHL seasons; current season excluded"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": 5.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.0678,
+     "total_abs_error": 1.8564,
+     "total_within_band": 0.5495,
+     "over_under_correct": 0.577,
+     "winner_and_margin": 0.3102,
+     "score_log_loss": 3.6891,
+     "total_log_loss": 2.1655,
+     "games": 1312
+    },
+    "league_average": {
+     "exact": 0.0686,
+     "total_abs_error": 1.858,
+     "total_within_band": 0.5556,
+     "over_under_correct": 0.5732,
+     "winner_and_margin": 0.3095,
+     "score_log_loss": 3.6938,
+     "total_log_loss": 2.1612,
+     "games": 1312
+    },
+    "team_strength": {
+     "exact": 0.0701,
+     "total_abs_error": 1.8511,
+     "total_within_band": 0.5122,
+     "over_under_correct": 0.5625,
+     "winner_and_margin": 0.3034,
+     "score_log_loss": 3.6877,
+     "total_log_loss": 2.1637,
+     "games": 1312
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.0701,
+    "total_abs_error": 1.9094,
+    "total_within_band": 0.4657,
+    "over_under_correct": 0.5297,
+    "winner_and_margin": 0.3384,
+    "score_log_loss": 3.7257,
+    "total_log_loss": 2.2065,
+    "games": 1312
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0272,
+     0.0174
+    ],
+    "total_log_loss": [
+     -0.0085,
+     0.0049
+    ],
+    "score_log_loss": [
+     -0.0111,
+     0.0091
+    ],
+    "exact": [
+     -0.0091,
+     0.013
+    ],
+    "over_under_correct": [
+     -0.0297,
+     0.0015
+    ],
+    "total_within_band": [
+     -0.0549,
+     -0.0191
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "basketball",
+   "competition": "nba",
+   "kind": "points",
+   "split": {
+    "validation_start": "2025-11-25",
+    "test_start": "2026-03-26",
+    "test_games": 573,
+    "production_split": "chronological league days"
+   },
+   "production_model": "recent_attack_defence",
+   "over_under_line": 227.5,
+   "total_band": 10,
+   "margin_band": 5,
+   "test": {
+    "production": {
+     "exact": 0.0017,
+     "total_abs_error": 15.1884,
+     "total_within_band": 0.4188,
+     "over_under_correct": 0.5812,
+     "winner_and_margin": 0.2164,
+     "score_log_loss": 7.8697,
+     "total_log_loss": 4.3767,
+     "total_within_5": 0.199,
+     "games": 573
+    },
+    "league_average": {
+     "exact": 0.0,
+     "total_abs_error": 15.9223,
+     "total_within_band": 0.4049,
+     "over_under_correct": 0.4468,
+     "winner_and_margin": 0.1588,
+     "score_log_loss": 7.9866,
+     "total_log_loss": 4.4231,
+     "total_within_5": 0.2129,
+     "games": 573
+    },
+    "team_strength": {
+     "exact": 0.0,
+     "total_abs_error": 14.987,
+     "total_within_band": 0.4188,
+     "over_under_correct": 0.5916,
+     "winner_and_margin": 0.2775,
+     "score_log_loss": 7.8312,
+     "total_log_loss": 4.3622,
+     "total_within_5": 0.2182,
+     "games": 573
+    }
+   },
+   "tuning_selected": {
+    "half_life": 20,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.0024,
+    "total_abs_error": 15.2123,
+    "total_within_band": 0.4084,
+    "over_under_correct": 0.6347,
+    "winner_and_margin": 0.2982,
+    "score_log_loss": 7.8124,
+    "total_log_loss": 4.3677,
+    "total_within_5": 0.2144,
+    "games": 835
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.4805,
+     0.0855
+    ],
+    "total_log_loss": [
+     -0.0305,
+     -0.0001
+    ],
+    "score_log_loss": [
+     -0.0634,
+     -0.0108
+    ],
+    "exact": [
+     -0.0052,
+     0.0
+    ],
+    "over_under_correct": [
+     -0.0122,
+     0.0332
+    ],
+    "total_within_band": [
+     -0.0227,
+     0.0244
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "basketball",
+   "competition": "wnba",
+   "kind": "points",
+   "split": {
+    "validation_start": "2026-05-24",
+    "test_start": "2026-07-30",
+    "test_games": 141,
+    "production_split": "chronological league days"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": 165.5,
+   "total_band": 10,
+   "margin_band": 5,
+   "test": {
+    "production": {
+     "exact": 0.0,
+     "total_abs_error": 14.4034,
+     "total_within_band": 0.4752,
+     "over_under_correct": 0.7518,
+     "winner_and_margin": 0.2837,
+     "score_log_loss": 7.7178,
+     "total_log_loss": 4.3287,
+     "total_within_5": 0.2553,
+     "games": 141
+    },
+    "league_average": {
+     "exact": 0.0,
+     "total_abs_error": 15.2713,
+     "total_within_band": 0.3901,
+     "over_under_correct": 0.6809,
+     "winner_and_margin": 0.1844,
+     "score_log_loss": 7.8281,
+     "total_log_loss": 4.3744,
+     "total_within_5": 0.2057,
+     "games": 141
+    },
+    "team_strength": {
+     "exact": 0.0,
+     "total_abs_error": 15.2316,
+     "total_within_band": 0.4113,
+     "over_under_correct": 0.7163,
+     "winner_and_margin": 0.305,
+     "score_log_loss": 7.6409,
+     "total_log_loss": 4.3314,
+     "total_within_5": 0.1631,
+     "games": 141
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 2,
+    "rho": 0.0,
+    "exact": 0.006,
+    "total_abs_error": 16.9854,
+    "total_within_band": 0.3832,
+    "over_under_correct": 0.6168,
+    "winner_and_margin": 0.3234,
+    "score_log_loss": 8.0211,
+    "total_log_loss": 4.5852,
+    "total_within_5": 0.2275,
+    "games": 167
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.2657,
+     1.7816
+    ],
+    "total_log_loss": [
+     -0.0546,
+     0.0565
+    ],
+    "score_log_loss": [
+     -0.1677,
+     0.0056
+    ],
+    "exact": [
+     0.0,
+     0.0
+    ],
+    "over_under_correct": [
+     -0.078,
+     0.0071
+    ],
+    "total_within_band": [
+     -0.1418,
+     0.0142
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "eng.1",
+   "kind": "count",
+   "split": {
+    "validation_start": "2020-12-21",
+    "test_start": "2023-10-28",
+    "test_games": 1124,
+    "production_split": "chronological league days"
+   },
+   "production_model": "ridge",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1174,
+     "total_abs_error": 1.294,
+     "total_within_band": 0.645,
+     "over_under_correct": 0.5534,
+     "winner_and_margin": 0.3461,
+     "score_log_loss": 2.9953,
+     "total_log_loss": 1.8875,
+     "games": 1124
+    },
+    "league_average": {
+     "exact": 0.1174,
+     "total_abs_error": 1.2798,
+     "total_within_band": 0.653,
+     "over_under_correct": 0.5694,
+     "winner_and_margin": 0.2571,
+     "score_log_loss": 3.0673,
+     "total_log_loss": 1.8854,
+     "games": 1124
+    },
+    "team_strength": {
+     "exact": 0.1077,
+     "total_abs_error": 1.2863,
+     "total_within_band": 0.6521,
+     "over_under_correct": 0.5783,
+     "winner_and_margin": 0.3577,
+     "score_log_loss": 2.9847,
+     "total_log_loss": 1.885,
+     "games": 1124
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": 0.05,
+    "exact": 0.1122,
+    "total_abs_error": 1.3332,
+    "total_within_band": 0.6131,
+    "over_under_correct": 0.5529,
+    "winner_and_margin": 0.385,
+    "score_log_loss": 2.9453,
+    "total_log_loss": 1.8884,
+    "games": 1096
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0238,
+     0.0079
+    ],
+    "total_log_loss": [
+     -0.0125,
+     0.0068
+    ],
+    "score_log_loss": [
+     -0.0258,
+     0.0037
+    ],
+    "exact": [
+     -0.0258,
+     0.0062
+    ],
+    "over_under_correct": [
+     -0.0044,
+     0.0543
+    ],
+    "total_within_band": [
+     -0.0053,
+     0.0205
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "esp.1",
+   "kind": "count",
+   "split": {
+    "validation_start": "2021-02-13",
+    "test_start": "2024-01-26",
+    "test_games": 1054,
+    "production_split": "chronological league days"
+   },
+   "production_model": "ridge",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1594,
+     "total_abs_error": 1.2628,
+     "total_within_band": 0.6603,
+     "over_under_correct": 0.5579,
+     "winner_and_margin": 0.4061,
+     "score_log_loss": 2.832,
+     "total_log_loss": 1.8401,
+     "games": 1054
+    },
+    "league_average": {
+     "exact": 0.1423,
+     "total_abs_error": 1.3114,
+     "total_within_band": 0.6072,
+     "over_under_correct": 0.5104,
+     "winner_and_margin": 0.2505,
+     "score_log_loss": 2.9611,
+     "total_log_loss": 1.8722,
+     "games": 1054
+    },
+    "team_strength": {
+     "exact": 0.1461,
+     "total_abs_error": 1.2465,
+     "total_within_band": 0.6717,
+     "over_under_correct": 0.5759,
+     "winner_and_margin": 0.3928,
+     "score_log_loss": 2.8168,
+     "total_log_loss": 1.8338,
+     "games": 1054
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.1378,
+    "total_abs_error": 1.3242,
+    "total_within_band": 0.6302,
+    "over_under_correct": 0.5716,
+    "winner_and_margin": 0.3893,
+    "score_log_loss": 2.8076,
+    "total_log_loss": 1.8685,
+    "games": 1125
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0298,
+     -0.0029
+    ],
+    "total_log_loss": [
+     -0.0148,
+     0.0025
+    ],
+    "score_log_loss": [
+     -0.0284,
+     -0.002
+    ],
+    "exact": [
+     -0.0304,
+     0.0048
+    ],
+    "over_under_correct": [
+     -0.0105,
+     0.0493
+    ],
+    "total_within_band": [
+     -0.0038,
+     0.0266
+    ]
+   },
+   "promotion": {
+    "promote": true,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "fifa.friendly",
+   "kind": "count",
+   "split": {
+    "validation_start": "2023-01-12",
+    "test_start": "2025-02-07",
+    "test_games": 419,
+    "production_split": "chronological league days"
+   },
+   "production_model": "poisson",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1217,
+     "total_abs_error": 1.355,
+     "total_within_band": 0.6181,
+     "over_under_correct": 0.568,
+     "winner_and_margin": 0.389,
+     "score_log_loss": 2.9246,
+     "total_log_loss": 1.9067,
+     "games": 419
+    },
+    "league_average": {
+     "exact": 0.1169,
+     "total_abs_error": 1.39,
+     "total_within_band": 0.5895,
+     "over_under_correct": 0.5227,
+     "winner_and_margin": 0.2745,
+     "score_log_loss": 3.0858,
+     "total_log_loss": 1.9129,
+     "games": 419
+    },
+    "team_strength": {
+     "exact": 0.1313,
+     "total_abs_error": 1.3443,
+     "total_within_band": 0.6038,
+     "over_under_correct": 0.5585,
+     "winner_and_margin": 0.3842,
+     "score_log_loss": 2.9463,
+     "total_log_loss": 1.9046,
+     "games": 419
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": -0.1,
+    "exact": 0.1507,
+    "total_abs_error": 1.3269,
+    "total_within_band": 0.6422,
+    "over_under_correct": 0.5537,
+    "winner_and_margin": 0.3955,
+    "score_log_loss": 2.9569,
+    "total_log_loss": 1.8885,
+    "games": 531
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0429,
+     0.0237
+    ],
+    "total_log_loss": [
+     -0.025,
+     0.0207
+    ],
+    "score_log_loss": [
+     -0.0063,
+     0.0515
+    ],
+    "exact": [
+     -0.0239,
+     0.043
+    ],
+    "over_under_correct": [
+     -0.0692,
+     0.0453
+    ],
+    "total_within_band": [
+     -0.0453,
+     0.0167
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "fifa.worldq.afc",
+   "kind": "count",
+   "split": {
+    "validation_start": "2024-06-11",
+    "test_start": "2025-03-25",
+    "test_games": 35,
+    "production_split": "chronological league days"
+   },
+   "production_model": "poisson",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1143,
+     "total_abs_error": 1.2659,
+     "total_within_band": 0.6286,
+     "over_under_correct": 0.5143,
+     "winner_and_margin": 0.2857,
+     "score_log_loss": 2.7242,
+     "total_log_loss": 1.8091,
+     "games": 35
+    },
+    "league_average": {
+     "exact": 0.1143,
+     "total_abs_error": 1.274,
+     "total_within_band": 0.6,
+     "over_under_correct": 0.4286,
+     "winner_and_margin": 0.2857,
+     "score_log_loss": 2.8833,
+     "total_log_loss": 1.8369,
+     "games": 35
+    },
+    "team_strength": {
+     "exact": 0.0571,
+     "total_abs_error": 1.17,
+     "total_within_band": 0.6571,
+     "over_under_correct": 0.5143,
+     "winner_and_margin": 0.2,
+     "score_log_loss": 2.617,
+     "total_log_loss": 1.7344,
+     "games": 35
+    }
+   },
+   "tuning_selected": {
+    "half_life": 20,
+    "shrink": 20,
+    "rho": -0.05,
+    "exact": 0.1481,
+    "total_abs_error": 1.5195,
+    "total_within_band": 0.4691,
+    "over_under_correct": 0.5062,
+    "winner_and_margin": 0.4815,
+    "score_log_loss": 2.8684,
+    "total_log_loss": 1.9711,
+    "games": 81
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.3085,
+     0.1335
+    ],
+    "total_log_loss": [
+     -0.1806,
+     0.0386
+    ],
+    "score_log_loss": [
+     -0.2582,
+     0.0428
+    ],
+    "exact": [
+     -0.1714,
+     0.0571
+    ],
+    "over_under_correct": [
+     -0.2,
+     0.2286
+    ],
+    "total_within_band": [
+     -0.0864,
+     0.1429
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "fifa.worldq.conmebol",
+   "kind": "count",
+   "split": {
+    "validation_start": "2023-10-17",
+    "test_start": "2024-11-14",
+    "test_games": 40,
+    "production_split": "chronological league days"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.25,
+     "total_abs_error": 1.4316,
+     "total_within_band": 0.675,
+     "over_under_correct": 0.65,
+     "winner_and_margin": 0.6,
+     "score_log_loss": 3.0068,
+     "total_log_loss": 2.1019,
+     "games": 40
+    },
+    "league_average": {
+     "exact": 0.15,
+     "total_abs_error": 1.5819,
+     "total_within_band": 0.525,
+     "over_under_correct": 0.625,
+     "winner_and_margin": 0.4,
+     "score_log_loss": 2.8101,
+     "total_log_loss": 2.0106,
+     "games": 40
+    },
+    "team_strength": {
+     "exact": 0.175,
+     "total_abs_error": 1.4154,
+     "total_within_band": 0.6,
+     "over_under_correct": 0.65,
+     "winner_and_margin": 0.425,
+     "score_log_loss": 2.6448,
+     "total_log_loss": 1.9691,
+     "games": 40
+    }
+   },
+   "tuning_selected": {
+    "half_life": 5,
+    "shrink": 20,
+    "rho": -0.05,
+    "exact": 0.2,
+    "total_abs_error": 1.1312,
+    "total_within_band": 0.6857,
+    "over_under_correct": 0.7143,
+    "winner_and_margin": 0.3143,
+    "score_log_loss": 2.473,
+    "total_log_loss": 1.6532,
+    "games": 35
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.178,
+     0.167
+    ],
+    "total_log_loss": [
+     -0.4404,
+     0.0663
+    ],
+    "score_log_loss": [
+     -0.7697,
+     -0.0095
+    ],
+    "exact": [
+     -0.2,
+     0.025
+    ],
+    "over_under_correct": [
+     -0.125,
+     0.125
+    ],
+    "total_within_band": [
+     -0.2,
+     0.05
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "fifa.worldq.uefa",
+   "kind": "count",
+   "split": {
+    "validation_start": "2025-10-10",
+    "test_start": "2025-11-14",
+    "test_games": 46,
+    "production_split": "chronological league days"
+   },
+   "production_model": "recent_attack_defence",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1304,
+     "total_abs_error": 1.7261,
+     "total_within_band": 0.5652,
+     "over_under_correct": 0.6304,
+     "winner_and_margin": 0.3913,
+     "score_log_loss": 3.2547,
+     "total_log_loss": 2.1512,
+     "games": 46
+    },
+    "league_average": {
+     "exact": 0.1304,
+     "total_abs_error": 1.7248,
+     "total_within_band": 0.5652,
+     "over_under_correct": 0.6087,
+     "winner_and_margin": 0.2391,
+     "score_log_loss": 3.6161,
+     "total_log_loss": 2.1707,
+     "games": 46
+    },
+    "team_strength": {
+     "exact": 0.1522,
+     "total_abs_error": 1.6769,
+     "total_within_band": 0.587,
+     "over_under_correct": 0.5217,
+     "winner_and_margin": 0.5,
+     "score_log_loss": 3.2225,
+     "total_log_loss": 2.1416,
+     "games": 46
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.1667,
+    "total_abs_error": 1.408,
+    "total_within_band": 0.6042,
+    "over_under_correct": 0.6042,
+    "winner_and_margin": 0.5,
+    "score_log_loss": 2.8236,
+    "total_log_loss": 1.9135,
+    "games": 48
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.1869,
+     0.0755
+    ],
+    "total_log_loss": [
+     -0.0969,
+     0.0613
+    ],
+    "score_log_loss": [
+     -0.1649,
+     0.0814
+    ],
+    "exact": [
+     0.0,
+     0.0652
+    ],
+    "over_under_correct": [
+     -0.2391,
+     0.0
+    ],
+    "total_within_band": [
+     -0.0652,
+     0.1304
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "fra.1",
+   "kind": "count",
+   "split": {
+    "validation_start": "2020-02-16",
+    "test_start": "2023-09-02",
+    "test_games": 941,
+    "production_split": "chronological league days"
+   },
+   "production_model": "recent_attack_defence",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.0978,
+     "total_abs_error": 1.3694,
+     "total_within_band": 0.6217,
+     "over_under_correct": 0.5505,
+     "winner_and_margin": 0.2572,
+     "score_log_loss": 3.0109,
+     "total_log_loss": 1.9208,
+     "games": 941
+    },
+    "league_average": {
+     "exact": 0.0956,
+     "total_abs_error": 1.3813,
+     "total_within_band": 0.6164,
+     "over_under_correct": 0.5399,
+     "winner_and_margin": 0.22,
+     "score_log_loss": 3.0892,
+     "total_log_loss": 1.9301,
+     "games": 941
+    },
+    "team_strength": {
+     "exact": 0.1126,
+     "total_abs_error": 1.3677,
+     "total_within_band": 0.6227,
+     "over_under_correct": 0.5664,
+     "winner_and_margin": 0.3199,
+     "score_log_loss": 2.9806,
+     "total_log_loss": 1.9204,
+     "games": 941
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": -0.05,
+    "exact": 0.1249,
+    "total_abs_error": 1.2976,
+    "total_within_band": 0.6386,
+    "over_under_correct": 0.552,
+    "winner_and_margin": 0.3272,
+    "score_log_loss": 2.9216,
+    "total_log_loss": 1.8719,
+    "games": 1201
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0144,
+     0.011
+    ],
+    "total_log_loss": [
+     -0.0086,
+     0.0087
+    ],
+    "score_log_loss": [
+     -0.0494,
+     -0.0138
+    ],
+    "exact": [
+     0.0011,
+     0.0287
+    ],
+    "over_under_correct": [
+     -0.0181,
+     0.051
+    ],
+    "total_within_band": [
+     -0.0149,
+     0.017
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "ger.1",
+   "kind": "count",
+   "split": {
+    "validation_start": "2020-10-25",
+    "test_start": "2023-10-29",
+    "test_games": 884,
+    "production_split": "chronological league days"
+   },
+   "production_model": "recent_attack_defence",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.1097,
+     "total_abs_error": 1.411,
+     "total_within_band": 0.6143,
+     "over_under_correct": 0.612,
+     "winner_and_margin": 0.2975,
+     "score_log_loss": 3.1269,
+     "total_log_loss": 1.9609,
+     "games": 884
+    },
+    "league_average": {
+     "exact": 0.1075,
+     "total_abs_error": 1.4353,
+     "total_within_band": 0.6143,
+     "over_under_correct": 0.6131,
+     "winner_and_margin": 0.2557,
+     "score_log_loss": 3.2258,
+     "total_log_loss": 1.975,
+     "games": 884
+    },
+    "team_strength": {
+     "exact": 0.1188,
+     "total_abs_error": 1.4079,
+     "total_within_band": 0.6154,
+     "over_under_correct": 0.6075,
+     "winner_and_margin": 0.3348,
+     "score_log_loss": 3.0821,
+     "total_log_loss": 1.9561,
+     "games": 884
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": -0.1,
+    "exact": 0.1099,
+    "total_abs_error": 1.3689,
+    "total_within_band": 0.6178,
+    "over_under_correct": 0.6105,
+    "winner_and_margin": 0.2953,
+    "score_log_loss": 3.0636,
+    "total_log_loss": 1.932,
+    "games": 955
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0179,
+     0.0119
+    ],
+    "total_log_loss": [
+     -0.0149,
+     0.0055
+    ],
+    "score_log_loss": [
+     -0.0691,
+     -0.0218
+    ],
+    "exact": [
+     -0.0057,
+     0.0238
+    ],
+    "over_under_correct": [
+     -0.0271,
+     0.0181
+    ],
+    "total_within_band": [
+     -0.0124,
+     0.0147
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "ita.1",
+   "kind": "count",
+   "split": {
+    "validation_start": "2021-04-17",
+    "test_start": "2024-03-03",
+    "test_games": 956,
+    "production_split": "chronological league days"
+   },
+   "production_model": "ridge",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.137,
+     "total_abs_error": 1.2883,
+     "total_within_band": 0.6349,
+     "over_under_correct": 0.5021,
+     "winner_and_margin": 0.3923,
+     "score_log_loss": 2.8197,
+     "total_log_loss": 1.8439,
+     "games": 956
+    },
+    "league_average": {
+     "exact": 0.1119,
+     "total_abs_error": 1.2806,
+     "total_within_band": 0.6109,
+     "over_under_correct": 0.5094,
+     "winner_and_margin": 0.2646,
+     "score_log_loss": 2.9301,
+     "total_log_loss": 1.8393,
+     "games": 956
+    },
+    "team_strength": {
+     "exact": 0.1287,
+     "total_abs_error": 1.2665,
+     "total_within_band": 0.6485,
+     "over_under_correct": 0.5345,
+     "winner_and_margin": 0.3975,
+     "score_log_loss": 2.8092,
+     "total_log_loss": 1.8361,
+     "games": 956
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.1682,
+    "total_abs_error": 1.2976,
+    "total_within_band": 0.6573,
+    "over_under_correct": 0.5389,
+    "winner_and_margin": 0.3852,
+    "score_log_loss": 2.8644,
+    "total_log_loss": 1.8618,
+    "games": 1106
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0433,
+     -0.0024
+    ],
+    "total_log_loss": [
+     -0.0199,
+     0.0047
+    ],
+    "score_log_loss": [
+     -0.0244,
+     0.0045
+    ],
+    "exact": [
+     -0.0262,
+     0.0073
+    ],
+    "over_under_correct": [
+     -0.0094,
+     0.0764
+    ],
+    "total_within_band": [
+     -0.0063,
+     0.0324
+    ]
+   },
+   "promotion": {
+    "promote": true,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "uefa.champions",
+   "kind": "count",
+   "split": {
+    "validation_start": "2022-03-09",
+    "test_start": "2024-10-22",
+    "test_games": 246,
+    "production_split": "chronological league days"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.0732,
+     "total_abs_error": 1.7066,
+     "total_within_band": 0.5488,
+     "over_under_correct": 0.565,
+     "winner_and_margin": 0.3415,
+     "score_log_loss": 3.5653,
+     "total_log_loss": 2.2431,
+     "games": 246
+    },
+    "league_average": {
+     "exact": 0.065,
+     "total_abs_error": 1.5606,
+     "total_within_band": 0.5447,
+     "over_under_correct": 0.6585,
+     "winner_and_margin": 0.1585,
+     "score_log_loss": 3.3981,
+     "total_log_loss": 2.0829,
+     "games": 246
+    },
+    "team_strength": {
+     "exact": 0.0854,
+     "total_abs_error": 1.5618,
+     "total_within_band": 0.5285,
+     "over_under_correct": 0.6016,
+     "winner_and_margin": 0.2358,
+     "score_log_loss": 3.3042,
+     "total_log_loss": 2.0916,
+     "games": 246
+    }
+   },
+   "tuning_selected": {
+    "half_life": 40,
+    "shrink": 20,
+    "rho": -0.05,
+    "exact": 0.1115,
+    "total_abs_error": 1.4672,
+    "total_within_band": 0.6033,
+    "over_under_correct": 0.5344,
+    "winner_and_margin": 0.2984,
+    "score_log_loss": 3.1207,
+    "total_log_loss": 1.9755,
+    "games": 305
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.2168,
+     -0.0658
+    ],
+    "total_log_loss": [
+     -0.2194,
+     -0.0848
+    ],
+    "score_log_loss": [
+     -0.3959,
+     -0.1446
+    ],
+    "exact": [
+     -0.0325,
+     0.0529
+    ],
+    "over_under_correct": [
+     -0.0366,
+     0.1057
+    ],
+    "total_within_band": [
+     -0.0732,
+     0.0285
+    ]
+   },
+   "promotion": {
+    "promote": true,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "uefa.europa",
+   "kind": "count",
+   "split": {
+    "validation_start": "2022-02-17",
+    "test_start": "2024-10-24",
+    "test_games": 257,
+    "production_split": "chronological league days"
+   },
+   "production_model": "recent_attack_defence",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.0895,
+     "total_abs_error": 1.3341,
+     "total_within_band": 0.6226,
+     "over_under_correct": 0.5409,
+     "winner_and_margin": 0.2062,
+     "score_log_loss": 3.0293,
+     "total_log_loss": 1.8846,
+     "games": 257
+    },
+    "league_average": {
+     "exact": 0.0817,
+     "total_abs_error": 1.3229,
+     "total_within_band": 0.6148,
+     "over_under_correct": 0.537,
+     "winner_and_margin": 0.1868,
+     "score_log_loss": 3.0392,
+     "total_log_loss": 1.8785,
+     "games": 257
+    },
+    "team_strength": {
+     "exact": 0.0856,
+     "total_abs_error": 1.3503,
+     "total_within_band": 0.607,
+     "over_under_correct": 0.4708,
+     "winner_and_margin": 0.3152,
+     "score_log_loss": 2.9826,
+     "total_log_loss": 1.8978,
+     "games": 257
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.05,
+    "exact": 0.1102,
+    "total_abs_error": 1.3199,
+    "total_within_band": 0.6364,
+    "over_under_correct": 0.4848,
+    "winner_and_margin": 0.3361,
+    "score_log_loss": 2.9859,
+    "total_log_loss": 1.8885,
+    "games": 363
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.0086,
+     0.0433
+    ],
+    "total_log_loss": [
+     -0.0016,
+     0.0303
+    ],
+    "score_log_loss": [
+     -0.0792,
+     -0.0085
+    ],
+    "exact": [
+     -0.0389,
+     0.0311
+    ],
+    "over_under_correct": [
+     -0.144,
+     0.0039
+    ],
+    "total_within_band": [
+     -0.0545,
+     0.0195
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "football",
+   "competition": "uefa.euroq",
+   "kind": "count",
+   "split": {
+    "validation_start": "2023-10-14",
+    "test_start": "2023-11-17",
+    "test_games": 35,
+    "production_split": "chronological league days"
+   },
+   "production_model": "poisson",
+   "over_under_line": 2.5,
+   "total_band": 1,
+   "margin_band": 1,
+   "test": {
+    "production": {
+     "exact": 0.2286,
+     "total_abs_error": 1.3522,
+     "total_within_band": 0.6571,
+     "over_under_correct": 0.5429,
+     "winner_and_margin": 0.6,
+     "score_log_loss": 2.7867,
+     "total_log_loss": 1.8963,
+     "games": 35
+    },
+    "league_average": {
+     "exact": 0.1143,
+     "total_abs_error": 1.3386,
+     "total_within_band": 0.6286,
+     "over_under_correct": 0.4857,
+     "winner_and_margin": 0.2286,
+     "score_log_loss": 3.0442,
+     "total_log_loss": 1.8758,
+     "games": 35
+    },
+    "team_strength": {
+     "exact": 0.2,
+     "total_abs_error": 1.3485,
+     "total_within_band": 0.5429,
+     "over_under_correct": 0.5714,
+     "winner_and_margin": 0.5429,
+     "score_log_loss": 2.8019,
+     "total_log_loss": 1.8859,
+     "games": 35
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.05,
+    "exact": 0.15,
+    "total_abs_error": 1.2631,
+    "total_within_band": 0.675,
+    "over_under_correct": 0.5,
+    "winner_and_margin": 0.5,
+    "score_log_loss": 2.8903,
+    "total_log_loss": 1.8178,
+    "games": 40
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.2552,
+     0.2036
+    ],
+    "total_log_loss": [
+     -0.1848,
+     0.1203
+    ],
+    "score_log_loss": [
+     -0.1763,
+     0.1966
+    ],
+    "exact": [
+     -0.2,
+     0.1429
+    ],
+    "over_under_correct": [
+     -0.1429,
+     0.2
+    ],
+    "total_within_band": [
+     -0.2571,
+     0.0
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "tennis",
+   "competition": "atp",
+   "kind": "sets",
+   "split": {
+    "validation_start": "2026-05-17",
+    "test_start": "2026-08-17",
+    "test_games": 614,
+    "production_split": "chronological league days"
+   },
+   "production_model": "ridge",
+   "over_under_line": "bo3 2.5 / bo5 3.5 sets",
+   "total_band": 0,
+   "margin_band": 0,
+   "test": {
+    "production": {
+     "exact": 0.3762,
+     "total_abs_error": 0.5984,
+     "total_within_band": 0.5261,
+     "over_under_correct": 0.6091,
+     "winner_and_margin": 0.3762,
+     "score_log_loss": 1.397,
+     "total_log_loss": 0.7505,
+     "games": 614
+    },
+    "league_average": {
+     "exact": 0.2948,
+     "total_abs_error": 0.5364,
+     "total_within_band": 0.557,
+     "over_under_correct": 0.627,
+     "winner_and_margin": 0.2948,
+     "score_log_loss": 1.4609,
+     "total_log_loss": 0.7688,
+     "games": 614
+    },
+    "team_strength": {
+     "exact": 0.3844,
+     "total_abs_error": 0.5272,
+     "total_within_band": 0.557,
+     "over_under_correct": 0.627,
+     "winner_and_margin": 0.3844,
+     "score_log_loss": 1.386,
+     "total_log_loss": 0.756,
+     "games": 614
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.3236,
+    "total_abs_error": 0.5372,
+    "total_within_band": 0.5601,
+    "over_under_correct": 0.6481,
+    "winner_and_margin": 0.3236,
+    "score_log_loss": 1.466,
+    "total_log_loss": 0.7759,
+    "games": 1239
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.1113,
+     -0.0288
+    ],
+    "total_log_loss": [
+     -0.0091,
+     0.0182
+    ],
+    "score_log_loss": [
+     -0.0456,
+     0.0209
+    ],
+    "exact": [
+     -0.0277,
+     0.0456
+    ],
+    "over_under_correct": [
+     -0.0163,
+     0.0505
+    ],
+    "total_within_band": [
+     -0.0098,
+     0.0733
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "tennis",
+   "competition": "wta",
+   "kind": "sets",
+   "split": {
+    "validation_start": "2026-05-17",
+    "test_start": "2026-08-27",
+    "test_games": 819,
+    "production_split": "chronological league days"
+   },
+   "production_model": "ridge",
+   "over_under_line": "bo3 2.5 / bo5 3.5 sets",
+   "total_band": 0,
+   "margin_band": 0,
+   "test": {
+    "production": {
+     "exact": 0.3346,
+     "total_abs_error": 0.4795,
+     "total_within_band": 0.6349,
+     "over_under_correct": 0.6349,
+     "winner_and_margin": 0.3346,
+     "score_log_loss": 1.3239,
+     "total_log_loss": 0.6734,
+     "games": 819
+    },
+    "league_average": {
+     "exact": 0.3114,
+     "total_abs_error": 0.4999,
+     "total_within_band": 0.6447,
+     "over_under_correct": 0.6447,
+     "winner_and_margin": 0.3114,
+     "score_log_loss": 1.3871,
+     "total_log_loss": 0.693,
+     "games": 819
+    },
+    "team_strength": {
+     "exact": 0.4042,
+     "total_abs_error": 0.493,
+     "total_within_band": 0.6447,
+     "over_under_correct": 0.6447,
+     "winner_and_margin": 0.4042,
+     "score_log_loss": 1.3463,
+     "total_log_loss": 0.6811,
+     "games": 819
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.3923,
+    "total_abs_error": 0.4938,
+    "total_within_band": 0.6537,
+    "over_under_correct": 0.6537,
+    "winner_and_margin": 0.3923,
+    "score_log_loss": 1.3524,
+    "total_log_loss": 0.6827,
+    "games": 2085
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     0.0086,
+     0.0183
+    ],
+    "total_log_loss": [
+     -0.0015,
+     0.0162
+    ],
+    "score_log_loss": [
+     -0.0054,
+     0.0499
+    ],
+    "exact": [
+     0.0342,
+     0.1099
+    ],
+    "over_under_correct": [
+     -0.0085,
+     0.0269
+    ],
+    "total_within_band": [
+     -0.0085,
+     0.0269
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "volleyball",
+   "competition": "mens-college-volleyball",
+   "kind": "sets",
+   "split": {
+    "validation_start": "2026-03-17",
+    "test_start": "2026-04-09",
+    "test_games": 130,
+    "production_split": "chronological league days"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": "bo3 2.5 / bo5 3.5 sets",
+   "total_band": 0,
+   "margin_band": 0,
+   "test": {
+    "production": {
+     "exact": 0.3692,
+     "total_abs_error": 0.7268,
+     "total_within_band": 0.3846,
+     "over_under_correct": 0.7538,
+     "winner_and_margin": 0.3692,
+     "score_log_loss": 1.6925,
+     "total_log_loss": 1.1313,
+     "games": 130
+    },
+    "league_average": {
+     "exact": 0.2538,
+     "total_abs_error": 0.7072,
+     "total_within_band": 0.3308,
+     "over_under_correct": 0.7538,
+     "winner_and_margin": 0.2538,
+     "score_log_loss": 1.7668,
+     "total_log_loss": 1.1288,
+     "games": 130
+    },
+    "team_strength": {
+     "exact": 0.3231,
+     "total_abs_error": 0.6758,
+     "total_within_band": 0.3769,
+     "over_under_correct": 0.7538,
+     "winner_and_margin": 0.3231,
+     "score_log_loss": 1.609,
+     "total_log_loss": 1.0671,
+     "games": 130
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.425,
+    "total_abs_error": 0.6668,
+    "total_within_band": 0.39,
+    "over_under_correct": 0.83,
+    "winner_and_margin": 0.425,
+    "score_log_loss": 1.4884,
+    "total_log_loss": 1.0064,
+    "games": 200
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.1247,
+     0.0255
+    ],
+    "total_log_loss": [
+     -0.1941,
+     0.0477
+    ],
+    "score_log_loss": [
+     -0.2459,
+     0.0786
+    ],
+    "exact": [
+     -0.1231,
+     0.031
+    ],
+    "over_under_correct": [
+     -0.0231,
+     0.0231
+    ],
+    "total_within_band": [
+     -0.1,
+     0.0923
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  },
+  {
+   "sport": "volleyball",
+   "competition": "womens-college-volleyball",
+   "kind": "sets",
+   "split": {
+    "validation_start": "2026-10-17",
+    "test_start": "2026-11-10",
+    "test_games": 686,
+    "production_split": "chronological league days"
+   },
+   "production_model": "histogram_boosting",
+   "over_under_line": "bo3 2.5 / bo5 3.5 sets",
+   "total_band": 0,
+   "margin_band": 0,
+   "test": {
+    "production": {
+     "exact": 0.3994,
+     "total_abs_error": 0.6219,
+     "total_within_band": 0.4679,
+     "over_under_correct": 0.7828,
+     "winner_and_margin": 0.3994,
+     "score_log_loss": 1.4552,
+     "total_log_loss": 1.0067,
+     "games": 686
+    },
+    "league_average": {
+     "exact": 0.207,
+     "total_abs_error": 0.7204,
+     "total_within_band": 0.3426,
+     "over_under_correct": 0.7872,
+     "winner_and_margin": 0.207,
+     "score_log_loss": 1.8006,
+     "total_log_loss": 1.152,
+     "games": 686
+    },
+    "team_strength": {
+     "exact": 0.3907,
+     "total_abs_error": 0.6096,
+     "total_within_band": 0.449,
+     "over_under_correct": 0.7872,
+     "winner_and_margin": 0.3907,
+     "score_log_loss": 1.4725,
+     "total_log_loss": 1.0026,
+     "games": 686
+    }
+   },
+   "tuning_selected": {
+    "half_life": 10,
+    "shrink": 20,
+    "rho": 0.0,
+    "exact": 0.3821,
+    "total_abs_error": 0.6457,
+    "total_within_band": 0.3763,
+    "over_under_correct": 0.7667,
+    "winner_and_margin": 0.3821,
+    "score_log_loss": 1.4943,
+    "total_log_loss": 1.0208,
+    "games": 1209
+   },
+   "paired_ci_team_strength_minus_production": {
+    "total_abs_error": [
+     -0.03,
+     0.0072
+    ],
+    "total_log_loss": [
+     -0.019,
+     0.0122
+    ],
+    "score_log_loss": [
+     -0.0119,
+     0.0441
+    ],
+    "exact": [
+     -0.0408,
+     0.0233
+    ],
+    "over_under_correct": [
+     0.0,
+     0.0102
+    ],
+    "total_within_band": [
+     -0.0481,
+     0.0102
+    ]
+   },
+   "promotion": {
+    "promote": false,
+    "rule": "lower held-out total MAE (95% range below 0) AND lower total log loss"
+   }
+  }
+ ],
+ "skipped": {
+  "football/conmebol.america": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "football/fifa.cwc": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "football/fifa.world": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "football/uefa.euro": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "football/uefa.europa.conf": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "football/uefa.nations": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "rugby/164205": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "rugby/180659": "KeyError: 'rugby'",
+  "rugby/244293": "RuntimeError: Insufficient history: need 100 matches with at least 30 prior matches per participant.",
+  "rugby/289234": "KeyError: 'rugby'"
+ },
+ "live_scores_graded_only": {
+  "nhl/nhl": {
+   "recorded": 66,
+   "graded": 66,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.0758,
+    "total_abs_error": 1.9361,
+    "total_within_band": 0.4848,
+    "over_under_correct": 0.6515,
+    "winner_and_margin": 0.3636
+   }
+  },
+  "football/esp.1": {
+   "recorded": 50,
+   "graded": 49,
+   "excluded": 0,
+   "pending": 1,
+   "metrics": {
+    "exact": 0.0816,
+    "total_abs_error": 1.5099,
+    "total_within_band": 0.6122,
+    "over_under_correct": 0.4898,
+    "winner_and_margin": 0.3878
+   }
+  },
+  "football/ita.1": {
+   "recorded": 58,
+   "graded": 58,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.0862,
+    "total_abs_error": 1.5343,
+    "total_within_band": 0.6207,
+    "over_under_correct": 0.569,
+    "winner_and_margin": 0.3621
+   }
+  },
+  "football/fra.1": {
+   "recorded": 43,
+   "graded": 43,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.0465,
+    "total_abs_error": 1.4793,
+    "total_within_band": 0.6047,
+    "over_under_correct": 0.5349,
+    "winner_and_margin": 0.2558
+   }
+  },
+  "basketball/nba": {
+   "recorded": 254,
+   "graded": 252,
+   "excluded": 0,
+   "pending": 2,
+   "metrics": {
+    "total_within_5": 0.1825,
+    "exact": 0.004,
+    "total_abs_error": 15.6619,
+    "total_within_band": 0.4048,
+    "over_under_correct": 0.5278,
+    "winner_and_margin": 0.2619
+   }
+  },
+  "basketball/wnba": {
+   "recorded": 3,
+   "graded": 3,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "total_within_5": 0.0,
+    "exact": 0.0,
+    "total_abs_error": 26.8072,
+    "total_within_band": 0.0,
+    "over_under_correct": 1.0,
+    "winner_and_margin": 0.0
+   }
+  },
+  "tennis/atp": {
+   "recorded": 48,
+   "graded": 43,
+   "excluded": 1,
+   "pending": 4,
+   "metrics": {
+    "exact": 0.3256,
+    "total_abs_error": 0.4858,
+    "total_within_band": 0.5814,
+    "over_under_correct": 0.5814,
+    "winner_and_margin": 0.3256
+   }
+  },
+  "tennis/wta": {
+   "recorded": 140,
+   "graded": 127,
+   "excluded": 13,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.2441,
+    "total_abs_error": 0.4391,
+    "total_within_band": 0.685,
+    "over_under_correct": 0.685,
+    "winner_and_margin": 0.2441
+   }
+  },
+  "volleyball/womens-college-volleyball": {
+   "recorded": 1277,
+   "graded": 1217,
+   "excluded": 57,
+   "pending": 3,
+   "metrics": {
+    "exact": 0.3739,
+    "total_abs_error": 0.6451,
+    "total_within_band": 0.4207,
+    "over_under_correct": 0.774,
+    "winner_and_margin": 0.3739
+   }
+  },
+  "football/eng.1": {
+   "recorded": 47,
+   "graded": 47,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.0426,
+    "total_abs_error": 1.3418,
+    "total_within_band": 0.6596,
+    "over_under_correct": 0.4681,
+    "winner_and_margin": 0.2766
+   }
+  },
+  "football/ger.1": {
+   "recorded": 37,
+   "graded": 37,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.1081,
+    "total_abs_error": 1.6381,
+    "total_within_band": 0.5676,
+    "over_under_correct": 0.6486,
+    "winner_and_margin": 0.2973
+   }
+  },
+  "football/uefa.champions": {
+   "recorded": 44,
+   "graded": 26,
+   "excluded": 0,
+   "pending": 18,
+   "metrics": {
+    "exact": 0.0,
+    "total_abs_error": 1.4305,
+    "total_within_band": 0.4231,
+    "over_under_correct": 0.5385,
+    "winner_and_margin": 0.4231
+   }
+  },
+  "football/uefa.europa": {
+   "recorded": 26,
+   "graded": 26,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.1923,
+    "total_abs_error": 1.4634,
+    "total_within_band": 0.6923,
+    "over_under_correct": 0.5,
+    "winner_and_margin": 0.5
+   }
+  },
+  "football/fifa.friendly": {
+   "recorded": 28,
+   "graded": 27,
+   "excluded": 0,
+   "pending": 1,
+   "metrics": {
+    "exact": 0.1852,
+    "total_abs_error": 1.3995,
+    "total_within_band": 0.5556,
+    "over_under_correct": 0.5185,
+    "winner_and_margin": 0.4074
+   }
+  },
+  "rugby/289234": {
+   "recorded": 6,
+   "graded": 0,
+   "excluded": 0,
+   "pending": 6,
+   "metrics": {}
+  },
+  "football/uefa.europa.conf": {
+   "recorded": 18,
+   "graded": 18,
+   "excluded": 0,
+   "pending": 0,
+   "metrics": {
+    "exact": 0.1111,
+    "total_abs_error": 1.167,
+    "total_within_band": 0.6667,
+    "over_under_correct": 0.5556,
+    "winner_and_margin": 0.3889
+   }
+  }
+ },
+ "live_winners_graded_only": {
+  "football/eng.1": {
+   "stored": 61,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 61,
+   "correct": 23,
+   "accuracy": 0.377,
+   "ci95": [
+    0.2661,
+    0.5025
+   ],
+   "naive_accuracy_all_stored": 0.377,
+   "log_loss": 1.1089,
+   "calibration_error": 0.1498,
+   "mean_confidence": 0.512,
+   "top30_games": 18,
+   "top30_accuracy": 0.4444
+  },
+  "tennis/atp": {
+   "stored": 274,
+   "excluded": 49,
+   "pending": 4,
+   "graded": 221,
+   "correct": 144,
+   "accuracy": 0.6516,
+   "ci95": [
+    0.5867,
+    0.7113
+   ],
+   "naive_accuracy_all_stored": 0.5333,
+   "log_loss": 0.635,
+   "calibration_error": 0.0437,
+   "mean_confidence": 0.642,
+   "top30_games": 66,
+   "top30_accuracy": 0.7727
+  },
+  "volleyball/womens-college-volleyball": {
+   "stored": 1644,
+   "excluded": 85,
+   "pending": 3,
+   "graded": 1556,
+   "correct": 1194,
+   "accuracy": 0.7674,
+   "ci95": [
+    0.7457,
+    0.7877
+   ],
+   "naive_accuracy_all_stored": 0.7276,
+   "log_loss": 0.478,
+   "calibration_error": 0.017,
+   "mean_confidence": 0.762,
+   "top30_games": 467,
+   "top30_accuracy": 0.9293
+  },
+  "football/ger.1": {
+   "stored": 49,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 49,
+   "correct": 28,
+   "accuracy": 0.5714,
+   "ci95": [
+    0.4327,
+    0.6998
+   ],
+   "naive_accuracy_all_stored": 0.5714,
+   "log_loss": 0.9981,
+   "calibration_error": 0.1887,
+   "mean_confidence": 0.5193,
+   "top30_games": 15,
+   "top30_accuracy": 0.6
+  },
+  "football/esp.1": {
+   "stored": 63,
+   "excluded": 0,
+   "pending": 1,
+   "graded": 62,
+   "correct": 32,
+   "accuracy": 0.5161,
+   "ci95": [
+    0.3945,
+    0.6359
+   ],
+   "naive_accuracy_all_stored": 0.5161,
+   "log_loss": 1.0115,
+   "calibration_error": 0.044,
+   "mean_confidence": 0.5199,
+   "top30_games": 19,
+   "top30_accuracy": 0.6842
+  },
+  "football/ita.1": {
+   "stored": 72,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 72,
+   "correct": 43,
+   "accuracy": 0.5972,
+   "ci95": [
+    0.4818,
+    0.7028
+   ],
+   "naive_accuracy_all_stored": 0.5972,
+   "log_loss": 0.8811,
+   "calibration_error": 0.1258,
+   "mean_confidence": 0.5705,
+   "top30_games": 22,
+   "top30_accuracy": 0.9091
+  },
+  "football/fra.1": {
+   "stored": 57,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 57,
+   "correct": 30,
+   "accuracy": 0.5263,
+   "ci95": [
+    0.3992,
+    0.6501
+   ],
+   "naive_accuracy_all_stored": 0.5263,
+   "log_loss": 0.9723,
+   "calibration_error": 0.1126,
+   "mean_confidence": 0.4934,
+   "top30_games": 17,
+   "top30_accuracy": 0.6471
+  },
+  "tennis/wta": {
+   "stored": 509,
+   "excluded": 104,
+   "pending": 0,
+   "graded": 405,
+   "correct": 272,
+   "accuracy": 0.6716,
+   "ci95": [
+    0.6244,
+    0.7155
+   ],
+   "naive_accuracy_all_stored": 0.5344,
+   "log_loss": 0.5888,
+   "calibration_error": 0.0521,
+   "mean_confidence": 0.6444,
+   "top30_games": 122,
+   "top30_accuracy": 0.8443
+  },
+  "football/uefa.champions": {
+   "stored": 63,
+   "excluded": 0,
+   "pending": 18,
+   "graded": 45,
+   "correct": 25,
+   "accuracy": 0.5556,
+   "ci95": [
+    0.4118,
+    0.6906
+   ],
+   "naive_accuracy_all_stored": 0.5556,
+   "log_loss": 0.8907,
+   "calibration_error": 0.1608,
+   "mean_confidence": 0.576,
+   "top30_games": 14,
+   "top30_accuracy": 0.9286
+  },
+  "basketball/nba": {
+   "stored": 285,
+   "excluded": 0,
+   "pending": 2,
+   "graded": 283,
+   "correct": 179,
+   "accuracy": 0.6325,
+   "ci95": [
+    0.5749,
+    0.6866
+   ],
+   "naive_accuracy_all_stored": 0.6325,
+   "log_loss": 0.6382,
+   "calibration_error": 0.0443,
+   "mean_confidence": 0.6526,
+   "top30_games": 85,
+   "top30_accuracy": 0.7647
+  },
+  "football/uefa.europa": {
+   "stored": 54,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 54,
+   "correct": 25,
+   "accuracy": 0.463,
+   "ci95": [
+    0.3369,
+    0.5939
+   ],
+   "naive_accuracy_all_stored": 0.463,
+   "log_loss": 1.1247,
+   "calibration_error": 0.1919,
+   "mean_confidence": 0.5676,
+   "top30_games": 16,
+   "top30_accuracy": 0.5
+  },
+  "football/uefa.europa.conf": {
+   "stored": 54,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 54,
+   "correct": 24,
+   "accuracy": 0.4444,
+   "ci95": [
+    0.32,
+    0.5762
+   ],
+   "naive_accuracy_all_stored": 0.4444,
+   "log_loss": 1.0081,
+   "calibration_error": 0.188,
+   "mean_confidence": 0.5418,
+   "top30_games": 16,
+   "top30_accuracy": 0.75
+  },
+  "basketball/wnba": {
+   "stored": 4,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 4,
+   "correct": 2,
+   "accuracy": 0.5,
+   "ci95": [
+    0.15,
+    0.85
+   ],
+   "naive_accuracy_all_stored": 0.5,
+   "log_loss": 0.7224,
+   "calibration_error": 0.5004,
+   "mean_confidence": 0.5952,
+   "top30_games": 1,
+   "top30_accuracy": 0.0
+  },
+  "rugby/289234": {
+   "stored": 11,
+   "excluded": 2,
+   "pending": 7,
+   "graded": 2,
+   "correct": 1,
+   "accuracy": 0.5,
+   "ci95": [
+    0.0945,
+    0.9055
+   ],
+   "naive_accuracy_all_stored": 0.25,
+   "log_loss": 0.7629,
+   "calibration_error": 0.489,
+   "mean_confidence": 0.6896,
+   "top30_games": 1,
+   "top30_accuracy": 1.0
+  },
+  "football/fifa.friendly": {
+   "stored": 38,
+   "excluded": 0,
+   "pending": 1,
+   "graded": 37,
+   "correct": 25,
+   "accuracy": 0.6757,
+   "ci95": [
+    0.5146,
+    0.8037
+   ],
+   "naive_accuracy_all_stored": 0.6757,
+   "log_loss": 0.8982,
+   "calibration_error": 0.1533,
+   "mean_confidence": 0.5445,
+   "top30_games": 11,
+   "top30_accuracy": 0.8182
+  },
+  "football/uefa.nations": {
+   "stored": 44,
+   "excluded": 0,
+   "pending": 0,
+   "graded": 44,
+   "correct": 26,
+   "accuracy": 0.5909,
+   "ci95": [
+    0.4441,
+    0.7231
+   ],
+   "naive_accuracy_all_stored": 0.5909,
+   "log_loss": 0.9202,
+   "calibration_error": 0.079,
+   "mean_confidence": 0.5119,
+   "top30_games": 13,
+   "top30_accuracy": 0.8462
+  }
+ }
+}

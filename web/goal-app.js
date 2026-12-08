@@ -227,6 +227,15 @@
       if (!nearBox) { nearBox = make('p', '', 'message'); nearBox.id = 'goal-within-tolerance'; $('#goal-accuracy-calculation')?.after(nearBox); }
       nearBox.textContent = `Separate measure · each side within ±${near.tolerance} ${near.unit || ''}: ${near.sides_within} of ${near.sides} (${pct(near.side_rate)}). Both sides within ±${near.tolerance}: ${near.both_within} of ${near.matches} (${pct(near.match_rate)}). Exact-score accuracy above is unchanged.`;
     } else if (nearBox) nearBox.remove();
+    const totals = !live && data.totals;
+    let totalsBox = $('#goal-total-measures');
+    if (totals && totals.graded) {
+      if (!totalsBox) { totalsBox = make('p', '', 'message'); totalsBox.id = 'goal-total-measures'; $('#goal-accuracy-calculation')?.after(totalsBox); }
+      const unit = data.report?.unit || '';
+      const band = totals.band ? `within ±${totals.band} ${unit}` : `exactly right (${unit})`;
+      const ou = totals.over_under_graded ? ` Over/under ${totals.line === 'sets' ? '(2.5 sets best-of-3, 3.5 sets best-of-5)' : totals.line}: ${totals.over_under_correct} of ${totals.over_under_graded} (${pct(totals.over_under_rate)}).` : '';
+      totalsBox.textContent = `Separate measure · original pregame picks, graded only · total ${band}: ${totals.total_within} of ${totals.graded} (${pct(totals.total_within_rate)}).${ou} Exact-score accuracy above is unchanged.`;
+    } else if (totalsBox) totalsBox.remove();
     const rule = !counts && !live && data.within_tolerance?.user_rule;
     let ruleBox = $('#goal-user-rule');
     if (rule && rule.settled) {
