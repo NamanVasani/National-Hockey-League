@@ -1,7 +1,7 @@
 """Offline tests for the NHL game centre (goalie matchup, special teams, shots, injuries)."""
 import unittest
 
-from nhl_game_centre import GameCentre, build_game_centre, team_injuries
+from nhl_game_centre import GameCentre, Standings, build_game_centre, build_standings, team_injuries
 
 LANDING_FUT = {
     'id': 2026020499, 'gameState': 'FUT', 'venue': {'default': 'KeyBank Center'},
@@ -81,6 +81,39 @@ class CacheTests(unittest.TestCase):
             raise RuntimeError('down')
         centre = GameCentre(fetch=lambda url, timeout: LANDING_FUT if url.endswith('/landing') else RAIL_FUT, espn=broken)
         self.assertIsNone(centre.get('2026020499')['injuries'])
+
+
+STANDINGS = {'standings': [
+    {'teamAbbrev': {'default': 'BOS'}, 'teamName': {'default': 'Boston Bruins'}, 'conferenceName': 'Eastern', 'divisionName': 'Atlantic',
+     'divisionSequence': 2, 'gamesPlayed': 30, 'wins': 15, 'losses': 10, 'otLosses': 5, 'points': 35, 'pointPctg': .583,
+     'goalFor': 90, 'goalAgainst': 88, 'goalDifferential': 2, 'l10GamesPlayed': 10, 'l10Wins': 5, 'l10Losses': 4, 'l10OtLosses': 1,
+     'streakCode': 'L', 'streakCount': 1},
+    {'teamAbbrev': {'default': 'OTT'}, 'teamName': {'default': 'Ottawa Senators'}, 'conferenceName': 'Eastern', 'divisionName': 'Atlantic',
+     'divisionSequence': 1, 'points': 45, 'l10GamesPlayed': 0},
+    {'teamAbbrev': {'default': 'COL'}, 'conferenceName': 'Western', 'divisionName': 'Central', 'divisionSequence': 1, 'points': 50},
+    {'teamAbbrev': {'default': 'BAD'}, 'points': None}]}
+
+
+class StandingsTests(unittest.TestCase):
+    def test_grouped_by_division_in_official_order(self):
+        result = build_standings(STANDINGS)
+        self.assertEqual(result['team_count'], 3)
+        self.assertEqual([d['name'] for d in result['divisions']], ['Atlantic', 'Central'])
+        atlantic = result['divisions'][0]['teams']
+        self.assertEqual([t['abbrev'] for t in atlantic], ['OTT', 'BOS'])
+        bos = atlantic[1]
+        self.assertEqual((bos['points'], bos['last10'], bos['streak'], bos['goal_diff']), (35, '5-4-1', 'L1', 2))
+        self.assertIsNone(atlantic[0]['last10'])
+        self.assertEqual(result['divisions'][1]['teams'][0]['name'], 'COL')
+
+    def test_empty_and_cache(self):
+        self.assertEqual(build_standings(None)['divisions'], [])
+        calls = []
+        standings = Standings(fetch=lambda url, timeout: calls.append(url) or STANDINGS, clock=lambda: 0)
+        standings.get('2026-12-09'); standings.get('2026-12-09')
+        self.assertEqual(calls, ['https://api-web.nhle.com/v1/standings/2026-12-09'])
+        with self.assertRaises(ValueError):
+            standings.get('../now')
 
 
 if __name__ == '__main__':

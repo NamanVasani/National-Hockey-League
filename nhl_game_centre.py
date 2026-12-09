@@ -207,3 +207,49 @@ class GameCentre:
                 self.cache.clear()
             self.cache[game_id] = (self.clock() + CACHE_SECONDS.get(state, DEFAULT_CACHE), result)
         return result
+
+
+# [improved] Official NHL standings for the Teams page (api-web.nhle.com/v1/standings/{date}).
+def build_standings(payload):
+    """Group the official standings by division, in the league's own order. Pure function (tested offline)."""
+    rows = []
+    for team in (payload or {}).get('standings') or []:
+        abbrev = _text(team.get('teamAbbrev'))
+        if not abbrev or _number(team.get('points')) is None:
+            continue
+        streak = f"{team.get('streakCode') or ''}{team.get('streakCount') or ''}" or None
+        rows.append({'abbrev': abbrev, 'name': _text(team.get('teamName')) or abbrev,
+                     'conference': _text(team.get('conferenceName')), 'division': _text(team.get('divisionName')) or 'League',
+                     'division_rank': _number(team.get('divisionSequence')), 'league_rank': _number(team.get('leagueSequence')),
+                     'wildcard_rank': _number(team.get('wildcardSequence')),
+                     'played': _number(team.get('gamesPlayed')), 'wins': _number(team.get('wins')),
+                     'losses': _number(team.get('losses')), 'ot_losses': _number(team.get('otLosses')),
+                     'points': team['points'], 'point_pct': _number(team.get('pointPctg')),
+                     'regulation_wins': _number(team.get('regulationWins')),
+                     'goals_for': _number(team.get('goalFor')), 'goals_against': _number(team.get('goalAgainst')),
+                     'goal_diff': _number(team.get('goalDifferential')),
+                     'last10': f"{team.get('l10Wins', 0)}-{team.get('l10Losses', 0)}-{team.get('l10OtLosses', 0)}" if _number(team.get('l10GamesPlayed')) else None,
+                     'streak': streak, 'home': f"{team.get('homeWins', 0)}-{team.get('homeLosses', 0)}-{team.get('homeOtLosses', 0)}",
+                     'road': f"{team.get('roadWins', 0)}-{team.get('roadLosses', 0)}-{team.get('roadOtLosses', 0)}"})
+    divisions = {}
+    for row in sorted(rows, key=lambda row: (row['conference'] or '', row['division'], row['division_rank'] or 99)):
+        divisions.setdefault(row['division'], {'name': row['division'], 'conference': row['conference'], 'teams': []})['teams'].append(row)
+    return {'divisions': list(divisions.values()), 'team_count': len(rows),
+            'source': 'Official NHL standings (api-web.nhle.com)',
+            'note': 'Official points: 2 for a win, 1 for an overtime or shootout loss. Ties on points are broken by the NHL’s own order.'}
+
+
+class Standings:
+    def __init__(self, fetch=fetch_json, clock=time.monotonic):
+        self.fetch, self.clock, self.cached, self.lock = fetch, clock, None, threading.Lock()
+
+    def get(self, game_day):
+        if not re.fullmatch(r'20\d{2}-\d{2}-\d{2}', str(game_day)):
+            raise ValueError('Choose a valid standings date.')
+        with self.lock:
+            if self.cached and self.cached[0] == game_day and self.cached[1] > self.clock():
+                return self.cached[2]
+        result = {**build_standings(self.fetch(f'{WEB_API_BASE}/standings/{game_day}', 15)), 'date': game_day}
+        with self.lock:
+            self.cached = (game_day, self.clock() + 600, result)
+        return result

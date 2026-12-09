@@ -225,3 +225,8 @@ body:not([data-sport="nhl"]) .arena-progress { display:none; }
 .centre-series{font-size:.82rem;margin:.4rem 0}
 .slip-choice.is-picked { border-color:var(--acid); background:var(--acid); color:var(--panel-deep, #000); font-weight:700; }
 .archive-more { grid-column:1 / -1; justify-self:center; margin:12px auto; }
+
+/* [improved] NHL official standings */
+.standings-table tr.standings-selected td{background:rgba(46,196,182,.14);font-weight:700}
+.standings-table th:first-child,.standings-table td:first-child{text-align:left}
+.standings-block .history-table-wrap{max-height:none;overflow-y:visible}
