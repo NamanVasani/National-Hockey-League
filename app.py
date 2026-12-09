@@ -166,6 +166,8 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
     html = html.replace('{{SPORT_SWITCH}}', switch).replace('{{COMPETITION_SWITCH}}', selector)
     html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
     html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
+    if sport == 'nhl':
+        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-1')  # NHL game centre [new]
     if sport != 'nhl':
         html = html.replace('/app.js', '/sport-app.js').replace('/motion.js', '/sport-motion.js')
         html = html.replace('<div id="prediction-games"', '<div id="prediction-coverage" class="message" role="status" aria-live="polite"></div><div id="prediction-games"')
@@ -1898,6 +1900,17 @@ class AppHandler(BaseHTTPRequestHandler):
                 if set(query) != {'team'} or len(query['team']) != 1:
                     raise ValueError('Exactly one team parameter is required.')
                 self._json(200, recorded_predictions(self.server.predictor.team_history(query['team'][0])))
+            elif parsed.path == '/api/nhl/game-centre':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                query = parse_qs(parsed.query, keep_blank_values=True)
+                if set(query) != {'game'} or len(query['game']) != 1:
+                    raise ValueError('Exactly one game parameter is required.')
+                if getattr(self.server, 'game_centre', None) is None:
+                    from nhl_game_centre import GameCentre
+                    self.server.game_centre = GameCentre()
+                self._json(200, self.server.game_centre.get(query['game'][0]))
             elif parsed.path in ('/admin', '/admin.js', '/api/admin/summary', '/api/admin/users'):
                 import admin
                 user = self._user()

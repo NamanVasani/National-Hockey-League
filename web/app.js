@@ -296,6 +296,7 @@ function liveGameCard(game, index) {
   if (page !== 'predictions') {
     card.append(top, board);
     if (game.latest_goal) card.append(node('small', 'latest-goal', `Latest goal · ${game.latest_goal.team} · ${game.latest_goal.scorer || 'Scorer pending'} · P${game.latest_goal.period} ${game.latest_goal.time}`));
+    if (game.state !== 'CANCELLED' && game.game_id) card.append(gameCentre(game));
     return card;
   }
 
@@ -332,7 +333,110 @@ function liveGameCard(game, index) {
   if (game.estimate_kind !== 'final') probability.append(node('p', 'forecast-caution', forecastCaution(game.home_probability)));
   if (game.latest_goal) probability.append(node('small', 'latest-goal', `Latest goal · ${game.latest_goal.team} · ${game.latest_goal.scorer || 'Scorer pending'} · P${game.latest_goal.period} ${game.latest_goal.time}`));
   card.append(top, board, probability);
+  if (game.state !== 'CANCELLED' && game.game_id) card.append(gameCentre(game));
   return card;
+}
+
+// [new] Game centre: goalie matchup, special teams, shots and injuries from the free NHL / ESPN public feeds.
+const gameCentreCache = new Map();
+function newTag() { return node('span', 'new-tag', 'new'); }
+function centreTable(title, rows, game, format) {
+  const block = node('div', 'centre-block');
+  block.append(node('h4', '', title));
+  const table = node('table', 'centre-table');
+  const head = node('tr');
+  head.append(node('th', '', game.away), node('th', '', ''), node('th', '', game.home));
+  table.append(head);
+  for (const row of rows) {
+    const line = node('tr');
+    const a = format(row, 'away'), h = format(row, 'home');
+    const better = typeof row.away === 'number' && typeof row.home === 'number' && row.away !== row.home
+      ? ((row.key === 'goalsAgainstPerGamePlayed' || row.key === 'pim' || row.key === 'giveaways') ? (row.away < row.home ? 'away' : 'home') : (row.away > row.home ? 'away' : 'home')) : '';
+    line.append(node('td', better === 'away' ? 'centre-lead' : '', a), node('th', '', row.label), node('td', better === 'home' ? 'centre-lead' : '', h));
+    table.append(line);
+  }
+  block.append(table);
+  return block;
+}
+function statValue(row, side) {
+  const value = row[side];
+  if (value === null || value === undefined) return '—';
+  const rank = row[side + '_rank'] ? ` (#${row[side + '_rank']})` : '';
+  return (row.percent ? percent(value) : String(value)) + rank;
+}
+function goalieColumn(team, data) {
+  const column = node('div', 'centre-goalie');
+  column.append(node('strong', '', team));
+  if (!data || (!data.goalies.length && !data.team_record)) { column.append(node('small', '', 'No goalie data yet')); return column; }
+  if (data.team_record) column.append(node('small', '', `Team ${data.team_record}${data.team_save_pct ? ' · SV ' + data.team_save_pct.toFixed(3) : ''}`));
+  for (const goalie of data.goalies) {
+    column.append(node('span', '', `${goalie.name} · ${goalie.record || '—'} · GAA ${goalie.gaa ?? '—'} · SV ${goalie.save_pct ? goalie.save_pct.toFixed(3) : '—'}`));
+  }
+  return column;
+}
+function renderGameCentre(body, game, data) {
+  const parts = [];
+  if (data.goalies_in_game) {
+    const block = node('div', 'centre-block');
+    block.append(node('h4', '', 'Goalies in this game'));
+    const row = node('div', 'centre-goalies');
+    for (const [side, team] of [['away', game.away], ['home', game.home]]) {
+      const column = node('div', 'centre-goalie');
+      column.append(node('strong', '', team));
+      for (const g of data.goalies_in_game[side]) column.append(node('span', '', `${g.name} · ${g.saves ?? '—'}/${g.shots ?? '—'} saves${g.save_pct ? ' · SV ' + g.save_pct.toFixed(3) : ''}${g.decision ? ' · ' + g.decision : ''}`));
+      row.append(column);
+    }
+    block.append(row); parts.push(block);
+  }
+  if (data.game_stats) parts.push(centreTable('Shots, power play & physical play', data.game_stats, game, statValue));
+  if (data.shots_by_period) parts.push(centreTable('Shots by period', data.shots_by_period.map(r => ({...r, label: r.period})), game, statValue));
+  if (data.goalie_matchup && !data.goalies_in_game) {
+    const block = node('div', 'centre-block');
+    block.append(node('h4', '', 'Goalie matchup · season'));
+    const row = node('div', 'centre-goalies');
+    row.append(goalieColumn(game.away, data.goalie_matchup.away), goalieColumn(game.home, data.goalie_matchup.home));
+    block.append(row); parts.push(block);
+  }
+  if (data.special_teams) parts.push(centreTable('Special teams · season (league rank)', data.special_teams, game, statValue));
+  if (data.season_series) parts.push(node('p', 'centre-series', `Season series · ${game.away} ${data.season_series.away_wins} – ${data.season_series.home_wins} ${game.home}`));
+  if (data.injuries) {
+    const block = node('div', 'centre-block');
+    block.append(node('h4', '', 'Injuries'));
+    const row = node('div', 'centre-goalies');
+    for (const [side, team] of [['away', game.away], ['home', game.home]]) {
+      const column = node('div', 'centre-goalie');
+      column.append(node('strong', '', team));
+      const list = data.injuries[side];
+      if (list === null) column.append(node('small', '', 'Injury list unavailable'));
+      else if (!list.length) column.append(node('small', '', 'No listed injuries'));
+      else for (const p of list) column.append(node('span', '', `${p.name}${p.position ? ' (' + p.position + ')' : ''} · ${p.status}`));
+      row.append(column);
+    }
+    block.append(row); parts.push(block);
+  }
+  if (!parts.length) parts.push(node('p', 'forecast-caution', 'The NHL feed has no game-centre numbers for this game yet.'));
+  parts.push(node('p', 'model-note', `${data.note} Sources: ${data.sources.join(' · ')}.`));
+  body.replaceChildren(...parts);
+}
+function gameCentre(game) {
+  const details = node('details', 'match-centre game-centre');
+  const summary = node('summary', '', 'Game centre · goalies, special teams, shots ');
+  summary.append(newTag());
+  const body = node('div', 'match-centre-body');
+  details.append(summary, body);
+  const key = String(game.game_id);
+  const load = async () => {
+    const cached = gameCentreCache.get(key);
+    if (cached && cached.until > Date.now()) { renderGameCentre(body, game, cached.data); return; }
+    body.replaceChildren(node('p', 'sport-empty', 'Loading game centre…'));
+    try {
+      const data = await api(`/api/nhl/game-centre?game=${encodeURIComponent(key)}`);
+      gameCentreCache.set(key, {data, until: Date.now() + (['LIVE', 'CRIT'].includes(game.state) ? 30000 : 300000)});
+      renderGameCentre(body, game, data);
+    } catch (error) { body.replaceChildren(node('p', 'forecast-caution', error.message)); }
+  };
+  details.addEventListener('toggle', () => (details.open ? load() : undefined));
+  return details;
 }
 
 function renderPredictionLedger(games) {

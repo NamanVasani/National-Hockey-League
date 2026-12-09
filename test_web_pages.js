@@ -114,6 +114,27 @@ async function checkPage(route, page) {
     assert.match(upcoming.textContent, /Pregame prediction/);
     assert.match(context.liveGameCard({...game, state: 'LIVE', estimate_kind: 'live'}, 0).textContent,
       /Current live prediction/);
+    // [new] game centre: lazy-loaded goalie matchup, special teams and injuries
+    const centreCard = context.liveGameCard({...game, game_id: 2026020499, state: 'FUT', estimate_kind: 'pregame'}, 0);
+    const centre = centreCard.children.find(child => child.tag === 'details');
+    assert.match(centre.textContent, /Game centre · goalies, special teams, shots.*new/);
+    const saved = context.fetch; const seen = [];
+    context.fetch = async url => { seen.push(url); return {ok: true, status: 200, json: async () => ({
+      state: 'FUT', note: 'Official feed numbers.', sources: ['NHL feed'], season_series: {away_wins: 1, home_wins: 0},
+      goalie_matchup: {away: {team_record: '22-7-4', team_save_pct: .898, goalies: [{name: 'D. Levi', record: '15-4-0', gaa: 2.62, save_pct: .902}]},
+                       home: {team_record: null, goalies: []}},
+      special_teams: [{key: 'ppPctg', label: 'Power play %', percent: true, away: .29, home: .16, away_rank: 2, home_rank: 29}],
+      game_stats: null, shots_by_period: null, goalies_in_game: null,
+      injuries: {away: [], home: [{name: 'P. Player', position: 'D', status: 'Out'}]}})}; };
+    centre.open = true; await centre.events.toggle();
+    assert.deepEqual(seen, ['/api/nhl/game-centre?game=2026020499']);
+    assert.match(centre.textContent, /Goalie matchup.*D\. Levi.*15-4-0.*SV 0\.902/);
+    assert.match(centre.textContent, /No goalie data yet/);
+    assert.match(centre.textContent, /29\.0% \(#2\) Power play % 16\.0% \(#29\)/);
+    assert.match(centre.textContent, /Season series · WPG 1 – 0 DET/);
+    assert.match(centre.textContent, /No listed injuries.*P\. Player \(D\) · Out/);
+    assert.doesNotMatch(centre.textContent, /undefined|NaN/);
+    context.fetch = saved;
   }
   if (page.key === 'my-team') {
     assert.ok(controls['#prediction-form'].events.submit);
