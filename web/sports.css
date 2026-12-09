@@ -189,3 +189,23 @@ body:not([data-sport="nhl"]):not([data-sport="football"]) .scene-intro { backdro
 
 /* No video-style progress line under the sport animations (user request 2026-11-24). */
 body:not([data-sport="nhl"]) .arena-progress { display:none; }
+
+/* Match centre, prediction slip and computed standings (2026-12 sports modules). */
+.match-centre { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+.match-centre summary { cursor:pointer; color:var(--cyan); font-weight:700; font-size:13px; }
+.match-centre-sides { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+.match-centre-side { display:grid; gap:4px; min-width:0; }
+.match-centre-side small, .match-centre-h2h small { color:var(--muted); }
+.match-centre-h2h { display:grid; gap:4px; }
+.match-centre-h2h ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--muted); }
+.form-chart.mini-form { height:auto; padding:0; gap:4px; }
+.form-chart.mini-form span { height:22px; max-width:26px; border-radius:4px; animation:none; }
+.slip-choices { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
+.slip-choices small { color:var(--muted); }
+.slip-choice, .slip-remove { border:1px solid var(--line); background:transparent; color:inherit; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
+.slip-choice:hover { border-color:var(--acid); color:var(--acid); }
+.prediction-slip { margin-top:18px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel-deep); }
+.slip-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px; font-size:13px; }
+.slip-list li { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+.standings-block { margin-top:20px; }
+@media (max-width:640px) { .match-centre-sides { grid-template-columns:1fr; } }

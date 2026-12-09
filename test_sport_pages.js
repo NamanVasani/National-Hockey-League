@@ -32,7 +32,7 @@ async function run(sport,path,html,excluded=false,accuracySelection=false) {
       calls.push(url); assert.ok(url.startsWith(`/api/sports/${sport}/${competition}/`),'Cross-sport request: '+url);
       const action=url.split('/').pop().split('?')[0];
       const payload=['status','model'].includes(action)?{name:sport,competition_name:competition,source:'Fixture source',participants,seasons:[2026],model:{name:'test',trained_games:200,trained_through:day,version:'abcdef',target:'match winner',features:['Elo difference'],report:{test_accuracy:.6,test_log_loss:.65,test_games:40,baseline_accuracy:.5},comparison:{individual_count:7,ensemble_count:120,configurations:[{members:['test'],validation:{log_loss:.64},test:{accuracy:.6,log_loss:.65}}]}}}
-        :action==='predictions'?{days:[],excluded:1,note:'Frozen baseline cohorts only',summary:{correct:1,scored:1,accuracy:1,accuracy_interval95:[.2,1],log_loss:.4,probability_scored:1,draws:{actual:0},baselines:{elo:{scored:1,accuracy:1,log_loss:.5,paired_model_log_loss:.4}},confidence_bins:[{low:.6,high:.7,scored:1,mean_confidence:.65,accuracy:1}]},versions:[{model_version:'abcdef',correct:1,scored:1,accuracy:1}],phases:[{phase:'regular-season',correct:1,scored:1,accuracy:1}]}:action==='predict'?{...game.pregame,model_name:'test',trained_through:day}: {games:[game],polled_at:new Date().toISOString(),refresh_seconds:30,
+        :action==='predictions'?{days:[],excluded:1,note:'Frozen baseline cohorts only',summary:{correct:1,scored:1,accuracy:1,accuracy_interval95:[.2,1],log_loss:.4,probability_scored:1,draws:{actual:0},baselines:{elo:{scored:1,accuracy:1,log_loss:.5,paired_model_log_loss:.4}},confidence_bins:[{low:.6,high:.7,scored:1,mean_confidence:.65,accuracy:1}]},versions:[{model_version:'abcdef',correct:1,scored:1,accuracy:1}],phases:[{phase:'regular-season',correct:1,scored:1,accuracy:1}]}:action==='predict'?{...game.pregame,model_name:'test',trained_through:day}:action==='standings'?{season:2026,points_rule:'3 win / 1 draw',note:'Computed',rows:[{rank:1,id:'2',name:'Home participant',played:2,wins:2,draws:0,losses:0,difference:3,points:sport==='football'?6:null,win_rate:1,form:['W','W']}]}:action==='matchup'?{note:'Collected',home:{last:[],wins:0,draws:0,losses:0},away:{last:[],wins:0,draws:0,losses:0},head_to_head:[],head_to_head_total:{meetings:0,home_wins:0,away_wins:0,draws:0}}: {games:[game],polled_at:new Date().toISOString(),refresh_seconds:30,
           coverage:{scheduled:2,predicted:1,missing:[{away_name:'Unseen away',home_name:'Unseen home',reason:'Waiting for source confirmation'}]}};
       if (accuracySelection && payload.model) payload.model.comparison.selection_metric=accuracySelection===true ? 'forward_validation_accuracy_with_log_loss_guard' : accuracySelection;
       if (accuracySelection==='forward_validation_accuracy_research' && payload.model) {
@@ -70,6 +70,13 @@ async function run(sport,path,html,excluded=false,accuracySelection=false) {
     assert.match(controls['#prediction-games'].textContent,/View source schedule/);
     assert.match(controls['#prediction-coverage'].textContent,/1 \/ 2.*Waiting for source confirmation/);
     assert.equal(controls['#prediction-games'].textContent.includes('Draw'),sport==='football');
+    assert.match(controls['#prediction-games'].textContent,/Match centre · form & head-to-head/);
+    assert.match(controls['#prediction-games'].textContent,/Your call \(free, no money\)/);
+    assert.match(controls['#prediction-slip'].textContent,/My prediction slip.*no money/);
+    const centre=controls['#prediction-games'].children[0].children.find(item=>item.tag==='details');
+    centre.open=true; await centre.events.toggle(); 
+    assert.match(centre.textContent,/no collected meetings/);
+    assert.doesNotMatch(controls['#prediction-games'].textContent,/undefined|NaN/);
     if(excluded) { assert.match(controls['#prediction-games'].textContent,/excluded from scoring/); assert.doesNotMatch(controls['#prediction-games'].textContent,/missed/); }
   }
   if(key==='schedule') assert.doesNotMatch(controls['#schedule-list'].textContent,/Frozen pregame|Estimated outcome/);
@@ -88,7 +95,11 @@ async function run(sport,path,html,excluded=false,accuracySelection=false) {
     assert.equal(url.searchParams.get('competition'),competition);
     assert.equal(url.searchParams.get('day'),day);
   }
-  if(key==='teams') assert.match(controls['#history-games'].textContent,/Home participant.*Pending/);
+  if(key==='teams') {
+    assert.match(controls['#history-games'].textContent,/Home participant.*Pending/);
+    assert.equal(controls['#standings'].hidden,false);
+    assert.match(controls['#standings'].textContent,sport==='football'?/2026 table.*Home participant.*6/:/Home participant.*100.0%/);
+  }
   if(key==='my-team') {
     controls['#home-team'].value='2'; controls['#away-team'].value='1';
     await controls['#prediction-form'].events.submit({preventDefault(){},currentTarget:new Element('form')});
