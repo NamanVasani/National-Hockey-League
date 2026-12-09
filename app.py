@@ -29,6 +29,7 @@ import pandas as pd
 import auth
 from sports import SPORTS, SportsHub, selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
+from score_service import ScoreService
 from html import escape
 from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
@@ -1019,7 +1020,7 @@ class LocalServer(ThreadingHTTPServer):
         # Small tournaments train their score models on related competitions' history (see score_pool.py).
         from score_decision import decision_goal_prediction
         # Non-NHL picks are chosen for the user's goal rule (see score_decision.py); NHL is unchanged.
-        self.goals = decision_goal_prediction(GoalPrediction)(ScoreHistoryHub(self.sports), lambda: self.predictor)
+        self.goals = decision_goal_prediction(ScoreService)(ScoreHistoryHub(self.sports), lambda: self.predictor)
         from nhl_fixed_pair import FixedPair
         self.fixed_pair = FixedPair(self.goals)
         self._request_times = defaultdict(deque)

@@ -17,6 +17,7 @@ import pandas as pd
 
 import app
 from goal_prediction import GoalPrediction, eligible, score_features, train, WINDOW, MIN_SAMPLES
+from score_service import ScoreService, train as strength_train
 from goal_features import final_scores, score_day, FEATURE_NAMES
 from goal_performance import metrics, intervals, nhl_rate_metrics, score_quality
 from goal_live import live_score, remaining_fraction
@@ -340,25 +341,25 @@ class GoalChecks(unittest.TestCase):
     def test_champions_league_serves_team_strength_and_other_competitions_do_not(self):
         from team_strength import TeamStrengthModel, TEAM_STRENGTH_COMPETITIONS
         self.assertEqual(TEAM_STRENGTH_COMPETITIONS, {('football', 'uefa.champions')})
-        model, report, rows, _ = train(self.history, 'football', competition='uefa.champions')
+        model, report, rows, _ = strength_train(self.history, 'football', competition='uefa.champions')
         self.assertIsInstance(model, TeamStrengthModel)
         self.assertEqual(report['name'], 'team_strength')
         self.assertIn('team_strength', report['validation'])
         self.assertTrue(rows)
-        default = train(self.history, 'football')[1]
+        default = strength_train(self.history, 'football')[1]
         for competition in ('esp.1', 'ita.1', 'eng.1'):
-            other, report, _, _ = train(self.history, 'football', competition=competition)
+            other, report, _, _ = strength_train(self.history, 'football', competition=competition)
             self.assertNotIsInstance(other, TeamStrengthModel)
             self.assertNotEqual(report['name'], 'team_strength')
             self.assertEqual(report['validation'], default['validation'])
 
     def test_team_strength_test_outcomes_do_not_select_parameters(self):
-        _, report, _, _ = train(self.history, 'football', competition='uefa.champions')
+        _, report, _, _ = strength_train(self.history, 'football', competition='uefa.champions')
         changed = deepcopy(self.history)
         for game in changed:
             if game['start_time_utc'][:10] >= report['test_start']:
                 game['home_score'] = 9
-        _, after, _, _ = train(changed, 'football', competition='uefa.champions')
+        _, after, _, _ = strength_train(changed, 'football', competition='uefa.champions')
         self.assertEqual(report['team_strength'], after['team_strength'])
         self.assertEqual(report['validation'], after['validation'])
         self.assertEqual(report['interval_radius'], after['interval_radius'])
@@ -377,10 +378,10 @@ class GoalChecks(unittest.TestCase):
     def test_champions_league_release_serves_and_keeps_captured_picks(self):
         from team_strength import TeamStrengthModel
         with TemporaryDirectory() as root:
-            service = GoalPrediction(root=root)
+            service = ScoreService(root=root)
             day = (datetime.now(timezone.utc) + timedelta(days=2)).date().isoformat()
             game = {**match(), 'state': 'FUT', 'start_time_utc': day + 'T12:00:00+00:00'}
-            with patch('goal_prediction.uses_team_strength', return_value=False):
+            with patch('score_service.uses_team_strength', return_value=False):
                 old = service.fit('football', 'uefa.champions', self.history)
             self.assertNotEqual(old['name'], 'team_strength')
             service.record('football', 'uefa.champions', [game])
