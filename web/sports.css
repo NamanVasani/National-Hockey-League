@@ -223,3 +223,7 @@ body:not([data-sport="nhl"]) .arena-progress { display:none; }
 .centre-goalies{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .centre-goalie{display:flex;flex-direction:column;gap:.15rem;font-size:.8rem}
 .centre-series{font-size:.82rem;margin:.4rem 0}
+
+/* [improved] NHL official standings */
+.standings-table tr.standings-selected td{background:rgba(46,196,182,.14);font-weight:700}
+.standings-table th:first-child,.standings-table td:first-child{text-align:left}
