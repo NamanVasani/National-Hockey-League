@@ -167,11 +167,11 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
     html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
     html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
     if sport == 'nhl':
-        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-1')  # NHL game centre [new]
+        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-2')  # NHL game centre [new]
     if sport != 'nhl':
         html = html.replace('/app.js', '/sport-app.js').replace('/motion.js', '/sport-motion.js')
         html = html.replace('<div id="prediction-games"', '<div id="prediction-coverage" class="message" role="status" aria-live="polite"></div><div id="prediction-games"')
-        html = html.replace('/sport-ui.js?v=2', '/sport-ui.js?v=7').replace('/sports.css?v=3', '/sports.css?v=8').replace('/sport-app.js?v=multisport-2', '/sport-app.js?v=multisport-7')
+        html = html.replace('/sport-ui.js?v=2', '/sport-ui.js?v=7').replace('/sports.css?v=4', '/sports.css?v=9').replace('/sport-app.js?v=multisport-2', '/sport-app.js?v=multisport-7')
         html = html.replace('<div id="score-history"', '<div id="sport-performance-evidence" class="sport-performance-evidence" aria-live="polite"></div><div id="score-history"')
         html = html.replace('/sport-motion.js?v=multisport-1', '/sport-motion.js?v=human-v1')
         if sport == 'football':
@@ -1900,6 +1900,16 @@ class AppHandler(BaseHTTPRequestHandler):
                 if set(query) != {'team'} or len(query['team']) != 1:
                     raise ValueError('Exactly one team parameter is required.')
                 self._json(200, recorded_predictions(self.server.predictor.team_history(query['team'][0])))
+            elif parsed.path == '/api/nhl/standings':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                if parsed.query:
+                    raise ValueError('Standings take no parameters.')
+                if getattr(self.server, 'nhl_standings', None) is None:
+                    from nhl_game_centre import Standings
+                    self.server.nhl_standings = Standings()
+                self._json(200, self.server.nhl_standings.get(current_game_day().isoformat()))
             elif parsed.path == '/api/nhl/game-centre':
                 if not self._user():
                     self._json(401, {'error': 'Sign in to continue.'})

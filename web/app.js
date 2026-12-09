@@ -165,6 +165,7 @@ async function initialize() {
     if (usesLiveFeed) jobs.push(loadLive(liveDate));
     if ($('#archive-games')) jobs.push(loadArchiveSeason(archiveSeason));
     if ($('#history-team')) jobs.push(loadTeamHistory($('#history-team').value));
+    if (page === 'teams' && $('#standings')) jobs.push(loadOfficialStandings());
     await Promise.all(jobs);
   } catch (error) {
     setMessage(message, error.message);
@@ -437,6 +438,43 @@ function gameCentre(game) {
   };
   details.addEventListener('toggle', () => (details.open ? load() : undefined));
   return details;
+}
+
+// [improved] Official NHL standings on the Teams page, grouped by division.
+async function loadOfficialStandings() {
+  const host = $('#standings');
+  if (!host) return;
+  try {
+    const data = await api('/api/nhl/standings');
+    if (!data.divisions.length) return;
+    const heading = node('h3', '', `Official NHL standings · ${data.date} `);
+    heading.append(node('span', 'improved-tag', 'improved'));
+    const parts = [heading];
+    const selected = $('#history-team')?.value;
+    for (const division of data.divisions) {
+      const wrap = node('div', 'history-table-wrap');
+      const table = node('table', 'standings-table');
+      const head = node('tr');
+      head.append(...[division.name, 'GP', 'W', 'L', 'OTL', 'PTS', 'P%', 'GF', 'GA', 'DIFF', 'L10', 'STRK'].map(label => node('th', '', label)));
+      table.append(head);
+      for (const team of division.teams) {
+        const row = node('tr', team.abbrev === selected ? 'standings-selected' : '');
+        const values = [`${team.division_rank ?? ''}. ${team.name}`, team.played, team.wins, team.losses, team.ot_losses, team.points,
+          team.point_pct === null ? '—' : team.point_pct.toFixed(3), team.goals_for, team.goals_against,
+          team.goal_diff > 0 ? `+${team.goal_diff}` : team.goal_diff, team.last10 || '—', team.streak || '—'];
+        row.append(...values.map(value => node('td', '', String(value ?? '—'))));
+        table.append(row);
+      }
+      wrap.append(table);
+      parts.push(wrap);
+    }
+    parts.push(node('p', 'model-note', `${data.note} Source: ${data.source}.`));
+    host.replaceChildren(...parts);
+    host.hidden = false;
+  } catch (error) {
+    host.replaceChildren(node('p', 'forecast-caution', error.message));
+    host.hidden = false;
+  }
 }
 
 function renderPredictionLedger(games) {

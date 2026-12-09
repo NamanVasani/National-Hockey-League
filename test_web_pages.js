@@ -55,6 +55,9 @@ async function checkPage(route, page) {
         '/api/estimates': {games: [game], data_cutoff: today, polled_at: new Date().toISOString(), refresh_seconds: 15},
         '/api/schedule': {games: [{...game, game_type: 'Regular season'}]},
         '/api/history': {games: [], team_name: teams[0].name},
+        '/api/nhl/standings': {date: today, note: 'Official points.', source: 'Official NHL standings', team_count: 2, divisions: [
+          {name: 'Central', conference: 'Western', teams: [{abbrev: 'WPG', name: 'Winnipeg Jets', division_rank: 1, played: 30, wins: 20, losses: 8, ot_losses: 2, points: 42, point_pct: .7, goals_for: 100, goals_against: 80, goal_diff: 20, last10: '7-2-1', streak: 'W3'}]},
+          {name: 'Atlantic', conference: 'Eastern', teams: [{abbrev: 'DET', name: 'Detroit Red Wings', division_rank: 1, played: 30, wins: 15, losses: 12, ot_losses: 3, points: 33, point_pct: .55, goals_for: 90, goals_against: 95, goal_diff: -5, last10: null, streak: null}]}]},
         '/api/archive': {seasons, season_label: '2026–27 season', games: [], total_games: 0, completed_games: 0, total_goals: 0},
       }[path];
       assert.ok(payload, 'Unexpected endpoint: ' + url);
@@ -81,6 +84,11 @@ async function checkPage(route, page) {
     assert.equal(paths.includes(endpoint), page.key === owner, route + ' loaded the wrong module: ' + endpoint);
   }
   assert.equal(paths.includes('/api/live'), page.key === 'live');
+  assert.equal(paths.includes('/api/nhl/standings'), page.key === 'teams', route + ' standings ownership');
+  if (page.key === 'teams') {
+    assert.equal(controls['#standings'].hidden, false);
+    assert.match(controls['#standings'].textContent, /Official NHL standings.*improved.*Central.*1\. Winnipeg Jets 30 20 8 2 42 0\.700 100 80 \+20 7-2-1 W3.*Atlantic.*Detroit Red Wings.*-5 — —/);
+  }
   assert.equal(paths.includes('/api/estimates'), ['predictions', 'performance'].includes(page.key));
   if (['live', 'predictions', 'performance'].includes(page.key)) {
     assert.ok(calls.some(url => url === `/api/${page.key === 'live' ? 'live' : 'estimates'}?date=${today}`), 'Use NHL game day, not UTC day');
