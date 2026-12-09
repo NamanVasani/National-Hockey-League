@@ -227,3 +227,4 @@ body:not([data-sport="nhl"]) .arena-progress { display:none; }
 /* [improved] NHL official standings */
 .standings-table tr.standings-selected td{background:rgba(46,196,182,.14);font-weight:700}
 .standings-table th:first-child,.standings-table td:first-child{text-align:left}
+.standings-block .history-table-wrap{max-height:none;overflow-y:visible}
