@@ -66,6 +66,7 @@ jobs:
       - run: python -m py_compile sports_validation.py table_tennis.py test_sports_repairs.py
       - run: python test_sports_modules.py
       - run: python test_nhl_game_centre.py
+      - run: python test_sports_lineups.py
       - run: node test_sport_pages.js
       - run: node test_sport_video.js
       - run: node test_sport_motion.js

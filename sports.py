@@ -583,6 +583,75 @@ def standings_table(history, sport, season):
             'note': 'Computed from collected results; not an official league table (no bonus points, groups or tiebreakers).'}
 
 
+SUMMARY_SPORTS = ('football', 'basketball', 'volleyball', 'rugby')
+
+
+def _label(value):
+    return str(value).strip()[:80] if isinstance(value, (str, int, float)) and str(value).strip() else None
+
+
+def match_lineups(payload, limit_stats=10):
+    """[new] Lineups, injuries and team stats from ESPN's public match summary. Pure function (tested offline)."""
+    if not isinstance(payload, dict):
+        raise ValueError('Sports provider returned an invalid match summary.')
+    teams = {}
+
+    def team_entry(team):
+        key = str((team or {}).get('id') or '')
+        if key and key not in teams:
+            teams[key] = {'id': key, 'name': _label(team.get('displayName')) or 'Team', 'side': None, 'formation': None,
+                          'starters': [], 'bench': 0, 'injuries': None, 'stats': {}}
+        return teams.get(key)
+
+    for roster in payload.get('rosters') or []:
+        entry = team_entry(roster.get('team'))
+        if not entry:
+            continue
+        entry['side'] = roster.get('homeAway') if roster.get('homeAway') in ('home', 'away') else None
+        entry['formation'] = _label(roster.get('formation'))
+        for player in roster.get('roster') or []:
+            athlete = player.get('athlete') or {}
+            line = {'name': _label(athlete.get('displayName')) or 'Player', 'jersey': _label(player.get('jersey')),
+                    'position': _label((player.get('position') or {}).get('abbreviation'))}
+            if player.get('starter'):
+                entry['starters'].append(line)
+            else:
+                entry['bench'] += 1
+    for block in payload.get('injuries') or []:
+        entry = team_entry(block.get('team'))
+        if not entry:
+            continue
+        entry['injuries'] = [{'name': _label((item.get('athlete') or {}).get('displayName')) or 'Player',
+                              'status': _label(item.get('status')) or 'Unknown',
+                              'position': _label(((item.get('athlete') or {}).get('position') or {}).get('abbreviation'))}
+                             for item in (block.get('injuries') or [])[:10]]
+    for block in (payload.get('boxscore') or {}).get('teams') or []:
+        entry = team_entry(block.get('team'))
+        if not entry:
+            continue
+        if entry['side'] is None and block.get('homeAway') in ('home', 'away'):
+            entry['side'] = block['homeAway']
+        for stat in block.get('statistics') or []:
+            label, value = _label(stat.get('label')), _label(stat.get('displayValue'))
+            if label and value is not None:
+                entry['stats'][label] = value
+    competitors = (((payload.get('header') or {}).get('competitions') or [{}])[0].get('competitors') or [])
+    for item in competitors:
+        entry = teams.get(str((item.get('team') or {}).get('id') or item.get('id') or ''))
+        if entry and entry['side'] is None and item.get('homeAway') in ('home', 'away'):
+            entry['side'] = item['homeAway']
+    ordered = sorted(teams.values(), key=lambda team: {'away': 0, 'home': 1}.get(team['side'], 2))[:2]
+    shared = [label for label in (ordered[0]['stats'] if ordered else {}) if len(ordered) == 2 and label in ordered[1]['stats']]
+    stats = [{'label': label, 'away': ordered[0]['stats'][label], 'home': ordered[1]['stats'][label]} for label in shared[:limit_stats]]
+    for team in ordered:
+        team.pop('stats')
+    return {'teams': ordered, 'team_stats': stats,
+            'has_lineups': any(team['starters'] for team in ordered),
+            'has_injuries': any(team['injuries'] is not None for team in ordered),
+            'source': 'ESPN public match summary',
+            'note': 'Lineups appear once the source publishes them (usually about an hour before kick-off). Injury lists are only provided for some leagues.'}
+
+
 class SportsHub:
     def __init__(self, root=ROOT):
         self.root = Path(root)
@@ -1306,12 +1375,37 @@ class SportsHub:
                 'training': (sport, competition) in self._training,
                 'training_error': self._training_errors.get((sport, competition))}
 
+    def summary(self, sport, competition, event):
+        """[new] Lineups / injuries / team stats for one match, cached briefly in memory."""
+        if sport not in SUMMARY_SPORTS:
+            raise ValueError('Lineups are not available for this sport.')
+        if not re.fullmatch(r'\d{1,12}', str(event)):
+            raise ValueError('Choose a valid match id.')
+        cache = self.__dict__.setdefault('_summary_cache', {})
+        key = (sport, competition, event)
+        hit = cache.get(key)
+        if hit and hit[0] > time.monotonic():
+            return hit[1]
+        error = None
+        for code in feeds(sport, competition):
+            try:
+                result = match_lineups(download(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]["feed"]}/{code}/summary?event={event}'))
+                break
+            except (RuntimeError, ValueError) as exc:
+                error = exc
+        else:
+            raise RuntimeError('Lineups are unavailable from the public source right now.') from error
+        if len(cache) > 300:
+            cache.clear()
+        cache[key] = (time.monotonic() + 120, result)
+        return result
+
     def request(self, sport, competition, action, query):
         selection(sport, competition)
         allowed = {'status': set(), 'model': set(), 'predictions': set(), 'coverage': {'date'},
                    'schedule': {'date'}, 'live': {'date'}, 'estimates': {'date'},
                    'archive': {'season'}, 'history': {'team'}, 'badge': {'id'},
-                   'matchup': {'home', 'away', 'before'}, 'standings': {'season'}}
+                   'matchup': {'home', 'away', 'before'}, 'standings': {'season'}, 'summary': {'event'}}
         if action not in allowed or set(query) != allowed[action] or any(len(values) != 1 for values in query.values()):
             raise ValueError('Invalid sports request parameters.')
         if action in ('status', 'model'):
@@ -1327,6 +1421,8 @@ class SportsHub:
             return {'games': games, 'feed_stale': stale, 'polled_at': datetime.now(timezone.utc).isoformat(),
                     'refresh_seconds': 30,
                     **({'coverage': self.coverage(sport, competition, day)} if action == 'estimates' else {})}
+        if action == 'summary':
+            return self.summary(sport, competition, query['event'][0])
         history = self.history(sport, competition)
         if action == 'matchup':
             home, away = query['home'][0], query['away'][0]
