@@ -52,9 +52,39 @@
     return block;
   }
   const formChips = results => { const row = make('div', undefined, 'form-chart mini-form'); row.append(...results.map(r => make('span', r, r === 'L' ? 'loss' : r === 'D' ? 'ot' : ''))); return row; };
+  // [new] Lineups, injuries and team stats from ESPN's public match summary (team sports only).
+  const lineupSports = ['football', 'basketball', 'volleyball', 'rugby'];
+  async function lineups(host, game) {
+    host.replaceChildren(make('p', 'Loading lineups & injuries…', 'sport-empty'));
+    try {
+      const data = await api('summary', {event: game.game_id});
+      const heading = make('strong', 'Lineups, injuries & team stats '); heading.append(make('span', 'new', 'new-tag'));
+      const parts = [heading];
+      const columns = make('div', undefined, 'centre-goalies');
+      for (const team of data.teams) {
+        const column = make('div', undefined, 'centre-goalie');
+        column.append(make('strong', team.name + (team.formation ? ` · ${team.formation}` : '')));
+        if (team.starters.length) column.append(...team.starters.map(p => make('span', `${p.jersey ? p.jersey + ' · ' : ''}${p.name}${p.position ? ' (' + p.position + ')' : ''}`)), make('small', `${team.bench} on the bench`));
+        else column.append(make('small', 'Lineup not published yet'));
+        if (team.injuries === null) column.append(make('small', 'No injury list from the source'));
+        else if (!team.injuries.length) column.append(make('small', 'No listed injuries'));
+        else column.append(make('small', 'Injuries:'), ...team.injuries.map(p => make('span', `${p.name}${p.position ? ' (' + p.position + ')' : ''} · ${p.status}`, 'injury-line')));
+        columns.append(column);
+      }
+      parts.push(columns);
+      if (data.team_stats.length && data.teams.length === 2) {
+        const table = make('table', undefined, 'centre-table'), head = make('tr');
+        head.append(make('th', data.teams[0].name), make('th', ''), make('th', data.teams[1].name)); table.append(head);
+        for (const row of data.team_stats) { const line = make('tr'); line.append(make('td', row.away), make('th', row.label), make('td', row.home)); table.append(line); }
+        parts.push(table);
+      }
+      parts.push(make('p', `${data.note} Source: ${data.source}.`, 'model-note'));
+      host.replaceChildren(...parts);
+    } catch (error) { host.replaceChildren(make('p', error.message, 'forecast-caution')); }
+  }
   function matchCentre(game) {
     const details = make('details', undefined, 'match-centre'); let loaded = false;
-    details.append(make('summary', 'Match centre · form & head-to-head'));
+    details.append(make('summary', 'Match centre · form & head-to-head' + (lineupSports.includes(sport) ? ' · lineups' : '')));
     const body = make('div', undefined, 'match-centre-body'); details.append(body);
     const load = async () => {
       if (loaded) return; loaded = true; body.replaceChildren(make('p', 'Loading collected results…', 'sport-empty'));
@@ -74,7 +104,9 @@
           h2h.append(make('small', `${game.home_name} ${total.home_wins} · Draws ${total.draws} · ${game.away_name} ${total.away_wins}`));
           const list = make('ul'); list.append(...data.head_to_head.map(line => make('li', `${line.game_date} · ${game.home_name} ${line.score} ${line.opponent} (${line.result})`))); h2h.append(list);
         }
-        body.replaceChildren(sides, h2h, make('p', data.note, 'model-note'));
+        const lineupHost = make('div', undefined, 'match-lineups');
+        body.replaceChildren(sides, h2h, make('p', data.note, 'model-note'), lineupHost);
+        if (lineupSports.includes(sport)) lineups(lineupHost, game);
       } catch (error) { loaded = false; body.replaceChildren(make('p', error.message, 'forecast-caution')); }
     };
     details.addEventListener('toggle', () => details.open ? load() : undefined);
