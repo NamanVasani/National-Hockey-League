@@ -14,7 +14,7 @@
   const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : '—';
   const today = () => sport === 'nhl'
     ? new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date())
-    : new Date().toISOString().slice(0, 10);
+    : new Date().toLocaleDateString('en-CA');
   const dateLabel = value => new Date(value + 'T12:00:00').toLocaleDateString([], {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
   const startLabels = value => {
     const start = new Date(value);

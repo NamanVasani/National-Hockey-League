@@ -52,6 +52,7 @@ LIVE_CACHE_SECONDS = 15
 HISTORY_CACHE_SECONDS = 300
 LEARNING_RETRY_SECONDS = 600
 MAX_RATE_BUCKETS = 100000
+BADGE_RATE_LIMIT = 1200
 SESSION_COOKIE = 'ie_session'
 OAUTH_COOKIE = 'ie_oauth'
 FINAL_STATES = {'OFF', 'FINAL'}
@@ -382,6 +383,8 @@ def friendly_feed_error(error):
     if text.startswith(('Could not download ', 'NHL API returned', 'Unexpected NHL API', 'NHL API response exceeded')):
         logging.getLogger(__name__).warning('NHL feed unavailable: %s', text)
         return FEED_UNAVAILABLE_MESSAGE
+    if text.startswith(('Invalid isoformat string', 'month must be in', 'day is out of range', 'year ')):
+        return 'Choose a valid date (YYYY-MM-DD).'
     return text
 
 
@@ -1447,7 +1450,7 @@ class AppHandler(BaseHTTPRequestHandler):
     def version_string(self):
         return self.server_version
 
-    def _security_headers(self, content_type):
+    def _security_headers(self, content_type, cache='no-store'):
         self.send_header('Content-Type', content_type)
         self.send_header(
             'Content-Security-Policy',
@@ -1459,7 +1462,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
         self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
         self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache)
 
     def _allowed_host(self):
         host = self.headers.get('Host', '').lower()
@@ -1467,9 +1470,9 @@ class AppHandler(BaseHTTPRequestHandler):
                         f'localhost:{self.server.server_port}',
                         urlparse(os.getenv('ICEEDGE_PUBLIC_ORIGIN', '')).netloc.lower()}
 
-    def _send_bytes(self, status, body, content_type, headers=None):
+    def _send_bytes(self, status, body, content_type, headers=None, cache='no-store'):
         self.send_response(status)
-        self._security_headers(content_type)
+        self._security_headers(content_type, cache)
         for name, value in headers or []:
             self.send_header(name, value)
         self.send_header('Content-Length', str(len(body)))
@@ -1577,7 +1580,11 @@ class AppHandler(BaseHTTPRequestHandler):
         if urlparse(self.path).path.startswith('/api/'):
             user = self._user()
             address = 'user:' + user['id'] if user else self.client_address[0]
-            if self.server.rate_limited(address):
+            # Team badges are static images (about 2 per match card); they get their own, larger bucket so normal
+            # browsing does not exhaust the 120/min API budget.
+            badge = self.command == 'GET' and urlparse(self.path).path.endswith('/badge')
+            if (self.server.rate_limited('badge:' + address, limit=BADGE_RATE_LIMIT) if badge
+                    else self.server.rate_limited(address)):
                 self._json(429, {'error': 'Too many requests. Try again in one minute.'})
                 return False
         return True
@@ -1690,7 +1697,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     self.server.sports.prepare(sport, competition)
                 result = self.server.sports.request(sport, competition, action, parse_qs(parsed.query, keep_blank_values=True))
                 if action == 'badge':
-                    self._send_bytes(200, result[0], result[1])
+                    self._send_bytes(200, result[0], result[1], cache='private, max-age=86400')
                 else:
                     self._json(200, result)
             elif parsed.path == '/fixed-goals.js':

@@ -16,6 +16,7 @@ jobs:
       - run: python audit_dependencies.py
       - run: python test_sports.py
       - run: python test_fixed_pair_pin.py
+      - run: python test_qa_fixes_2026_12_09.py
       - run: python test_goal_prediction.py
       - run: python -m py_compile score_service.py score_totals.py
       - run: python test_goal_live_validation.py
@@ -70,6 +71,7 @@ jobs:
       - run: python test_nhl_game_centre.py
       - run: python test_sports_lineups.py
       - run: node test_sport_pages.js
+      - run: node test_sport_resilience.js
       - run: node test_sport_video.js
       - run: node test_sport_motion.js
       - run: node test_football_motion.js
