@@ -38,6 +38,16 @@ class LineupTests(unittest.TestCase):
         self.assertEqual(match_lineups({})['teams'], [])
         with self.assertRaises(ValueError):
             match_lineups([])
+        with self.assertRaises(ValueError):  # ESPN error body for a league that does not hold the event
+            match_lineups({'code': 404, 'message': 'not found'})
+
+    def test_rugby_shirts_one_to_fifteen_start(self):
+        roster = [{'starter': False, 'jersey': str(n), 'athlete': {'displayName': f'P{n}', 'position': {'name': 'fullback'}}} for n in (1, 15, 16, 23)]
+        payload = {'rosters': [{'homeAway': 'home', 'team': {'id': '1', 'displayName': 'England'}, 'roster': roster}]}
+        team = match_lineups(payload, sport='rugby')['teams'][0]
+        self.assertEqual([p['name'] for p in team['starters']], ['P1', 'P15'])
+        self.assertEqual((team['bench'], team['starters'][0]['position']), (2, 'Fullback'))
+        self.assertEqual(match_lineups(payload, sport='football')['teams'][0]['starters'], [])
 
     def test_side_from_header_when_no_rosters(self):
         payload = {'boxscore': {'teams': [{'team': {'id': '1', 'displayName': 'H'}}, {'team': {'id': '2', 'displayName': 'A'}}]},
@@ -60,6 +70,14 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             self.assertEqual(calls[0], 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=740001')
             self.assertEqual(first['teams'][0]['name'], 'Arsenal')
+
+    def test_falls_through_to_extra_feed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            answers = iter([{'code': 404, 'message': 'x'}, PAYLOAD])
+            with patch.object(sports, 'download', side_effect=lambda url: next(answers)):
+                result = SportsHub(Path(directory)).request('rugby', '289234', 'summary', {'event': ['9']}) if 'rugby' in sports.SPORTS else None
+            if result is not None:
+                self.assertEqual(len(result['teams']), 2)
 
     def test_provider_failure_is_a_friendly_error(self):
         with tempfile.TemporaryDirectory() as directory:

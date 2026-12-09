@@ -591,9 +591,9 @@ def _label(value):
     return str(value).strip()[:80] if isinstance(value, (str, int, float)) and str(value).strip() else None
 
 
-def match_lineups(payload, limit_stats=10):
+def match_lineups(payload, limit_stats=10, sport=None):
     """[new] Lineups, injuries and team stats from ESPN's public match summary. Pure function (tested offline)."""
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or ('code' in payload and 'header' not in payload and 'boxscore' not in payload):
         raise ValueError('Sports provider returned an invalid match summary.')
     teams = {}
 
@@ -612,9 +612,12 @@ def match_lineups(payload, limit_stats=10):
         entry['formation'] = _label(roster.get('formation'))
         for player in roster.get('roster') or []:
             athlete = player.get('athlete') or {}
+            position = player.get('position') or athlete.get('position') or {}
             line = {'name': _label(athlete.get('displayName')) or 'Player', 'jersey': _label(player.get('jersey')),
-                    'position': _label((player.get('position') or {}).get('abbreviation'))}
-            if player.get('starter'):
+                    'position': _label(position.get('abbreviation')) or (_label(position.get('name')) or '').title() or None}
+            # ESPN rugby rosters never set `starter`; by the laws of the game shirts 1-15 start, 16+ are replacements.
+            rugby_starter = sport == 'rugby' and str(player.get('jersey') or '').isdigit() and 1 <= int(player['jersey']) <= 15
+            if player.get('starter') or rugby_starter:
                 entry['starters'].append(line)
             else:
                 entry['bench'] += 1
@@ -1390,7 +1393,7 @@ class SportsHub:
         error = None
         for code in feeds(sport, competition):
             try:
-                result = match_lineups(download(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]["feed"]}/{code}/summary?event={event}'))
+                result = match_lineups(download(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]["feed"]}/{code}/summary?event={event}'), sport=sport)
                 break
             except (RuntimeError, ValueError) as exc:
                 error = exc
