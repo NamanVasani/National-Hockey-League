@@ -295,7 +295,7 @@ class SportsChecks(unittest.TestCase):
                 self.assertEqual(selected['competition'], second, sport)
                 self.assertEqual(selected['state'], 'live')
         with self.assertRaises(ValueError): SportsHub().current('table-tennis')  # retired 2026-11-19
-        with self.assertRaises(ValueError): SportsHub().current('rugby')
+        self.assertIn('rugby', SPORTS)  # rugby re-enabled in round 2 (2026-12-09)
         with self.assertRaises(ValueError): SportsHub().current('nhl')
 
     def test_automatic_rolls_to_next_real_fixture_after_competition_finishes(self):

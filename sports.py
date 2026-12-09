@@ -71,20 +71,21 @@ SPORTS = {
                    'story': 'The rally comes alive.', 'action': 'The receive. The set. The spike.', 'feed': 'volleyball',
                    'competitions': [('womens-college-volleyball', 'NCAA · Women'),
                                     ('mens-college-volleyball', 'NCAA · Men')]},
+    'rugby': {'name': 'Rugby', 'noun': 'team', 'surface': 'field', 'tagline': 'Read the field. Find the edge.',
+              'story': 'The field comes alive.', 'action': 'The break. The chase. Across the line.', 'feed': 'rugby',
+              'competitions': [('180659', 'Six Nations'), ('164205', 'Rugby World Cup'),
+                               ('244293', 'The Rugby Championship'), ('289234', 'International Tests')]},
 }
 
 
-# Retired from the website at the user's request (2026-11-19). Their history, models and saved picks stay on
+# Retired from the website at the user's request (2026-11-19). Rugby was brought back in round 2 (2026-12-09)
+# with lineups and the computed table; table tennis stays retired. Their history, models and saved picks stay on
 # disk; moving an entry back into SPORTS re-enables it.
 RETIRED_SPORTS = {
     'table-tennis': {'name': 'Table Tennis', 'noun': 'player', 'surface': 'table', 'tagline': 'Small table. Big moments.',
                      'story': 'The table comes alive.', 'action': 'The serve. The spin. The winning return.',
                      'history_feed': 'wtt_archives',
                      'competitions': [('MS', 'Men’s Singles'), ('WS', 'Women’s Singles')]},
-    'rugby': {'name': 'Rugby', 'noun': 'team', 'surface': 'field', 'tagline': 'Read the field. Find the edge.',
-              'story': 'The field comes alive.', 'action': 'The break. The chase. Across the line.', 'feed': 'rugby',
-              'competitions': [('180659', 'Six Nations'), ('164205', 'Rugby World Cup'),
-                               ('244293', 'The Rugby Championship'), ('289234', 'International Tests')]},
 }
 
 
