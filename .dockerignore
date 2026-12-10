@@ -1,0 +1,20 @@
+# Never send private data, secrets or local tooling into the image build.
+data/
+.env
+.env.*
+!.env.example
+.venv/
+.git/
+.github/
+.claude/
+**/__pycache__/
+*.sqlite3*
+*.joblib
+*.csv
+*.pem
+*.p8
+client_secret*.json
+research/
+docs/reports/
+table_relationships.JPG
+node_modules/

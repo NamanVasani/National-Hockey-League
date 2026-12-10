@@ -1,0 +1,20 @@
+-r requirements.txt
+# Hosting only: Postgres (Supabase) driver for the account database when DATABASE_URL is set.
+psycopg==3.3.10
+psycopg-binary==3.3.10
+typing_extensions==4.16.0
+# Ledger snapshots to a private Hugging Face dataset (deploy/state_sync.py) and its dependencies.
+huggingface_hub==2.6.0
+anyio==4.16.0
+click==8.5.1
+filelock==4.4.2
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.1
+httpx2==2.18.1
+idna==3.21
+packaging==26.4
+PyYAML==6.0.4
+tqdm==4.70.1
+truststore==0.10.5

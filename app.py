@@ -27,6 +27,7 @@ import joblib
 import pandas as pd
 
 import auth
+import db_backend
 from sports import SPORTS, SportsHub, selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
@@ -1208,7 +1209,7 @@ class LocalServer(ThreadingHTTPServer):
             signature = (today, total['scored'], total['pending'])
             if signature != self._last_evaluation_signature:
                 try:
-                    write_prospective_report(auth.DB_PATH)
+                    write_prospective_report(prospective_database())
                     self._last_evaluation_signature = signature
                 except (OSError, ValueError):
                     logging.getLogger(__name__).exception('Private evaluation report will retry')
@@ -2147,6 +2148,16 @@ def configured_predictor(data_dir=None, model_path=None):
                      model_path or PROJECT_DIR / 'nhl_model_final.joblib')
 
 
+def prospective_database():
+    """SQLite path for the private prospective report; with Postgres, a fresh private SQLite export."""
+    if not db_backend.using_postgres():
+        return auth.DB_PATH
+    target = PROJECT_DIR / 'data' / 'operations' / 'accounts-export.sqlite3'
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target.unlink(missing_ok=True)
+    return db_backend.export_to_sqlite(target)
+
+
 def configure_environment():
     load_environment(PROJECT_DIR / '.env')
     auth.DB_PATH = Path(os.getenv('ICEEDGE_DB', PROJECT_DIR / 'data' / 'iceedge.sqlite3'))
@@ -2156,6 +2167,9 @@ def configure_environment():
         if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
                 or parsed.path or parsed.query or parsed.fragment):
             raise ValueError('ICEEDGE_PUBLIC_ORIGIN must be an HTTPS origin without a path.')
+    if auth.production_mode() and not origin:
+        raise ValueError('ICEEDGE_ENV=production needs ICEEDGE_PUBLIC_ORIGIN (https://...) for secure cookies.')
+    auth.bootstrap_admin()
 
 
 def parse_args():
