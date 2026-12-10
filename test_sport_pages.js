@@ -16,6 +16,10 @@ class Element {
   get options() { return this.children; }
   set selectedIndex(index) { this.value=this.children[index]?.value; }
   querySelector() { return new Element('button'); }
+  querySelectorAll() { return []; }
+  get classList() { const self=this; self.classes=self.classes||new Set(); return {toggle(name,on){ if(on) self.classes.add(name); else self.classes.delete(name); }, contains:name=>self.classes.has(name)}; }
+  setAttribute(name,value) { this['attr_'+name]=String(value); }
+  remove() {}
 }
 async function run(sport,path,html,excluded=false,accuracySelection=false) {
   const key=html.match(/data-page="([^"]+)"/)[1],competition=html.match(/data-competition="([^"]+)"/)[1];

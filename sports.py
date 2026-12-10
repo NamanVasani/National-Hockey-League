@@ -108,7 +108,10 @@ def selection(sport='nhl', competition=None):
 
 
 def validate_day(value):
-    day = date.fromisoformat(str(value))
+    try:
+        day = date.fromisoformat(str(value))
+    except ValueError:
+        raise ValueError('Choose a valid date (YYYY-MM-DD).') from None
     if not date(2000, 1, 1) <= day <= date.today() + timedelta(days=365):
         raise ValueError('Choose a date from 2000 through the next 365 days.')
     return day.isoformat()

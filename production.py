@@ -37,10 +37,10 @@ class WSGIHandler(AppHandler):
     def send_header(self, name, value):
         self.response_headers.append((name, value))
 
-    def _send_bytes(self, status, body, content_type, headers=None):
+    def _send_bytes(self, status, body, content_type, headers=None, cache='no-store'):
         self.status = f'{status} {HTTPStatus(status).phrase}'
         self.body = body
-        self._security_headers(content_type)
+        self._security_headers(content_type, cache)
         self.response_headers.extend(headers or [])
         self.send_header('Content-Length', str(len(body)))
 

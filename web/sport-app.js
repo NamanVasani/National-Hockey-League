@@ -5,7 +5,8 @@
   const {sport, competition, page} = document.body.dataset;
   const individual = ['tennis', 'table-tennis'].includes(sport);
   const endpoint = `/api/sports/${sport}/${competition}/`;
-  const today = () => new Date().toISOString().slice(0, 10);
+  // Calendar date in the viewer's own time zone (e.g. Asia/Kolkata), not UTC.
+  const today = () => new Date().toLocaleDateString('en-CA');
   let status, participants = new Map(), requestNumber = 0, busy = false;
   let selectedDate = new URLSearchParams(location.search).get('day') || today();
   const make = (tag, text, className) => {
@@ -14,11 +15,19 @@
   };
   const text = (selector, value) => { if ($(selector)) $(selector).textContent = value; };
   const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : 'Unavailable';
+  class FriendlyError extends Error {}
+  // Only messages written for people are shown; programming errors become a calm retry message.
+  const friendly = error => error instanceof FriendlyError ? error.message
+    : 'This section could not load right now. Please wait a moment and refresh the page.';
   async function api(action, query = {}, options) {
-    const response = await fetch(endpoint + action + (Object.keys(query).length ? '?' + new URLSearchParams(query) : ''), options);
-    const payload = await response.json();
-    if (response.status === 401) { location.assign('/login'); throw new Error('Sign in to continue.'); }
-    if (!response.ok) throw new Error(payload.error || 'The sports feed is unavailable.');
+    let response, payload = {};
+    try {
+      response = await fetch(endpoint + action + (Object.keys(query).length ? '?' + new URLSearchParams(query) : ''), options);
+    } catch (_error) { throw new FriendlyError('Connection problem · check your internet and try again.'); }
+    try { payload = await response.json(); } catch (_error) { payload = {}; }
+    if (response.status === 401) { location.assign('/login'); throw new FriendlyError('Sign in to continue.'); }
+    if (response.status === 429) throw new FriendlyError('You are browsing quickly · please wait a minute, then refresh.');
+    if (!response.ok) throw new FriendlyError(payload.error || 'The sports feed is unavailable. Try again shortly.');
     return payload;
   }
   function clock() {
@@ -33,7 +42,7 @@
     return image;
   }
   function remember(games) {
-    for (const game of games) for (const side of ['home', 'away']) participants.set(game[side], game[side + '_participant']);
+    for (const game of games) for (const side of ['home', 'away']) if (game[side + '_participant']) participants.set(game[side], game[side + '_participant']);
   }
   function predictionBlock(prediction, label) {
     const block = make('div', undefined, 'sport-prediction');
@@ -80,7 +89,7 @@
       }
       parts.push(make('p', `${data.note} Source: ${data.source}.`, 'model-note'));
       host.replaceChildren(...parts);
-    } catch (error) { host.replaceChildren(make('p', error.message, 'forecast-caution')); }
+    } catch (error) { host.replaceChildren(make('p', friendly(error), 'forecast-caution')); }
   }
   function matchCentre(game) {
     const details = make('details', undefined, 'match-centre'); let loaded = false;
@@ -107,7 +116,7 @@
         const lineupHost = make('div', undefined, 'match-lineups');
         body.replaceChildren(sides, h2h, make('p', data.note, 'model-note'), lineupHost);
         if (lineupSports.includes(sport)) lineups(lineupHost, game);
-      } catch (error) { loaded = false; body.replaceChildren(make('p', error.message, 'forecast-caution')); }
+      } catch (error) { loaded = false; body.replaceChildren(make('p', friendly(error), 'forecast-caution')); }
     };
     details.addEventListener('toggle', () => details.open ? load() : undefined);
     return details;
@@ -122,7 +131,10 @@
     const options = [['away', game.away_name], ...(sport === 'football' || game.pregame?.draw_probability > 0 ? [['draw', 'Draw']] : []), ['home', game.home_name]];
     for (const [side, name] of options) {
       const button = make('button', name, 'slip-choice'); button.type = 'button';
+      const chosen = readSlip().find(item => item.sport === sport && item.game_id === game.game_id)?.pick === side;
+      button.classList.toggle('is-picked', chosen); button.setAttribute('aria-pressed', String(chosen));
       button.addEventListener('click', () => {
+        for (const other of wrap.querySelectorAll('.slip-choice')) { other.classList.toggle('is-picked', other === button); other.setAttribute('aria-pressed', String(other === button)); }
         const items = readSlip().filter(item => !(item.sport === sport && item.game_id === game.game_id));
         items.push({sport, competition, game_id: game.game_id, game_date: game.game_date, label: `${game.away_name} vs ${game.home_name}`, pick: side, pick_name: name,
           model_pick: game.pregame?.winner_name || null, model_probability: game.pregame ? game.pregame[side + '_probability'] : null});
@@ -133,6 +145,21 @@
     return wrap;
   }
   let slipResults = new Map();
+  const slipDaysChecked = new Set();
+  // Picks from other days are graded from that day's results board (one request per date, at most once per visit).
+  async function gradeSlipDays(items) {
+    const days = [...new Set(items.filter(item => !slipResults.has(item.game_id) && item.game_date && item.game_date <= today()
+      && !slipDaysChecked.has(item.game_date)).map(item => item.game_date))].slice(0, 7);
+    if (!days.length) return;
+    for (const day of days) {
+      slipDaysChecked.add(day);
+      try {
+        const payload = await api('live', {date: day});
+        for (const game of payload.games || []) if (game.state === 'OFF' && game.model_eligible !== false && game.winner) slipResults.set(game.game_id, game.winner);
+      } catch (_error) { slipDaysChecked.delete(day); return; }
+    }
+    renderSlip();
+  }
   function renderSlip() {
     const host = $('#prediction-slip'); if (!host) return;
     const items = readSlip().filter(item => item.sport === sport && item.competition === competition);
@@ -148,6 +175,7 @@
       remove.addEventListener('click', () => { writeSlip(readSlip().filter(other => !(other.sport === sport && other.game_id === item.game_id))); renderSlip(); });
       row.append(remove); list.append(row);
     }
+    gradeSlipDays(items);
     host.replaceChildren(make('h3', 'My prediction slip'),
       make('p', items.length ? `${items.length} picks · ${settled ? `${right} / ${settled} settled correct · 10 points each = ${right * 10} pts` : 'none settled yet'}` : 'Tap a side on any upcoming match to add your own call. Free game: points only, no money, no odds, stored on this device.', 'model-note'),
       list);
@@ -216,9 +244,9 @@
       const payload = await api(action, {date: selectedDate});
       if (current !== requestNumber) return;
       showGames($('#live-games') || $('#prediction-games') || $('#schedule-list'), payload.games, page === 'predictions' || page === 'dashboard');
-      message.textContent = payload.feed_stale ? 'Feed delayed · showing recently cached scores.' : `${status.competition_name} · ${selectedDate} · match times shown locally`;
+      message.textContent = payload.feed_stale ? 'Feed delayed · showing recently cached scores.' : `${status?.competition_name || 'Matches'} · ${selectedDate} · match times shown locally`;
       text('#live-updated', 'Updated ' + new Date(payload.polled_at).toLocaleTimeString() + ' · every 30s');
-      text('#refresh-status', status.source + ' · ' + selectedDate);
+      if (status) text('#refresh-status', status.source + ' · ' + selectedDate);
       if (payload.coverage && $('#prediction-coverage')) {
         const coverage = payload.coverage, host = $('#prediction-coverage');
         host.replaceChildren(make('strong', `${coverage.predicted} / ${coverage.scheduled} observed fixtures have saved pregame predictions`));
@@ -230,7 +258,7 @@
         } else host.append(make('span', ' · no missing picks on this board.'));
       }
       if (page === 'performance') await performance(payload.games, current);
-    } catch (error) { if (current === requestNumber) message.textContent = error.message; }
+    } catch (error) { if (current === requestNumber) message.textContent = friendly(error); }
     finally { if (current === requestNumber) busy = false; }
   }
   async function performance(games, current) {
@@ -283,6 +311,23 @@
       return row;
     }));
   }
+  const ARCHIVE_PAGE = 60;
+  // Large archives (thousands of matches) render one page at a time; "Show more" appends the next page.
+  function showArchive(games, current) {
+    const host = $('#archive-games'); remember(games);
+    if (!games.length) { empty(host, 'No completed matches were collected for this season.'); return; }
+    host.replaceChildren();
+    let shown = 0;
+    const more = make('button', '', 'secondary-button archive-more'); more.type = 'button';
+    const next = () => {
+      if (current !== requestNumber) return;
+      more.remove();
+      host.append(...games.slice(shown, shown + ARCHIVE_PAGE).map(game => card(game, true)));
+      shown = Math.min(shown + ARCHIVE_PAGE, games.length);
+      if (shown < games.length) { more.textContent = `Show more · ${shown} of ${games.length} shown`; host.append(more); }
+    };
+    more.addEventListener('click', next); next();
+  }
   async function archive(year) {
     const current = ++requestNumber;
     text('#archive-message', 'Loading recorded competition history…');
@@ -290,10 +335,10 @@
     try {
       const payload = await api('archive', {season: year});
       if (current !== requestNumber) return;
-      showGames($('#archive-games'), payload.games.slice().reverse(), true);
+      showArchive(payload.games.slice().reverse(), current);
       text('#archive-message', `${year} · ${payload.games.length} completed matches in the collected history`);
       $('#archive-summary').hidden = true;
-    } catch (error) { if (current === requestNumber) text('#archive-message', error.message); }
+    } catch (error) { if (current === requestNumber) text('#archive-message', friendly(error)); }
   }
   async function history(id) {
     const current = ++requestNumber;
@@ -321,7 +366,7 @@
         return row;
       }));
       text('#history-message', `${participants.get(id)?.name || 'Participant'} · collected results, not an official league standings table`);
-    } catch (error) { if (current === requestNumber) text('#history-message', error.message); }
+    } catch (error) { if (current === requestNumber) text('#history-message', friendly(error)); }
   }
   async function standings(season) {
     const host = $('#standings'); if (!host) return;
@@ -339,7 +384,7 @@
       const table = make('table'); table.append(head, body);
       const wrap = make('div', undefined, 'history-table-wrap'); wrap.append(table);
       host.replaceChildren(make('h3', `${data.season} table · ${data.points_rule}`), wrap, make('p', data.note, 'model-note')); host.hidden = false;
-    } catch (error) { host.replaceChildren(make('p', error.message, 'forecast-caution')); host.hidden = false; }
+    } catch (error) { host.replaceChildren(make('p', friendly(error), 'forecast-caution')); host.hidden = false; }
   }
   async function initialize() {
     try {
@@ -384,7 +429,7 @@
         if (participants.size) await history($('#history-team').value);
         else text('#history-message', 'Participant records will appear when this competition’s historical feed is connected.');
       }
-    } catch (error) { text('#page-message', error.message); }
+    } catch (error) { text('#page-message', friendly(error)); }
   }
   $('#prediction-form')?.addEventListener('submit', async event => {
     event.preventDefault(); const button = event.currentTarget.querySelector('button'); button.disabled = true;
@@ -394,7 +439,7 @@
         body: JSON.stringify({home: $('#home-team').value, away: $('#away-team').value, game_date: $('#game-date').value})});
       host.replaceChildren(predictionBlock(prediction, 'Custom matchup · pregame estimate')); host.hidden = false;
       text('#prediction-message', prediction.model_name + ' · data through ' + prediction.trained_through.slice(0, 10));
-    } catch (error) { text('#prediction-message', error.message); }
+    } catch (error) { text('#prediction-message', friendly(error)); }
     finally { button.disabled = false; }
   });
   $('#history-form')?.addEventListener('submit', event => { event.preventDefault(); history($('#history-team').value); });
@@ -408,7 +453,9 @@
   }
   $('#club-search').addEventListener('submit', event => {
     event.preventDefault(); const query = $('#club-query').value.trim().toLowerCase();
-    const person = [...participants.values()].find(item => item.name.toLowerCase() === query) || (query ? [...participants.values()].find(item => item.name.toLowerCase().includes(query)) : null);
+    if (!query) { text('#page-message', 'Type a team or player name to search this competition.'); return; }
+    const people = [...participants.values()].filter(item => typeof item?.name === 'string');
+    const person = people.find(item => item.name.toLowerCase() === query) || people.find(item => item.name.toLowerCase().includes(query)) || null;
     if (!person) { text('#page-message', 'Choose a participant from this competition’s search list.'); return; }
     location.assign('/teams?' + new URLSearchParams({sport, competition: document.body.dataset.autoCompetition === 'true' ? 'auto' : competition, team: person.id}));
   });

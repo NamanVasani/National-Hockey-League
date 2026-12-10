@@ -80,7 +80,7 @@ class Distributions(unittest.TestCase):
 class TotalMeasures(unittest.TestCase):
     def test_only_graded_pairs_count_and_lines_are_fixed(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from goal_performance import total_measures
+        from score_totals import total_measures
         pairs = [([1.6, 1.2], [2, 1]), ([1.0, 0.8], [3, 3]), ([1.2, 1.0], {'excluded': 'x'})]
         result = total_measures('football', 'eng.1', pairs)
         self.assertEqual((result['graded'], result['total_within'], result['over_under_graded'], result['over_under_correct']),

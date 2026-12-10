@@ -28,13 +28,12 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from goal_performance import metrics, total_measures, intervals, nhl_rate_metrics, nhl_joint_metrics, score_quality
+from goal_performance import metrics, intervals, nhl_rate_metrics, nhl_joint_metrics, score_quality
 from goal_live import live_score, train_remaining
 from goal_features import WINDOW, MIN_SAMPLES, FEATURE_NAMES, score_features, final_scores, score_day, nhl_season_masks
 from nhl_distribution import score_distribution
 from sports import SPORTS, SportsHub, selection, validate_day
 from update_data import PROJECT_DIR, atomic_json
-from team_strength import TeamStrengthModel, sequence_predictions, tune as tune_team_strength, uses_team_strength
 
 ROOT = PROJECT_DIR / 'data' / 'goals'
 # Declared before testing; these hit rates are never labelled exact-score accuracy.
@@ -83,15 +82,13 @@ def baseline(values):
 def estimate(model, values):
     if isinstance(model, dict):
         model = model['pregame']
-    if isinstance(model, TeamStrengthModel):
-        raise TypeError('Team-strength releases forecast from their frozen history, not feature rows.')
     result = np.maximum(0, baseline(values) if model is None else model.predict(values))
     if result.shape != (len(values), 2) or not np.isfinite(result).all():
         raise RuntimeError('Score model returned invalid predictions.')
     return result
 
 
-def train(games, sport, live_snapshots=None, incumbent=None, competition=None):
+def train(games, sport, live_snapshots=None, incumbent=None):
     games = eligible(games)
     if sport == 'nhl' and any(game['start_time_utc'][:10] >= '2005-10-01' and
             game['home_score'] == game['away_score'] for game in games):
@@ -155,27 +152,14 @@ def train(games, sport, live_snapshots=None, incumbent=None, competition=None):
         choices = [key for key in comparison if not guarded or guarded[key]['accepted']]
         name = min(choices, key=lambda item: (-comparison[item]['exact_match_accuracy'],
                                                 comparison[item]['mean_estimate_mae']))
-        strength = uses_team_strength(sport, competition)
-        if strength:
-            # Owner-approved override (docs/GOALS_AND_WINNERS_2026-12.md): the team-strength model is
-            # served here regardless of exact-score rank; its parameters are tuned on validation only.
-            name, model = 'team_strength', tune_team_strength(games, validation)
-            expected, score = sequence_predictions(model, games, validation)
-            comparison[name] = metrics(actual[validation], score, TOLERANCE[sport])
-            comparison[name]['mean_estimate_mae'] = float(abs(actual[validation] - expected).mean())
-            validation_predictions[name] = expected
-        else:
-            model = candidates[name]
+        model = candidates[name]
         radius = np.quantile(abs(actual[validation] - validation_predictions[name]), .8, axis=0, method='higher')
         fitted = (dates < test_day) & supported
+        if model is not None:
+            model.fit(values[fitted], actual[fitted])
+        expected = estimate(model, values[test])
         earlier = [game for game, day in zip(games, dates) if day < test_day]
-        if strength:
-            expected, score = sequence_predictions(model, games, test)
-        else:
-            if model is not None:
-                model.fit(values[fitted], actual[fitted])
-            expected = estimate(model, values[test])
-            score = decode(expected, test, earlier)
+        score = decode(expected, test, earlier)
         reference = decode(baseline(values[test]), test, earlier)
         pairs, counts = np.unique(actual[fitted], axis=0, return_counts=True)
         if sport in ('nhl', 'basketball', 'tennis', 'volleyball', 'table-tennis'):
@@ -197,8 +181,7 @@ def train(games, sport, live_snapshots=None, incumbent=None, competition=None):
             'validation_start': validation_day, 'validation_end': max(dates[validation]),
             'test_start': test_day, 'test_end': max(dates[test]),
             'data_start': dates[0], 'data_cutoff': dates[-1],
-            'selection': ('owner-approved team-strength model (2026-12 study); parameters tuned on validation total log loss'
-                          if strength else 'earlier validation exact full-match accuracy, then mean-estimate MAE'),
+            'selection': 'earlier validation exact full-match accuracy, then mean-estimate MAE',
             'evaluation_split': 'completed NHL seasons; current season excluded' if sport == 'nhl' else 'chronological league days',
             'validation': comparison, 'test': test_metrics,
             'baseline_test': metrics(actual[test], reference, TOLERANCE[sport]),
@@ -224,10 +207,8 @@ def train(games, sport, live_snapshots=None, incumbent=None, competition=None):
                 | {'expected': predicted.tolist(), 'score': point.tolist(),
                    'interval_low': lo.tolist(), 'interval_high': hi.tolist()}
                 for game, predicted, point, lo, hi in zip(np.asarray(games, dtype=object)[test], expected, score, low, high)]
-        if model is not None and not strength:
+        if model is not None:
             model.fit(values[supported], actual[supported])
-        if strength:
-            report['team_strength'] = {'half_life': model.half_life, 'shrink': model.shrink, 'rho': model.rho}
         if sport == 'nhl':
             if live_snapshots is not None:
                 live_model, report['live_model'] = train_remaining(games, values, actual, supported, BytesIO(live_snapshots))
@@ -271,8 +252,6 @@ class GoalPrediction:
             inputs = model_policy(sport) + ':integer_ranges_v1:' + json.dumps(games, sort_keys=True)
             if sport == 'nhl':
                 inputs += ':nhl_completed_seasons_v2:nhl_joint_validation_guard_v2:conditional_live_joint_v3:live_snapshots:' + str(snapshot_hash)
-            if uses_team_strength(sport, competition):
-                inputs += ':team_strength_v1'
             signature = hashlib.sha256(inputs.encode()).hexdigest()
             try:
                 current = self.load(sport, competition)
@@ -281,7 +260,7 @@ class GoalPrediction:
                 current = None
             if current and current[1].get('input_sha256') == signature:
                 return current[1]
-            model, report, predictions, games = train(games, sport, snapshots, incumbent=current) if sport == 'nhl' else train(games, sport, snapshots, competition=competition)
+            model, report, predictions, games = train(games, sport, snapshots, incumbent=current) if sport == 'nhl' else train(games, sport, snapshots)
             version = uuid.uuid4().hex
             output = self.directory(sport, competition) / 'releases' / version
             self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -386,14 +365,10 @@ class GoalPrediction:
         if min(samples.values()) < MIN_SAMPLES:
             raise ValueError(f'Insufficient history: need at least {MIN_SAMPLES} prior matches per participant; '
                              f'home has {samples["home"]}, away has {samples["away"]}.')
-        if isinstance(model, TeamStrengthModel):
-            forecast = model.forecast(history, home, away, feature_day, neutral)
-            expected, score = np.asarray(forecast['expected']), forecast['pick']
-        else:
-            with threadpool_limits(limits=1):
-                expected = estimate(model, np.asarray([values]))[0]
-            score = final_scores([expected], sport, history, fixture.get('best_of'))[0].tolist()
+        with threadpool_limits(limits=1):
+            expected = estimate(model, np.asarray([values]))[0]
         prior = baseline(np.asarray([values]))[0]
+        score = final_scores([expected], sport, history, fixture.get('best_of'))[0].tolist()
         return {'home': home, 'away': away, 'home_name': known[home], 'away_name': known[away],
                 'date': day, 'feature_date': feature_day, 'expected': expected.tolist(), 'rounded': np.floor(expected + .5).astype(int).tolist(),
                 'score': score, 'kind': 'pregame',
@@ -607,9 +582,6 @@ class GoalPrediction:
         exact_overall=summary(exact_rows)
         if day is not None: exact_rows=[row for row in exact_rows if row['game_day']==day]
         overall_summary, live_overall_summary, count_overall = summary(pregame_rows), summary(live_rows), summary(count_rows)
-        # Separate total-score measures over all graded original pregame picks (excluded/pending never count).
-        overall_totals = total_measures(sport, competition, [(row.get('expected', row['score']), row['actual']) for row in pregame_rows
-                                                             if row['result'] in ('correct', 'missed')])
         days = [{'date': date, **summary([row for row in pregame_rows if row['game_day'] == date])}
                 for date in sorted({row['game_day'] for row in pregame_rows}, reverse=True)]
         live_days = [{'date': date, **summary([row for row in live_rows if row['game_day'] == date])}
@@ -657,7 +629,6 @@ class GoalPrediction:
                     'metrics': metrics(actual, predicted, TOLERANCE[sport]) if settled else None},
                 'live': {'recorded': len(live), 'settled': len(live_settled), 'metrics': live_metrics,
                          'note': 'First genuinely observed live score forecast per game. Game stages differ; final scores are never counted as forecasts.'},
-                'totals': overall_totals,
                 'recent': pregame_rows if day is not None else pregame_rows[:100],
                 'live_recent': live_rows if day is not None else live_rows[:100]}
 
