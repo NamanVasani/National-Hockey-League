@@ -39,7 +39,7 @@ async function run({page='predictions', handler, storage={}, account='u1'}) {
 }
 const ok = payload => ({ok:true,status:200,json:async()=>payload});
 const status = {name:'Football',competition_name:'Premier League',source:'src',participants:[{id:'1',name:'Arsenal'},{id:'2',name:'Chelsea'}],seasons:[2025],model:{}};
-const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:day+'T16:00:00Z',state:'FUT',away:'1',home:'2',away_name:'Arsenal',home_name:'Chelsea',
+const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:new Date(Date.now()+3600000).toISOString(),state:'FUT',away:'1',home:'2',away_name:'Arsenal',home_name:'Chelsea',
   away_score:0,home_score:0,game_type:'League',pregame_result:'pending',...extra});
 (async () => {
   // 1. Rate-limited status call: friendly text, never a raw JS error.
@@ -65,6 +65,11 @@ const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:da
   buttons[0].events.click();
   assert.ok(buttons[0].classes.has('is-picked') && !buttons[1].classes.has('is-picked'));
   assert.equal(buttons[0].attrs['aria-pressed'],'true');
+  // Deep QA 2026-12-11: once kickoff has passed, a click closes calls instead of saving a pick.
+  r = await run({handler:action=>ok(action==='status'?status:{games:[game('g2',today,{start_time_utc:new Date(Date.now()-60000).toISOString()})],polled_at:new Date().toISOString()})});
+  const late = r.controls['#prediction-games'].children[0].querySelectorAll('.slip-choice')[0];
+  late.events.click();
+  assert.equal(r.storage['iceedge.slip.v2:u1'], undefined);
   const storage = {'iceedge.slip.v2:u1':JSON.stringify([{sport:'football',competition:'eng.1',game_id:'old',game_date:'2026-12-01',label:'Arsenal vs Chelsea',pick:'home',pick_name:'Chelsea'}])};
   r = await run({storage,handler:(action,query)=>ok(action==='status'?status:action==='live'&&query.get('date')==='2026-12-01'
     ?{games:[game('old','2026-12-01',{state:'OFF',winner:'home',model_eligible:true})]}:{games:[],polled_at:new Date().toISOString()})});
