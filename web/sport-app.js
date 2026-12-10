@@ -122,9 +122,13 @@
     return details;
   }
   // Free prediction slip: stored only in this browser, no money, no odds, no payments.
-  const slipKey = 'iceedge.slip.v1';
-  const readSlip = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem(slipKey) || '[]'); return Array.isArray(v) ? v : []; } catch (_e) { return []; } };
-  const writeSlip = items => { try { globalThis.localStorage?.setItem(slipKey, JSON.stringify(items.slice(-50))); } catch (_e) { /* storage unavailable */ } };
+  // The slip is stored per signed-in account, so a second person on the same device never sees it (deep QA 2026-12-11).
+  let slipKey = null;
+  const slipReady = fetch('/api/account').then(response => response.ok ? response.json() : null)
+    .then(account => { if (account?.id) slipKey = 'iceedge.slip.v2:' + account.id; }).catch(() => {});
+  try { globalThis.localStorage?.removeItem('iceedge.slip.v1'); } catch (_e) { /* storage unavailable */ }
+  const readSlip = () => { if (!slipKey) return []; try { const v = JSON.parse(globalThis.localStorage?.getItem(slipKey) || '[]'); return Array.isArray(v) ? v : []; } catch (_e) { return []; } };
+  const writeSlip = items => { if (!slipKey) return; try { globalThis.localStorage?.setItem(slipKey, JSON.stringify(items.slice(-50))); } catch (_e) { /* storage unavailable */ } };
   function slipButtons(game) {
     const wrap = make('div', undefined, 'slip-choices');
     wrap.append(make('small', 'Your call (free, no money):'));
@@ -134,6 +138,9 @@
       const chosen = readSlip().find(item => item.sport === sport && item.game_id === game.game_id)?.pick === side;
       button.classList.toggle('is-picked', chosen); button.setAttribute('aria-pressed', String(chosen));
       button.addEventListener('click', () => {
+        if (Date.parse(game.start_time_utc) <= Date.now()) {  // the page may have been open since before kickoff
+          wrap.replaceChildren(make('small', 'This match has started · new calls are closed.')); return;
+        }
         for (const other of wrap.querySelectorAll('.slip-choice')) { other.classList.toggle('is-picked', other === button); other.setAttribute('aria-pressed', String(other === button)); }
         const items = readSlip().filter(item => !(item.sport === sport && item.game_id === game.game_id));
         items.push({sport, competition, game_id: game.game_id, game_date: game.game_date, label: `${game.away_name} vs ${game.home_name}`, pick: side, pick_name: name,
@@ -184,7 +191,11 @@
     const article = make('article', undefined, 'live-game sport-game' + (game.state === 'LIVE' ? ' is-live' : ''));
     const heading = make('div', undefined, 'live-game-top');
     const label = game.state === 'OFF' ? 'Final' : game.state === 'FUT' ? 'Upcoming' : game.state === 'LIVE' ? 'Live' : game.state === 'CANCELLED' ? 'Cancelled' : 'Delayed';
-    const time = new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const start = new Date(game.start_time_utc);
+    // Boards follow the feed's UTC day; when kickoff falls on another local day (e.g. late UTC games in Asia/Kolkata), show the day too.
+    const time = start.toLocaleDateString('en-CA') === game.game_date || page === 'archive'
+      ? start.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
+      : start.toLocaleString([], {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
     heading.append(make('span', label, 'state-tag ' + label.toLowerCase()), make('strong', game.state === 'FUT' ? time : game.status_detail || game.clock || label));
     if (page === 'archive') heading.append(make('span', game.game_date));
     const board = make('div', undefined, 'scoreboard');
@@ -386,7 +397,19 @@
       host.replaceChildren(make('h3', `${data.season} table · ${data.points_rule}`), wrap, make('p', data.note, 'model-note')); host.hidden = false;
     } catch (error) { host.replaceChildren(make('p', friendly(error), 'forecast-caution')); host.hidden = false; }
   }
+  // Honest label when settled live picks trail a simple rule (always-home or Elo favourite) in this league.
+  async function showBaselineCheck() {
+    try {
+      const check = (await api('predictions')).baseline_check;
+      if (!check || check.verdict === 'ok') return;
+      const anchor = $('#prediction-coverage') || $('#sport-performance-evidence') || $('#prediction-result') || $('#page-message');
+      if (!anchor || $('#baseline-check')) return;
+      const note = make('p', check.message, check.verdict === 'below_baseline' ? 'forecast-caution baseline-warning' : 'model-note');
+      note.id = 'baseline-check'; note.setAttribute('role', 'note'); anchor.before(note);
+    } catch (_error) { /* The evidence panel shows its own error. */ }
+  }
   async function initialize() {
+    await slipReady;
     try {
       status = await api('status');
       if (status.connected === false) text('#page-message', status.history_connected
@@ -417,6 +440,7 @@
         input.max = id === 'live-date' ? today() : new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
       }
       if (['live', 'predictions', 'performance', 'schedule', 'dashboard'].includes(page)) await loadBoard();
+      if (['predictions', 'performance', 'my-team'].includes(page) && status.model) showBaselineCheck();
       if (page === 'archive') {
         $('#archive-seasons').replaceChildren(...status.seasons.map(year => {
           const button = make('button', String(year), 'season-button'); button.type = 'button'; button.addEventListener('click', () => archive(year)); return button;

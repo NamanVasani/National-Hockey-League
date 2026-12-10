@@ -27,6 +27,8 @@ import db_backend
 
 DB_PATH = Path(os.getenv('ICEEDGE_DB', Path(__file__).resolve().parent / 'data' / 'iceedge.sqlite3'))
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+\Z')
+# New accounts only: no markup or quoting characters in the address (existing accounts still sign in).
+SIGNUP_EMAIL = re.compile(r'[^\s@<>"\'`\\,;()\[\]]+@[^\s@<>"\'`\\,;()\[\]]+\.[^\s@<>"\'`\\,;()\[\]]+\Z')
 SESSION_DAYS = 30
 DB_SCHEMA_VERSION = 3
 _schema_lock = threading.Lock()
@@ -149,7 +151,8 @@ def min_password_length():
 
 
 COMMON_PASSWORDS = {'passwordpassword', 'password123456', 'administrator1', 'qwertyuiopasdf', '12345678901234',
-                    'changemechangeme', 'iceedgeiceedge', 'adminadminadmin'}
+                    'changemechangeme', 'iceedgeiceedge', 'adminadminadmin', '1234567890', '0123456789',
+                    '9876543210', 'qwertyuiop', 'password12', 'password123', 'password1234', 'iloveyou12', '1q2w3e4r5t'}
 
 
 def weak_password_reason(password, email=''):
@@ -163,6 +166,11 @@ def weak_password_reason(password, email=''):
     if password.lower() in COMMON_PASSWORDS or (email and email.split('@')[0].lower() in password.lower()):
         return 'is too easy to guess'
     return None
+
+
+def guessable_password(password):
+    """Customer passwords: block the obvious ones (repeated or listed common passwords). Deep QA 2026-12-11."""
+    return len(set(password)) < 4 or password.lower() in COMMON_PASSWORDS
 
 
 def bootstrap_admin():
@@ -201,10 +209,12 @@ def create_user(email, password):
     if not isinstance(email, str) or not isinstance(password, str):
         raise AuthError('Email and password must be text.')
     email = email.strip().lower()
-    if len(email) > 254 or not EMAIL.fullmatch(email):
+    if len(email) > 254 or not SIGNUP_EMAIL.fullmatch(email):
         raise AuthError('Enter a valid email address.')
     if not min_password_length() <= len(str(password)) <= 128:
         raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
+    if guessable_password(password):
+        raise AuthError('Choose a less guessable password (avoid repeated characters and common passwords).')
     user_id, salt = secrets.token_hex(16), secrets.token_hex(16)
     with _db() as connection:
         try:
@@ -448,6 +458,8 @@ def reset_password(token, password):
         raise AuthError('Reset link is invalid or expired. Request a new email.')
     if not isinstance(password, str) or not min_password_length() <= len(password) <= 128:
         raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
+    if guessable_password(password):
+        raise AuthError('Choose a less guessable password (avoid repeated characters and common passwords).')
     salt = secrets.token_hex(16)
     password_hash = _hash_password(password, salt)
     with _db() as connection:

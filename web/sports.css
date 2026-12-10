@@ -5,7 +5,7 @@
 .sport-menu summary>span { color:var(--muted); margin-left:8px; }
 .sport-options { position:absolute; top:calc(100% + 10px); right:0; width:260px; padding:7px; border:1px solid var(--line); border-radius:10px; background:var(--panel-deep); z-index:60; }
 .sport-options a { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; border-radius:6px; text-decoration:none; font-size:14px; }
-.sport-options a small { color:var(--muted); font-size:11px; }
+.sport-options a small { color:var(--muted); font-size:12px; }
 .sport-options a:hover,.sport-options a[aria-checked="true"] { background:var(--panel); color:var(--acid); }
 .competition-control { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 22px; }
 .competition-control>span { color:var(--muted); font-size:12px; }
@@ -57,7 +57,7 @@ body:not([data-sport="nhl"]) .predict-button,body:not([data-sport="nhl"]) .sched
 .sport-prob-values { display:flex; justify-content:space-between; gap:12px; }
 .sport-prob-values>span { flex:1; min-width:0; display:grid; gap:4px; }
 .sport-prob-values>span:last-child { text-align:right; }
-.sport-prob-values small { color:var(--muted); font-size:11px; }
+.sport-prob-values small { color:var(--muted); font-size:12px; }
 .sport-prob-values strong { font-size:18px; }
 .sport-prob-meter { display:flex; overflow:hidden; height:7px; border-radius:4px; background:var(--line); margin:13px 0; }
 .sport-prob-meter i { display:block; height:100%; }
@@ -65,7 +65,7 @@ body:not([data-sport="nhl"]) .predict-button,body:not([data-sport="nhl"]) .sched
 .sport-prob-meter .prob-home { background:#e0e6ec; }
 .sport-prob-meter .prob-draw { background:#718096; }
 .sport-pick { font-size:14px; margin:0 0 5px; }
-.sport-prediction>small,.sport-game>small { font-size:11px; color:var(--muted); }
+.sport-prediction>small,.sport-game>small { font-size:12px; color:var(--muted); }
 .sport-verdict { font-size:12px; margin:13px 0 0; }
 .sport-verdict.true { color:#a0e7bc; }
 .sport-verdict.false { color:#ff9bab; }
@@ -97,7 +97,7 @@ body[data-page="dashboard"] .competition-control select { background:var(--panel
   .sport-options { width:240px; max-width:calc(100vw - 28px); }
   .competition-control select { width:100%; }
   body[data-page="dashboard"] .competition-control { margin:8px 16px; justify-content:flex-start; }
-  body[data-page="dashboard"] .competition-control select { min-height:36px; max-width:210px; font-size:11px; }
+  body[data-page="dashboard"] .competition-control select { min-height:36px; max-width:210px; font-size:12px; }
   .model-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .model-stats strong { font-size:18px; }
   .model-features { columns:1; }
@@ -105,19 +105,19 @@ body[data-page="dashboard"] .competition-control select { background:var(--panel
 @media (prefers-reduced-motion:reduce) { .sport-prob-meter i { transition:none; } }
 @media (max-width:760px) {
   body:not([data-sport="nhl"]) .arena-caption { bottom:82px; max-width:90%; }
-  body:not([data-sport="nhl"]) .arena-caption small { display:block; font-size:10px; }
+  body:not([data-sport="nhl"]) .arena-caption small { display:block; font-size:12px; }
 }
 
 .current-competition-note { margin:0; max-width:430px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
 body[data-page="dashboard"] .current-competition-note { max-width:260px; flex-basis:100%; text-align:right; }
-@media (max-width:760px) { body[data-page="dashboard"] .current-competition-note { max-width:210px; font-size:11px; } }
+@media (max-width:760px) { body[data-page="dashboard"] .current-competition-note { max-width:210px; font-size:12px; } }
 
 /* Goal modules reuse the match scoreboard and performance ledger. */
 .goal-center .goal-board-summary { margin:20px 0 24px; padding:18px; border:1px solid var(--line); border-radius:9px; background:var(--panel-deep); }
 .goal-fixture-time { display:block; margin:16px 0 6px; color:var(--paper); font-size:14px; }
 .goal-fixture-meta { margin:0 0 18px; color:var(--muted); font-size:12px; }
 .goal-team-name { display:grid; gap:5px; }
-.goal-team-name small { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+.goal-team-name small { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
 .goal-match .score-team .goal-team-name { grid-column:2; grid-row:1; }
 .goal-match .score-team .goal-team-name b { grid-column:auto; grid-row:auto; font-size:20px; }
 .goal-match .scoreboard { padding:18px 0 24px; }

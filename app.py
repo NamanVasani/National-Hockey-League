@@ -1621,6 +1621,10 @@ class AppHandler(BaseHTTPRequestHandler):
                     if sport in RETIRED_SPORTS:  # rugby and table tennis were removed (2026-11-19); old links go home
                         self._redirect('/')
                         return
+                    if sport not in SPORTS or (competition not in (None, 'auto') and competition not in dict(SPORTS[sport]['competitions'])):
+                        # Mistyped or outdated links open the sport's home instead of a raw error (deep QA 2026-12-11).
+                        self._redirect('/' if sport not in SPORTS or sport == 'nhl' else f'{parsed.path}?sport={sport}')
+                        return
                     if parsed.path == '/' and sport != 'nhl':  # these sports have no Dashboard page (2026-11-24)
                         self._redirect('/live?' + parsed.query)
                         return
