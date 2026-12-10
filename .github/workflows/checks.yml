@@ -122,7 +122,8 @@ jobs:
       - name: Build the hosted image (code only; data is fetched at start)
         run: docker build -t iceedge:ci .
       - name: Report image size
-        run: docker image inspect iceedge:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
+        run: |
+          docker image inspect iceedge:ci --format '{{.Size}}' | awk '{printf "image size: %.0f MB\n", $1/1e6}'
       - name: Image refuses to start without a verified data bundle
         run: |
           set +e
