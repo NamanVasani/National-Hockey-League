@@ -1,6 +1,7 @@
 """Serve the existing routes through Waitress, without duplicating route logic."""
 
 import atexit
+import os
 import sys
 from email.message import Message
 from http import HTTPStatus
@@ -61,6 +62,29 @@ def create_application(start_worker=True, data_dir=None, model_path=None, port=8
     return application
 
 
+def hosted_options(environ=None):
+    """Container settings: listen on $PORT on all interfaces, trust one platform proxy hop for client IPs.
+
+    Only used when ICEEDGE_HOST is set (the Dockerfile sets 0.0.0.0); localhost keeps SERVER_OPTIONS unchanged.
+    """
+    environ = os.environ if environ is None else environ
+    host = environ.get('ICEEDGE_HOST', '').strip()
+    if not host:
+        return dict(SERVER_OPTIONS)
+    port = int(environ.get('PORT') or 7860)
+    if not 1024 <= port <= 65535:
+        raise ValueError('PORT must be between 1024 and 65535.')
+    options = {**SERVER_OPTIONS, 'host': host, 'port': port}
+    if environ.get('ICEEDGE_TRUST_PLATFORM_PROXY', '1') == '1':
+        # HF Spaces / Render put exactly one proxy in front; it sets X-Forwarded-For/-Proto.
+        options.update(trusted_proxy='*', trusted_proxy_count=1,
+                       trusted_proxy_headers={'x-forwarded-for', 'x-forwarded-proto'})
+    return options
+
+
 if __name__ == '__main__':
+    import logging
     from waitress import serve
-    serve(create_application(), **SERVER_OPTIONS)
+    logging.basicConfig(level=logging.INFO)
+    options = hosted_options()
+    serve(create_application(port=options['port']), **options)

@@ -13,7 +13,9 @@ from operations import PROJECT
 
 
 def admin_emails():
-    return {item.strip().lower() for item in os.getenv('ICEEDGE_ADMIN_EMAILS', '').split(',') if item.strip()}
+    # ICEEDGE_ADMIN_EMAIL is the first-boot owner account (see auth.bootstrap_admin); it is always an admin.
+    listed = os.getenv('ICEEDGE_ADMIN_EMAILS', '') + ',' + os.getenv('ICEEDGE_ADMIN_EMAIL', '')
+    return {item.strip().lower() for item in listed.split(',') if item.strip()}
 
 
 def is_admin(user):

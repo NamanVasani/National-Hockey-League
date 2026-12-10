@@ -22,6 +22,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+import db_backend
+
 
 DB_PATH = Path(os.getenv('ICEEDGE_DB', Path(__file__).resolve().parent / 'data' / 'iceedge.sqlite3'))
 EMAIL = re.compile(r'[^\s@]+@[^\s@]+\.[^\s@]+\Z')
@@ -52,6 +54,17 @@ class AuthError(ValueError):
 
 @contextmanager
 def _db():
+    """Account database: Postgres when DATABASE_URL is set (hosting), else the local SQLite file."""
+    if db_backend.using_postgres():
+        with db_backend.postgres_connection() as connection:
+            yield connection
+    else:
+        with _sqlite_db() as connection:
+            yield connection
+
+
+@contextmanager
+def _sqlite_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH)
     try:
@@ -125,6 +138,57 @@ def _db():
         connection.close()
 
 
+def production_mode():
+    """Hosted deployments set ICEEDGE_ENV=production (the Dockerfile does); localhost keeps the relaxed rules."""
+    return os.getenv('ICEEDGE_ENV', '').strip().lower() == 'production'
+
+
+def min_password_length():
+    """New passwords: 14+ characters in production, 10+ on localhost. Existing logins are unaffected."""
+    return 14 if production_mode() else 10
+
+
+COMMON_PASSWORDS = {'passwordpassword', 'password123456', 'administrator1', 'qwertyuiopasdf', '12345678901234',
+                    'changemechangeme', 'iceedgeiceedge', 'adminadminadmin'}
+
+
+def weak_password_reason(password, email=''):
+    """Why an owner/admin password is too weak for a public server, or None when it is acceptable."""
+    if len(password) < 14:
+        return 'must be at least 14 characters'
+    if len(password) > 128:
+        return 'must be at most 128 characters'
+    if len(set(password)) < 6:
+        return 'repeats too few different characters'
+    if password.lower() in COMMON_PASSWORDS or (email and email.split('@')[0].lower() in password.lower()):
+        return 'is too easy to guess'
+    return None
+
+
+def bootstrap_admin():
+    """First boot on a host: create the owner account from ICEEDGE_ADMIN_EMAIL / ICEEDGE_ADMIN_PASSWORD.
+
+    Never overwrites an existing account (change passwords with set_password.py or password recovery).
+    In production a weak password stops the server from starting instead of creating a guessable admin.
+    """
+    email = os.getenv('ICEEDGE_ADMIN_EMAIL', '').strip().lower()
+    password = os.getenv('ICEEDGE_ADMIN_PASSWORD', '')
+    if not email and not password:
+        return None
+    if not email or not password:
+        raise ValueError('Set both ICEEDGE_ADMIN_EMAIL and ICEEDGE_ADMIN_PASSWORD, or neither.')
+    reason = weak_password_reason(password, email)
+    if reason and production_mode():
+        raise ValueError(f'ICEEDGE_ADMIN_PASSWORD {reason}; refusing to start in production.')
+    with _db() as connection:
+        if connection.execute('SELECT 1 FROM users WHERE email = ?', (email,)).fetchone():
+            return 'exists'
+    user = create_user(email, password)
+    with _db() as connection:
+        connection.execute('UPDATE users SET email_verified_at = ? WHERE id = ?', (_now(), user['id']))
+    return 'created'
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -139,8 +203,8 @@ def create_user(email, password):
     email = email.strip().lower()
     if len(email) > 254 or not EMAIL.fullmatch(email):
         raise AuthError('Enter a valid email address.')
-    if not 10 <= len(str(password)) <= 128:
-        raise AuthError('Password must contain 10 to 128 characters.')
+    if not min_password_length() <= len(str(password)) <= 128:
+        raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
     user_id, salt = secrets.token_hex(16), secrets.token_hex(16)
     with _db() as connection:
         try:
@@ -382,8 +446,8 @@ def send_password_recovery(email, base_url):
 def reset_password(token, password):
     if not isinstance(token, str) or not FLOW_TOKEN.fullmatch(token):
         raise AuthError('Reset link is invalid or expired. Request a new email.')
-    if not isinstance(password, str) or not 10 <= len(password) <= 128:
-        raise AuthError('Password must contain 10 to 128 characters.')
+    if not isinstance(password, str) or not min_password_length() <= len(password) <= 128:
+        raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
     salt = secrets.token_hex(16)
     password_hash = _hash_password(password, salt)
     with _db() as connection:

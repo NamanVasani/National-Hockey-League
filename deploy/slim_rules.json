@@ -1,0 +1,50 @@
+{
+ "_note": "Measured 2026-12-10 by tracing every file the app opens (startup, all 7 worker threads, every page/API). Paths are relative to data/. '*' also matches '/'. Release folders are added from their active pointers by deploy/slim.py (only the active + previous release of each model ship). exclude_always wins even over release pointers (rugby and table tennis are retired from the site). goals/exact/shift-sources (2.4 GB raw NHL shift charts) is left out: the app re-downloads a game's shift chart from api.nhle.com when its small derived file in goals/exact/shifts is missing.",
+ "include": [
+  "active_model.json",
+  "processed/*",
+  "live/active.json",
+  "live/snapshots.csv",
+  "live/backfill/*",
+  "goals/*.json",
+  "goals/*.json.sha256",
+  "goals/predictions.sqlite3",
+  "goals/telemetry.sqlite3",
+  "goals/api-history/*",
+  "goals/providers/*",
+  "goals/starters/*",
+  "goals/shot_quality/*",
+  "goals/exact/*.json",
+  "goals/exact/features/*",
+  "goals/exact/shifts/*",
+  "goals/nhl/*",
+  "goals/football/*",
+  "goals/basketball/*",
+  "goals/tennis/*",
+  "goals/volleyball/*",
+  "sports/predictions.sqlite3",
+  "sports/football/*",
+  "sports/basketball/*",
+  "sports/tennis/*",
+  "sports/volleyball/*"
+ ],
+ "exclude": [
+  "*/releases/*",
+  "releases/*",
+  "goals/exact/shift-sources/*",
+  "*.lock",
+  "*.pending",
+  "*/.pbp-*",
+  "backups/*",
+  "bundles/*",
+  "research/*",
+  "evaluations/*",
+  "operations/*"
+ ],
+ "exclude_always": [
+  "goals/rugby/*",
+  "goals/table-tennis/*",
+  "sports/rugby/*",
+  "sports/table-tennis/*"
+ ]
+}
