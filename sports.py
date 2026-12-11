@@ -97,6 +97,41 @@ def feeds(sport, competition):
     return (competition, *EXTRA_FEEDS.get((sport, competition), ()))
 
 
+BASELINE_MIN_PICKS = 30
+
+
+def baseline_check(sport, records, summary):
+    """Honest comparison of settled live picks with simple rules (2026-12-11 deep QA).
+
+    'Always pick the home side' is used for team sports (tennis 'home' is just the first-listed player), and the
+    frozen Elo favourite where it was captured before play. A league is flagged only after BASELINE_MIN_PICKS
+    settled picks; the flag never changes a probability, it labels the forecast so people can weigh it.
+    """
+    scored = [(pick, result) for pick, result in records if result in ('home', 'away', 'draw')]
+    n = len(scored)
+    rules = []
+    if sport not in ('tennis', 'table-tennis') and n:
+        rules.append({'name': 'Always pick the home side', 'scored': n,
+                      'accuracy': sum(result == 'home' for _, result in scored) / n,
+                      'model_accuracy': summary['accuracy']})
+    elo = [(pick, result) for pick, result in scored if isinstance(pick.get('baselines', {}).get('elo'), dict) and pick['baselines']['elo']]
+    if elo:
+        rules.append({'name': 'Pick the Elo favourite', 'scored': len(elo),
+                      'accuracy': sum(max(p['baselines']['elo'], key=p['baselines']['elo'].get) == r for p, r in elo) / len(elo),
+                      'model_accuracy': sum(p['winner'] == r for p, r in elo) / len(elo)})
+    behind = [rule for rule in rules if rule['scored'] >= BASELINE_MIN_PICKS and rule['model_accuracy'] < rule['accuracy']]
+    if n < BASELINE_MIN_PICKS:
+        verdict, message = 'too_few', f'Only {n} settled picks: too few to compare this league with simple rules yet.'
+    elif behind:
+        worst = max(behind, key=lambda rule: rule['accuracy'] - rule['model_accuracy'])
+        verdict = 'below_baseline'
+        message = (f"Below a simple rule in this league: the model got {worst['model_accuracy']:.1%} of {worst['scored']} settled picks, "
+                   f"while '{worst['name']}' got {worst['accuracy']:.1%}. Treat these forecasts as low-confidence.")
+    else:
+        verdict, message = 'ok', 'At or above the simple rules on settled picks so far.'
+    return {'verdict': verdict, 'message': message, 'rules': rules, 'min_picks': BASELINE_MIN_PICKS}
+
+
 def selection(sport='nhl', competition=None):
     if sport not in SPORTS:
         raise ValueError('Choose a supported sport.')
@@ -1326,7 +1361,9 @@ class SportsHub:
         confident = [(pick, result) for pick, result in records if result is not None
                      and (pick.get(pick['winner'] + '_probability') or 0) >= 0.6]
         confident_correct = sum(pick['winner'] == result for pick, result in confident)
-        return {'days': list(days.values()), 'summary': prediction_metrics(records), 'excluded': excluded,
+        summary = prediction_metrics(records)
+        return {'days': list(days.values()), 'summary': summary, 'excluded': excluded,
+                'baseline_check': baseline_check(sport, records, summary),
                 'excluded_placeholder': placeholders,
                 'confident': {'threshold': 0.6, 'scored': len(confident), 'correct': confident_correct,
                               'accuracy': confident_correct / len(confident) if confident else None},

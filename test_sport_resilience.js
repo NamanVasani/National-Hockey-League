@@ -24,13 +24,13 @@ class Element {
 }
 const ids = ['page-message','page-kicker','refresh-status','club-search','club-query','club-options','prediction-games','prediction-slip',
   'live-message','live-date','archive-seasons','archive-games','archive-message','archive-summary','signout','utc-clock','dashboard-date','live-updated'];
-async function run({page='predictions', handler, storage={}}) {
+async function run({page='predictions', handler, storage={}, account='u1'}) {
   const controls=Object.fromEntries(ids.map(id=>['#'+id,new Element()]));
   const calls=[];
   const context={console,Date,URLSearchParams,URL,Map,Set,location:{search:'',assign(){}},setInterval(){},
-    localStorage:{getItem:key=>storage[key]??null,setItem:(key,value)=>{storage[key]=value;}},
+    localStorage:{getItem:key=>storage[key]??null,setItem:(key,value)=>{storage[key]=value;},removeItem:key=>{delete storage[key];}},
     document:{hidden:false,body:{dataset:{sport:'football',competition:'eng.1',page}},querySelector:s=>controls[s]||null,createElement:tag=>new Element(tag),addEventListener(){}},
-    fetch:async url=>{ calls.push(url); return handler(url.split('/').pop().split('?')[0], new URLSearchParams(url.split('?')[1]||'')); }};
+    fetch:async url=>{ calls.push(url); if (url==='/api/account') return {ok:true,status:200,json:async()=>({id:account})}; return handler(url.split('/').pop().split('?')[0], new URLSearchParams(url.split('?')[1]||'')); }};
   context.globalThis=context;
   vm.createContext(context);
   vm.runInContext(fs.readFileSync('web/sport-app.js','utf8').replace('  initialize();','  globalThis.ready = initialize();'),context);
@@ -39,7 +39,7 @@ async function run({page='predictions', handler, storage={}}) {
 }
 const ok = payload => ({ok:true,status:200,json:async()=>payload});
 const status = {name:'Football',competition_name:'Premier League',source:'src',participants:[{id:'1',name:'Arsenal'},{id:'2',name:'Chelsea'}],seasons:[2025],model:{}};
-const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:day+'T16:00:00Z',state:'FUT',away:'1',home:'2',away_name:'Arsenal',home_name:'Chelsea',
+const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:new Date(Date.now()+3600000).toISOString(),state:'FUT',away:'1',home:'2',away_name:'Arsenal',home_name:'Chelsea',
   away_score:0,home_score:0,game_type:'League',pregame_result:'pending',...extra});
 (async () => {
   // 1. Rate-limited status call: friendly text, never a raw JS error.
@@ -65,12 +65,20 @@ const game = (id, day, extra={}) => ({game_id:id,game_date:day,start_time_utc:da
   buttons[0].events.click();
   assert.ok(buttons[0].classes.has('is-picked') && !buttons[1].classes.has('is-picked'));
   assert.equal(buttons[0].attrs['aria-pressed'],'true');
-  const storage = {'iceedge.slip.v1':JSON.stringify([{sport:'football',competition:'eng.1',game_id:'old',game_date:'2026-12-01',label:'Arsenal vs Chelsea',pick:'home',pick_name:'Chelsea'}])};
+  // Deep QA 2026-12-11: once kickoff has passed, a click closes calls instead of saving a pick.
+  r = await run({handler:action=>ok(action==='status'?status:{games:[game('g2',today,{start_time_utc:new Date(Date.now()-60000).toISOString()})],polled_at:new Date().toISOString()})});
+  const late = r.controls['#prediction-games'].children[0].querySelectorAll('.slip-choice')[0];
+  late.events.click();
+  assert.equal(r.storage['iceedge.slip.v2:u1'], undefined);
+  const storage = {'iceedge.slip.v2:u1':JSON.stringify([{sport:'football',competition:'eng.1',game_id:'old',game_date:'2026-12-01',label:'Arsenal vs Chelsea',pick:'home',pick_name:'Chelsea'}])};
   r = await run({storage,handler:(action,query)=>ok(action==='status'?status:action==='live'&&query.get('date')==='2026-12-01'
     ?{games:[game('old','2026-12-01',{state:'OFF',winner:'home',model_eligible:true})]}:{games:[],polled_at:new Date().toISOString()})});
   assert.ok(r.calls.some(url=>url.includes('live?date=2026-12-01')));
   assert.match(r.controls['#prediction-slip'].textContent,/Correct/);
   assert.doesNotMatch(r.controls['#prediction-slip'].textContent,/Pending/);
+  // 4b. Deep QA 2026-12-11: a second account on the same device does not see the first account's slip.
+  const r2 = await run({storage:{...storage}, account:'u2', handler:(action)=>ok(action==='status'?status:{games:[],polled_at:new Date().toISOString()})});
+  assert.doesNotMatch(r2.controls['#prediction-slip'].textContent,/Arsenal vs Chelsea/);
   // 5. Archive renders one page at a time with a "Show more" button.
   const many = Array.from({length:150},(_,i)=>game('a'+i,'2025-03-01',{state:'OFF',winner:'home',model_eligible:true}));
   r = await run({page:'archive',handler:action=>ok(action==='status'?status:{games:many})});

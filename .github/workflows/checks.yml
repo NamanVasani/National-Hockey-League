@@ -30,6 +30,7 @@ jobs:
       - run: python -m py_compile db_backend.py deploy/slim.py deploy/start.py deploy/state_sync.py deploy/migrate_accounts.py
       - run: python test_fixed_pair_pin.py
       - run: python test_qa_fixes_2026_12_09.py
+      - run: python test_deepqa_2026_12_11.py
       - run: python test_goal_prediction.py
       - run: python -m py_compile score_service.py score_totals.py
       - run: python test_goal_live_validation.py
