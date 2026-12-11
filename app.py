@@ -1559,10 +1559,17 @@ class AppHandler(BaseHTTPRequestHandler):
     def _read_json(self):
         if self.headers.get_content_type() != 'application/json':
             raise ValueError('Content-Type must be application/json.')
-        length = int(self.headers.get('Content-Length', '0'))
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            raise ValueError('Invalid request size.') from None
         if length <= 0 or length > MAX_REQUEST_BYTES:
             raise ValueError('Invalid request size.')
-        return json.loads(self.rfile.read(length))
+        try:
+            return json.loads(self.rfile.read(length))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            # Never echo Python parser internals to visitors (deep QA 4).
+            raise ValueError('Send a valid JSON request.') from None
 
     def _request_allowed(self):
         self._auth_checked = False

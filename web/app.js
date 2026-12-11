@@ -55,7 +55,7 @@ if ($('#live-date')) {
 
 function updateClocks() {
   const now = new Date();
-  $('#utc-clock').textContent = `UTC · ${now.toISOString().slice(11, 19)}`;
+  $('#utc-clock').textContent = `Your time · ${now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
   setText('#local-clock', now.toLocaleTimeString([], {
     hour: '2-digit', minute: '2-digit', hour12: false,
   }));
@@ -76,7 +76,11 @@ async function api(url, options) {
     window.location.assign('/login');
     throw new Error('Your session expired. Sign in again.');
   }
-  if (!response.ok) throw new Error(payload.error || 'Request failed.');
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Request failed.');
+    error.status = response.status;  // 400 = the visitor's choice was invalid, not a broken feed (deep QA 4)
+    throw error;
+  }
   return payload;
 }
 
@@ -595,7 +599,7 @@ async function loadLive(gameDate, silent = false) {
   } catch (error) {
     if (request !== liveRequest) return;
     setMessage(message, error.message);
-    setText('#live-updated', 'Feed temporarily unavailable');
+    setText('#live-updated', error.status === 400 ? 'Pick another day' : 'Feed temporarily unavailable');
   } finally {
     if (request === liveRequest) liveLoading = false;
   }
