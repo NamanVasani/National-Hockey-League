@@ -31,14 +31,19 @@
     return payload;
   }
   function clock() {
-    text('#utc-clock', 'UTC · ' + new Date().toISOString().slice(11, 19));
+    text('#utc-clock', 'Your time · ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}));
     text('#dashboard-date', new Date().toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'}));
   }
   clock(); setInterval(clock, 1000);
+  function badgeFallback(name) {
+    return make('span', String(name || '?').split(' ').map(word => word[0]).slice(0, 3).join(''), 'team-shield badge-fallback');
+  }
   function badge(id, name) {
+    // Placeholder entrants ("TBD", negative ids) have no image: skip the request so the console stays clean (deep QA 4).
+    if (String(id).startsWith('-') || participants.get(id)?.logo === null) return badgeFallback(name);
     const image = make('img', undefined, 'team-shield');
     image.src = endpoint + 'badge?' + new URLSearchParams({id}); image.alt = name; image.loading = 'lazy';
-    image.addEventListener('error', () => image.replaceWith(make('span', name.split(' ').map(word => word[0]).slice(0, 3).join(''), 'team-shield badge-fallback')), {once: true});
+    image.addEventListener('error', () => image.replaceWith(badgeFallback(name)), {once: true});
     return image;
   }
   function remember(games) {
@@ -184,7 +189,7 @@
     }
     gradeSlipDays(items);
     host.replaceChildren(make('h3', 'My prediction slip'),
-      make('p', items.length ? `${items.length} picks · ${settled ? `${right} / ${settled} settled correct · 10 points each = ${right * 10} pts` : 'none settled yet'}` : 'Tap a side on any upcoming match to add your own call. Free game: points only, no money, no odds, stored on this device.', 'model-note'),
+      make('p', items.length ? `${items.length} ${items.length === 1 ? 'pick' : 'picks'} · ${settled ? `${right} / ${settled} settled correct · 10 points each = ${right * 10} pts` : 'none settled yet'}` : 'Tap a side on any upcoming match to add your own call. Free game: points only, no money, no odds, stored on this device.', 'model-note'),
       list);
   }
   function card(game, predictions = false) {
@@ -318,7 +323,7 @@
     $('#prediction-ledger-body')?.replaceChildren(...games.map(game => {
       const row = make('tr');
       for (const value of [`${game.away_name} vs ${game.home_name}`, game.pregame?.winner_name || 'No pregame record',
-        game.state === 'FUT' ? 'Upcoming' : `${game.away_score} — ${game.home_score}`, game.pregame_result.replaceAll('_', ' ').toUpperCase()]) row.append(make('td', value));
+        game.state === 'FUT' ? 'Upcoming' : `${game.away_score} — ${game.home_score}`, (r => r.charAt(0).toLocaleUpperCase() + r.slice(1))(game.pregame_result.replaceAll('_', ' '))]) row.append(make('td', value));
       return row;
     }));
   }
@@ -416,7 +421,7 @@
         ? 'Official WTT historical results are connected. Live scores and upcoming match schedules are unavailable; no live matches are invented.'
         : 'Table tennis is not connected: live scores, history and predictions require a verified match-data source.');
       participants = new Map(status.participants.map(person => [person.id, person]));
-      text('#page-kicker', status.name.toUpperCase() + ' / ' + status.competition_name.toUpperCase());
+      text('#page-kicker', status.name + ' · ' + status.competition_name);
       text('#refresh-status', status.data_cutoff ? `Historical data through ${status.data_cutoff} · ${status.source}` : status.source);
       if (!status.model && ['predictions', 'my-team', 'performance'].includes(page)) text('#page-message',
         sport === 'table-tennis' ? (status.history_connected

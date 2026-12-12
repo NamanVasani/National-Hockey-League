@@ -87,7 +87,7 @@ function mount(sport,{reduced=false,dashboard=true}={}) {
 for(const sport of Object.keys(SPORT_PROFILES)) {
   const live=mount(sport);
   assert.deepEqual(live.images.map(i=>i.src),[`/sport-art/${sport}-stadium-v1.webp`,`/sport-art/${sport}-athlete-v1.webp`]);
-  assert.equal(live.texts['.arena-badge>span'].textContent,'ANIMATED SCENE · '+NAMES[sport],'Generic scene badge, no real athlete');
+  assert.equal(live.texts['.arena-badge>span'].textContent,'Animated scene · '+NAMES[sport],'Generic scene badge, no real athlete');
   assert.equal(live.texts['.arena-caption small'].textContent,'Animated scene · generic players · not match footage or a prediction');
   for(const img of live.images){img.complete=true;img.naturalWidth=16;img.naturalHeight=8;img.events.load();}
   assert.ok(live.draws.length>0,'Loaded artwork must be drawn');

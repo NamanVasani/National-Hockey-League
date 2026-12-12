@@ -180,7 +180,7 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
         if sport == 'football':
             html = html.replace('/sport-motion.js?v=human-v1', '/football-motion.js?v=turf-human-3')
             html = html.replace('</head>', '<link rel="stylesheet" href="/football-story.css?v=1"></head>')
-            html = html.replace('<div class="arena-progress"', '<div class="football-outro" aria-hidden="true"><img src="/sport-icons/football.svg" alt=""><strong>ICEEDGE</strong><span>FOOTBALL</span><small>READ THE MOMENT</small></div><div class="arena-progress"')
+            html = html.replace('<div class="arena-progress"', '<div class="football-outro" aria-hidden="true"><img src="/sport-icons/football.svg" alt=""><strong>IceEdge</strong><span>Football</span><small>Read the moment</small></div><div class="arena-progress"')
         if (key == 'dashboard' and sport in SPORT_FILMS
                 and all((WEB_DIR / 'sport-films' / f'{sport}.{suffix}').is_file() for suffix in ('mp4', 'jpg'))):
             film_version = (WEB_DIR / 'sport-films' / f'{sport}.mp4').stat().st_mtime_ns
@@ -215,19 +215,19 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
             'Live score + win probability': 'Live scores · pregame probabilities',
             'Find an NHL team': 'Find a ' + config['noun'],
             'Open Live Matches for the latest score and goal updates.': 'Open Live Scores for the latest match updates.',
-            'NHL MATCH CENTER': config['name'].upper() + ' MATCH CENTER',
+            'NHL match center': config['name'] + ' match center',
             'NHL game center': config['name'] + ' match center', 'IceEdge NHL': 'IceEdge ' + config['name'],
             'Your hockey, all here': 'Your ' + config['name'].lower() + ', all here',
             'Global hockey intelligence': config['name'] + ' intelligence',
             'Connected to the ice': 'Connected to the game', 'From the ice': 'From the game',
             'Hockey fan': config['name'] + ' fan', 'Your secure hockey dashboard.': 'Your secure sports dashboard.',
-            'THE RINK WAKES': config['surface'].upper() + ' IN MOTION',
+            'The rink wakes</b>': config['surface'].capitalize() + ' in motion</b>',
             'The rink<br><em>comes alive.</em>': config['story'].replace(' comes ', '<br><em>comes ') + '</em>',
             'A player. A puck. One clean shot.': config['action'], 'The rink wakes': config['story'],
             'Live scores · automatic updates': 'Scores · fixtures · predictions',
             'NHL game day': 'Match day · UTC', 'upcoming NHL fixtures': 'upcoming ' + config['name'].lower() + ' fixtures',
             'Live NHL pregame win probabilities powered by official NHL data.': config['name'] + ' scores, fixtures and match probabilities.',
-            'Hockey analytics': config['name'] + ' analytics', 'NHL PREGAME INTELLIGENCE': config['name'].upper() + ' MATCH INTELLIGENCE',
+            'Hockey analytics': config['name'] + ' analytics', 'NHL pregame intelligence': config['name'] + ' match intelligence',
             'Full seasons · from 2025–26': 'Recorded competition history', 'Choose an NHL season': 'Choose an archive year',
             'All matches for the selected NHL season': 'All recorded matches for the selected competition year',
             'Official fixtures': 'Competition fixtures', 'Official feed': 'Match feed', 'Teams verified': 'Competition participants',
@@ -1559,10 +1559,17 @@ class AppHandler(BaseHTTPRequestHandler):
     def _read_json(self):
         if self.headers.get_content_type() != 'application/json':
             raise ValueError('Content-Type must be application/json.')
-        length = int(self.headers.get('Content-Length', '0'))
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            raise ValueError('Invalid request size.') from None
         if length <= 0 or length > MAX_REQUEST_BYTES:
             raise ValueError('Invalid request size.')
-        return json.loads(self.rfile.read(length))
+        try:
+            return json.loads(self.rfile.read(length))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            # Never echo Python parser internals to visitors (deep QA 4).
+            raise ValueError('Send a valid JSON request.') from None
 
     def _request_allowed(self):
         self._auth_checked = False

@@ -170,7 +170,16 @@ def weak_password_reason(password, email=''):
 
 def guessable_password(password):
     """Customer passwords: block the obvious ones (repeated or listed common passwords). Deep QA 2026-12-11."""
-    return len(set(password)) < 4 or password.lower() in COMMON_PASSWORDS
+    lowered = password.lower()
+    return len(set(password)) < 4 or lowered in COMMON_PASSWORDS or _straight_run(lowered)
+
+
+_RUNS = ('abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiopasdfghjklzxcvbnm')
+
+
+def _straight_run(lowered):
+    """True when the whole password is one keyboard/alphabet run, forwards or backwards (deep QA 4: 'abcdefghij')."""
+    return any(lowered in run or lowered in run[::-1] for run in _RUNS)
 
 
 def bootstrap_admin():

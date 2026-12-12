@@ -1,14 +1,14 @@
 /* Shared navigation; sport palettes apply only to the selected match centre. */
 .sport-menu { flex-shrink:0; }
-.sport-menu summary { display:flex; align-items:center; gap:9px; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); font-size:13px; }
+.sport-menu summary { display:flex; align-items:center; gap:9px; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); font-size:16px; }
 .sport-menu summary>img { width:24px; height:24px; }
 .sport-menu summary>span { color:var(--muted); margin-left:8px; }
 .sport-options { position:absolute; top:calc(100% + 10px); right:0; width:260px; padding:7px; border:1px solid var(--line); border-radius:10px; background:var(--panel-deep); z-index:60; }
-.sport-options a { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; border-radius:6px; text-decoration:none; font-size:14px; }
-.sport-options a small { color:var(--muted); font-size:12px; }
+.sport-options a { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; border-radius:6px; text-decoration:none; font-size:16px; }
+.sport-options a small { color:var(--muted); font-size:16px; }
 .sport-options a:hover,.sport-options a[aria-checked="true"] { background:var(--panel); color:var(--acid); }
 .competition-control { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:0 0 22px; }
-.competition-control>span { color:var(--muted); font-size:12px; }
+.competition-control>span { color:var(--muted); font-size:16px; }
 .competition-control select { width:min(100%,330px); min-height:44px; padding:9px 35px 9px 12px; background:var(--panel); color:var(--paper); border:1px solid var(--line); border-radius:7px; }
 body[data-sport="football"] { --acid:#b9f4a1; --cyan:#b9f4a1; --ink:#071e13; --panel:#0e3220; --panel-deep:#092518; --line:#30573b; --muted:#b6cbb8; --sport-surface:#24763d; }
 body[data-sport="basketball"] { --acid:#ff9d52; --cyan:#ff9d52; --ink:#17100c; --panel:#2a1c15; --panel-deep:#1c130e; --line:#563a28; --muted:#d3bca9; --sport-surface:#785034; }
@@ -35,7 +35,7 @@ body:not([data-sport="nhl"]) .arena-badge i { box-shadow:0 0 12px var(--acid); }
 body:not([data-sport="nhl"]) .arena-canvas { display:block; }
 .sport-film-stage { overflow:hidden; padding:0; }
 .sport-film-stage video { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#000; }
-.sport-film-caption { margin:0; padding:10px 16px; color:var(--muted); font-size:12px; }
+.sport-film-caption { margin:0; padding:10px 16px; color:var(--muted); font-size:16px; }
 .sport-performance-evidence { margin-top:20px; }
 .sport-performance-evidence details { margin:12px 0; }
 .sport-performance-evidence summary { cursor:pointer; color:var(--acid); }
@@ -52,34 +52,34 @@ body:not([data-sport="nhl"]) .predict-button,body:not([data-sport="nhl"]) .sched
 .sport-game .score-team .team-shield { width:70px; height:70px; object-fit:contain; }
 .sport-game .score-team strong { font-size:30px; }
 .sport-game .score-team b { font-size:16px; }
-.sport-fixture-meta { color:var(--muted); font-size:12px; text-align:center; margin:0 0 8px; }
+.sport-fixture-meta { color:var(--muted); font-size:16px; text-align:center; margin:0 0 8px; }
 .sport-prediction { margin-top:15px; padding-top:17px; border-top:1px solid var(--line); }
 .sport-prob-values { display:flex; justify-content:space-between; gap:12px; }
 .sport-prob-values>span { flex:1; min-width:0; display:grid; gap:4px; }
 .sport-prob-values>span:last-child { text-align:right; }
-.sport-prob-values small { color:var(--muted); font-size:12px; }
+.sport-prob-values small { color:var(--muted); font-size:16px; }
 .sport-prob-values strong { font-size:18px; }
 .sport-prob-meter { display:flex; overflow:hidden; height:7px; border-radius:4px; background:var(--line); margin:13px 0; }
 .sport-prob-meter i { display:block; height:100%; }
 .sport-prob-meter .prob-away { background:var(--acid); }
 .sport-prob-meter .prob-home { background:#e0e6ec; }
 .sport-prob-meter .prob-draw { background:#718096; }
-.sport-pick { font-size:14px; margin:0 0 5px; }
-.sport-prediction>small,.sport-game>small { font-size:12px; color:var(--muted); }
-.sport-verdict { font-size:12px; margin:13px 0 0; }
+.sport-pick { font-size:16px; margin:0 0 5px; }
+.sport-prediction>small,.sport-game>small { font-size:16px; color:var(--muted); }
+.sport-verdict { font-size:16px; margin:13px 0 0; }
 .sport-verdict.true { color:#a0e7bc; }
 .sport-verdict.false { color:#ff9bab; }
-.sport-empty { padding:20px 0; color:var(--muted); font-size:14px; }
-.badge-fallback { display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; color:var(--acid); font-size:15px; }
+.sport-empty { padding:20px 0; color:var(--muted); font-size:16px; }
+.badge-fallback { display:grid; place-items:center; border:1px solid var(--line); border-radius:50%; color:var(--acid); font-size:16px; }
 .model-content { padding-top:25px; }
 .model-content h3 { font-size:21px; margin-bottom:8px; }
-.model-source,.model-note { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
-.model-target { color:var(--acid); font-size:14px; }
+.model-source,.model-note { color:var(--muted); font-size:16px; overflow-wrap:anywhere; }
+.model-target { color:var(--acid); font-size:16px; }
 .model-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; margin:28px 0; border-block:1px solid var(--line); }
 .model-stats article { display:grid; gap:10px; padding:22px 15px 22px 0; }
-.model-stats span { color:var(--muted); font-size:12px; }
+.model-stats span { color:var(--muted); font-size:16px; }
 .model-stats strong { font-size:22px; }
-.model-features { columns:2; padding-left:19px; color:var(--muted); font-size:14px; line-height:1.9; }
+.model-features { columns:2; padding-left:19px; color:var(--muted); font-size:16px; line-height:1.9; }
 /* Own row above the animation, so nothing covers the scene (2026-11-24). */
 body[data-page="dashboard"] .competition-control { position:static; justify-content:flex-end; margin:10px 30px 10px; }
 body[data-page="dashboard"] .competition-control>span { display:none; }
@@ -87,7 +87,7 @@ body[data-page="dashboard"] .competition-control select { background:var(--panel
 @media (max-width:1250px) { .header-status { display:none; } .sport-menu summary { padding-inline:9px; } .header-actions { gap:10px; } }
 @media (max-width:1000px) { .brand small { display:none; } .club-search { width:150px; } }
 @media (max-width:760px) {
-  .sport-menu summary { min-height:40px; font-size:12px; gap:5px; }
+  .sport-menu summary { min-height:40px; font-size:16px; gap:5px; }
   .sport-menu summary>img { width:20px; height:20px; }
   .sport-menu summary>span { margin-left:2px; }
   .sport-menu { margin-left:auto; }
@@ -97,7 +97,7 @@ body[data-page="dashboard"] .competition-control select { background:var(--panel
   .sport-options { width:240px; max-width:calc(100vw - 28px); }
   .competition-control select { width:100%; }
   body[data-page="dashboard"] .competition-control { margin:8px 16px; justify-content:flex-start; }
-  body[data-page="dashboard"] .competition-control select { min-height:36px; max-width:210px; font-size:12px; }
+  body[data-page="dashboard"] .competition-control select { min-height:36px; max-width:210px; font-size:16px; }
   .model-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .model-stats strong { font-size:18px; }
   .model-features { columns:1; }
@@ -105,19 +105,19 @@ body[data-page="dashboard"] .competition-control select { background:var(--panel
 @media (prefers-reduced-motion:reduce) { .sport-prob-meter i { transition:none; } }
 @media (max-width:760px) {
   body:not([data-sport="nhl"]) .arena-caption { bottom:82px; max-width:90%; }
-  body:not([data-sport="nhl"]) .arena-caption small { display:block; font-size:12px; }
+  body:not([data-sport="nhl"]) .arena-caption small { display:block; font-size:16px; }
 }
 
-.current-competition-note { margin:0; max-width:430px; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.current-competition-note { margin:0; max-width:430px; color:var(--muted); font-size:16px; overflow-wrap:anywhere; }
 body[data-page="dashboard"] .current-competition-note { max-width:260px; flex-basis:100%; text-align:right; }
-@media (max-width:760px) { body[data-page="dashboard"] .current-competition-note { max-width:210px; font-size:12px; } }
+@media (max-width:760px) { body[data-page="dashboard"] .current-competition-note { max-width:210px; font-size:16px; } }
 
 /* Goal modules reuse the match scoreboard and performance ledger. */
 .goal-center .goal-board-summary { margin:20px 0 24px; padding:18px; border:1px solid var(--line); border-radius:9px; background:var(--panel-deep); }
-.goal-fixture-time { display:block; margin:16px 0 6px; color:var(--paper); font-size:14px; }
-.goal-fixture-meta { margin:0 0 18px; color:var(--muted); font-size:12px; }
+.goal-fixture-time { display:block; margin:16px 0 6px; color:var(--paper); font-size:16px; }
+.goal-fixture-meta { margin:0 0 18px; color:var(--muted); font-size:16px; }
 .goal-team-name { display:grid; gap:5px; }
-.goal-team-name small { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+.goal-team-name small { color:var(--muted); font-size:16px; text-transform:none; letter-spacing:.02em; }
 .goal-match .score-team .goal-team-name { grid-column:2; grid-row:1; }
 .goal-match .score-team .goal-team-name b { grid-column:auto; grid-row:auto; font-size:20px; }
 .goal-match .scoreboard { padding:18px 0 24px; }
@@ -125,27 +125,27 @@ body[data-page="dashboard"] .current-competition-note { max-width:260px; flex-ba
 .goal-predicted-score { display:grid; grid-template-columns:1fr 24px 1fr; align-items:center; gap:12px; margin-top:16px; }
 .goal-predicted-score>div { display:grid; gap:7px; }
 .goal-predicted-score>div:last-child { text-align:right; }
-.goal-predicted-score small { color:var(--muted); font-size:12px; }
+.goal-predicted-score small { color:var(--muted); font-size:16px; }
 .goal-predicted-score strong { color:var(--acid); font-size:40px; line-height:1; font-variant-numeric:tabular-nums; }
 .goal-performance-controls { display:flex; flex-wrap:wrap; gap:14px 24px; }
 #fixed-model~.goal-performance-controls { display:flex; align-items:end; gap:10px; }
 #fixed-model~.goal-performance-controls label { flex-basis:100%; max-width:320px; }
-#fixed-model~.goal-performance-controls button { min-height:44px; padding:0 14px; color:#c5d1e1; background:#1a2331; border:1px solid var(--line); border-radius:7px; font-size:12px; }
+#fixed-model~.goal-performance-controls button { min-height:44px; padding:0 14px; color:#c5d1e1; background:#1a2331; border:1px solid var(--line); border-radius:7px; font-size:16px; }
 .goal-count-strip { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:22px 0; }
 .goal-count-strip article { display:grid; gap:8px; padding:14px; border:1px solid var(--line); border-radius:8px; }
-.goal-count-strip span { color:var(--muted); font-size:12px; }
+.goal-count-strip span { color:var(--muted); font-size:16px; }
 .goal-count-strip strong { font-size:26px; font-variant-numeric:tabular-nums; }
 @media (max-width:600px) { .goal-count-strip { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .goal-overall-score { grid-template-columns:repeat(3,minmax(0,1fr)); }
 @media (max-width:600px) { .goal-overall-score { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .goal-center .live-game-top { flex-wrap:wrap; }
 .goal-ledger-team { display:flex; align-items:center; gap:9px; margin:5px 0; min-width:190px; }
-.goal-ledger-team .team-shield { width:30px; height:32px; font-size:10px; }
-.goal-ledger-team b { font-size:13px; }
+.goal-ledger-team .team-shield { width:30px; height:32px; font-size:16px; }
+.goal-ledger-team b { font-size:16px; }
 .goal-center .prediction-ledger table { min-width:820px; }
 .goal-center .prediction-ledger td>strong { white-space:nowrap; }
 .goal-history-details { margin-top:28px; padding-top:20px; border-top:1px solid var(--line); }
-.goal-history-details summary { cursor:pointer; color:var(--muted); font-size:14px; }
+.goal-history-details summary { cursor:pointer; color:var(--muted); font-size:16px; }
 @media (max-width:760px) {
   .goal-match .score-team .goal-team-name b { font-size:18px; }
   .goal-match .score-team .goal-team-name { grid-column:2; }
@@ -164,14 +164,15 @@ body[data-page="dashboard"] .current-competition-note { max-width:260px; flex-ba
   #fixed-games .goal-match .scoreboard { padding:10px 0 12px; }
   #fixed-games .goal-match .score-team strong { font-size:36px; }
   #fixed-games .goal-match .team-shield { width:36px; height:36px; }
-  #fixed-games .goal-match p { margin:4px 0; font-size:13px; }
+  #fixed-games .goal-match p { margin:4px 0; font-size:16px; }
   #fixed-games .goal-match .score-team b { white-space:nowrap; font-size:18px; }
 }
-#fixed-summary .within-one { grid-column:1/-1; }
-#fixed-summary .within-one small { color:var(--muted); font-size:12px; }
+#fixed-summary .within-one, #fixed-summary .success-rule { grid-column:1/-1; }
+#fixed-summary .success-rule small { color:var(--muted); font-size:16px; line-height:1.5; }
+#fixed-summary .within-one small { color:var(--muted); font-size:16px; }
 /* Keep dashboard status messages clear of the top-right scene label. */
 .dashboard-page[data-page="dashboard"] #page-message:not(:empty) { right:330px; }
-@media (max-width:760px) { .dashboard-page[data-page="dashboard"] #page-message:not(:empty) { right:16px; left:16px; top:64px; bottom:auto; font-size:13px; } }
+@media (max-width:760px) { .dashboard-page[data-page="dashboard"] #page-message:not(:empty) { right:16px; left:16px; top:64px; bottom:auto; font-size:16px; } }
 /* Phones: competition selector sits above the scene instead of over it. */
 @media (max-width:760px) {
   body[data-page="dashboard"] .competition-control { position:static; display:flex; flex-wrap:nowrap; gap:10px; padding:10px 16px; background:var(--panel-deep); border-bottom:1px solid var(--line); }
@@ -192,37 +193,37 @@ body:not([data-sport="nhl"]) .arena-progress { display:none; }
 
 /* Match centre, prediction slip and computed standings (2026-12 sports modules). */
 .match-centre { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
-.match-centre summary { cursor:pointer; color:var(--cyan); font-weight:700; font-size:13px; }
+.match-centre summary { cursor:pointer; color:var(--cyan); font-weight:700; font-size:16px; }
 .match-centre-sides { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
 .match-centre-side { display:grid; gap:4px; min-width:0; }
 .match-centre-side small, .match-centre-h2h small { color:var(--muted); }
 .match-centre-h2h { display:grid; gap:4px; }
-.match-centre-h2h ul { margin:6px 0 0; padding-left:18px; font-size:12px; color:var(--muted); }
+.match-centre-h2h ul { margin:6px 0 0; padding-left:18px; font-size:16px; color:var(--muted); }
 .form-chart.mini-form { height:auto; padding:0; gap:4px; }
 .form-chart.mini-form span { height:22px; max-width:26px; border-radius:4px; animation:none; }
 .slip-choices { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
-.slip-choices small { color:var(--muted); }
-.slip-choice, .slip-remove { border:1px solid var(--line); background:transparent; color:inherit; border-radius:999px; padding:4px 10px; font-size:12px; cursor:pointer; }
+.slip-choices small { color:var(--muted); font-size:16px; }
+.slip-choice, .slip-remove { border:1px solid var(--line); background:transparent; color:inherit; border-radius:999px; padding:4px 10px; font-size:16px; cursor:pointer; }
 .slip-choice:hover { border-color:var(--acid); color:var(--acid); }
 .prediction-slip { margin-top:18px; padding:14px; border:1px solid var(--line); border-radius:12px; background:var(--panel-deep); }
-.slip-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px; font-size:13px; }
+.slip-list { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:6px; font-size:16px; }
 .slip-list li { display:flex; justify-content:space-between; gap:8px; align-items:center; }
 .standings-block { margin-top:20px; }
 @media (max-width:640px) { .match-centre-sides { grid-template-columns:1fr; } }
 
 /* [new] NHL game centre */
-.new-tag,.improved-tag{display:inline-block;margin-left:.4rem;padding:.05rem .4rem;border-radius:999px;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+.new-tag,.improved-tag{display:inline-block;margin-left:.4rem;padding:.05rem .4rem;border-radius:999px;font-size:1rem;font-weight:800;letter-spacing:.02em;text-transform:none;vertical-align:middle}
 .new-tag{background:#2ec4b6;color:#04201d}
 .improved-tag{background:#f4b942;color:#2a1d00}
 .centre-block{margin:.6rem 0}
-.centre-block h4{margin:0 0 .35rem;font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;opacity:.8}
-.centre-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.centre-block h4{margin:0 0 .35rem;font-size:1rem;letter-spacing:.02em;text-transform:none;opacity:.8}
+.centre-table{width:100%;border-collapse:collapse;font-size:1rem}
 .centre-table td,.centre-table th{padding:.25rem .4rem;border-bottom:1px solid rgba(255,255,255,.08);text-align:center}
 .centre-table tr th:nth-child(2){font-weight:500;opacity:.75}
 .centre-table td.centre-lead{font-weight:800;color:#7fe3d8}
 .centre-goalies{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
-.centre-goalie{display:flex;flex-direction:column;gap:.15rem;font-size:.8rem}
-.centre-series{font-size:.82rem;margin:.4rem 0}
+.centre-goalie{display:flex;flex-direction:column;gap:.15rem;font-size:1rem}
+.centre-series{font-size:1rem;margin:.4rem 0}
 .slip-choice.is-picked { border-color:var(--acid); background:var(--acid); color:var(--panel-deep, #000); font-weight:700; }
 .archive-more { grid-column:1 / -1; justify-self:center; margin:12px auto; }
 

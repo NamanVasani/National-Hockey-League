@@ -162,7 +162,7 @@ async function checkPage(route, page) {
     const ledger = controls['#prediction-ledger-body'].textContent;
     assert.match(ledger, /No recorded pregame prediction/);
     assert.match(ledger, /Winner · Winnipeg Jets/);
-    assert.match(ledger, /NOT SCORED/);
+    assert.match(ledger, /Not scored/);
     assert.doesNotMatch(ledger, /Frozen pregame pick|Preparing forecast|Awaiting puck drop/);
   }
   if (page.key === 'archive') {

@@ -13,7 +13,7 @@
   const local = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
   const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const text = (id,value) => {if($(id)) $(id).textContent=value;};
-  const clock = () => text('#utc-clock','UTC · '+new Date().toISOString().slice(11,19));
+  const clock = () => text('#utc-clock','Your time · '+new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}));
   clock();setInterval(clock,1000);
   $('#signout')?.addEventListener('click',async()=>{
     try {const response=await fetch('/api/auth/logout',{method:'POST'});if(!response.ok)throw new Error('Sign out failed');window.location.assign('/login');}
@@ -123,7 +123,7 @@
       item.append(make('span',dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
         make('small',d.accuracy===null?(d.pending?d.pending+' pending':d.not_predicted+' not predicted'):pct(d.accuracy)+' accuracy'+(d.not_predicted?' · '+d.not_predicted+' not predicted':'')));
       return item;}));
-    const verdict={true:'TRUE',false:'FALSE',pending:'PENDING',not_predicted:'NOT PREDICTED'};
+    const verdict={true:'True',false:'False',pending:'Pending',not_predicted:'Not predicted'};
     const css={true:'true',false:'false',pending:'pending',not_predicted:'not_scored'};
     $('#goal-rule-ledger').replaceChildren(...rule.records.map(r=>{
       const row=make('tr');const match=make('td');match.append(make('strong',r.away+' @ '+r.home),make('small',r.away_name+' · '+r.home_name));
@@ -148,6 +148,11 @@
       ['Awaiting results',s.captured||0],['Missed captures',s.missed_deadline||0]]) {
       const box=make('article');box.append(make('span',title),make('strong',String(value)));summary.append(box);
     }
+    // Two honest measures exist for the same matches; say which one this is (deep QA 4).
+    const rule=make('article',undefined,'success-rule');
+    rule.append(make('span','How “Successful” is counted here'),
+      make('small','Strict model check: the exact score, or one team exact and the other within 1 goal. The Goal performance page uses your broader rule (winner right plus one exact or both within ±1), so its percentage is higher.'));
+    summary.append(rule);
     const w=fixed.within_one;
     if(w) {
       const pct=v=>v===null?'—':(v*100).toFixed(2)+'%';

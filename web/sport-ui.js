@@ -16,6 +16,25 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary').focus(); }
   });
+  // Only offer "Connect Google/Apple" when the server is set up for it; otherwise the link just bounces to an error (deep QA 4).
+  const connect = document.querySelector('#connect-providers');
+  if (connect) {
+    fetch('/api/auth/providers').then(response => response.ok ? response.json() : {}).then(providers => {
+      let any = false;
+      for (const name of ['google', 'apple']) {
+        const link = document.querySelector('#connect-' + name);
+        if (link && providers[name] === true) { link.hidden = false; any = true; }
+      }
+      connect.hidden = !any;
+    }).catch(() => {});
+  }
+  // The server writes kickoff in UTC; show it in the visitor's own time like every match card does (deep QA 4).
+  function localFixtureMessage(data) {
+    const start = Date.parse(data.start_time_utc || '');
+    if (!Number.isFinite(start) || !/\d{2} \w{3} \d{2}:\d{2} UTC/.test(data.message || '')) return data.message;
+    const local = new Date(start).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+    return data.message.replace(/\d{2} \w{3} \d{2}:\d{2} UTC/, local + ' your time');
+  }
   if (automatic) {
     let busy = false, timer;
     async function checkCurrent() {
@@ -29,7 +48,7 @@
         if (!response.ok) throw new Error(data.error || 'Current competition is unavailable.');
         if (!automatic) return;
         pending = data.checking;
-        if (note) note.textContent = data.message + (pending ? ' · checking latest fixtures' : '');
+        if (note) note.textContent = localFixtureMessage(data) + (pending ? ' · checking latest fixtures' : '');
         if (!pending && data.competition !== competition) {
           window.location.replace(window.location.href);
           return;

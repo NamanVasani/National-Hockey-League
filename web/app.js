@@ -55,7 +55,7 @@ if ($('#live-date')) {
 
 function updateClocks() {
   const now = new Date();
-  $('#utc-clock').textContent = `UTC · ${now.toISOString().slice(11, 19)}`;
+  $('#utc-clock').textContent = `Your time · ${now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'})}`;
   setText('#local-clock', now.toLocaleTimeString([], {
     hour: '2-digit', minute: '2-digit', hour12: false,
   }));
@@ -76,7 +76,11 @@ async function api(url, options) {
     window.location.assign('/login');
     throw new Error('Your session expired. Sign in again.');
   }
-  if (!response.ok) throw new Error(payload.error || 'Request failed.');
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Request failed.');
+    error.status = response.status;  // 400 = the visitor's choice was invalid, not a broken feed (deep QA 4)
+    throw error;
+  }
   return payload;
 }
 
@@ -150,7 +154,7 @@ async function initialize() {
     setText('#hero-team-count', String(status.team_count));
     setText('#refresh-status', formatRefresh(status.refreshed_at));
     const currentSeason = seasonForCurrentDate(nhlToday);
-    setText('#page-kicker', 'NHL / ' + String(currentSeason).slice(0, 4) + '–' + String(currentSeason).slice(6) + ' SEASON');
+    setText('#page-kicker', 'NHL · ' + String(currentSeason).slice(0, 4) + '–' + String(currentSeason).slice(6) + ' season');
     const abbreviations = new Set(status.teams.map((team) => team.abbreviation));
     const requestedTeam = new URLSearchParams(window.location.search).get('team');
     for (const [id, fallback] of [['away-team', 'VGK'], ['home-team', 'COL'], ['history-team', 'WPG']]) {
@@ -500,7 +504,7 @@ function renderPredictionLedger(games) {
       current.append(node('strong', '', `${game.away_score} — ${game.home_score}`));
       if (game.winner_name) current.append(node('small', '', `Live pick · ${game.winner_name}`));
     }
-    const result = game.pregame_result === 'true' ? 'TRUE' : game.pregame_result === 'false' ? 'FALSE' : game.pregame_result === 'not_scored' ? 'NOT SCORED' : 'PENDING';
+    const result = game.pregame_result === 'true' ? 'True' : game.pregame_result === 'false' ? 'False' : game.pregame_result === 'not_scored' ? 'Not scored' : 'Pending';
     const verdict = node('td', `ledger-result ${game.pregame_result}`, result);
     row.append(match, pick, current, verdict);
     return row;
@@ -595,7 +599,7 @@ async function loadLive(gameDate, silent = false) {
   } catch (error) {
     if (request !== liveRequest) return;
     setMessage(message, error.message);
-    setText('#live-updated', 'Feed temporarily unavailable');
+    setText('#live-updated', error.status === 400 ? 'Pick another day' : 'Feed temporarily unavailable');
   } finally {
     if (request === liveRequest) liveLoading = false;
   }
@@ -720,7 +724,7 @@ function archiveGameCard(game) {
     block.append(teamBadge(team.abbreviation), copy,
       node('b', 'archive-score', team.score === null ? '—' : String(team.score)));
     block.append(node('span', 'archive-outcome ' + (team.result ? team.result.toLowerCase() : 'pending'),
-      team.result || 'Not settled'));
+      team.result ? team.result.charAt(0) + team.result.slice(1).toLowerCase() : 'Not settled'));
     board.append(block);
   }
   const footer = node('div', 'archive-game-footer');
