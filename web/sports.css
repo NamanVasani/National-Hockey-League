@@ -117,7 +117,7 @@ body[data-page="dashboard"] .current-competition-note { max-width:260px; flex-ba
 .goal-fixture-time { display:block; margin:16px 0 6px; color:var(--paper); font-size:16px; }
 .goal-fixture-meta { margin:0 0 18px; color:var(--muted); font-size:16px; }
 .goal-team-name { display:grid; gap:5px; }
-.goal-team-name small { color:var(--muted); font-size:16px; text-transform:none; letter-spacing:.08em; }
+.goal-team-name small { color:var(--muted); font-size:16px; text-transform:none; letter-spacing:.02em; }
 .goal-match .score-team .goal-team-name { grid-column:2; grid-row:1; }
 .goal-match .score-team .goal-team-name b { grid-column:auto; grid-row:auto; font-size:20px; }
 .goal-match .scoreboard { padding:18px 0 24px; }
@@ -212,11 +212,11 @@ body:not([data-sport="nhl"]) .arena-progress { display:none; }
 @media (max-width:640px) { .match-centre-sides { grid-template-columns:1fr; } }
 
 /* [new] NHL game centre */
-.new-tag,.improved-tag{display:inline-block;margin-left:.4rem;padding:.05rem .4rem;border-radius:999px;font-size:1rem;font-weight:800;letter-spacing:.06em;text-transform:none;vertical-align:middle}
+.new-tag,.improved-tag{display:inline-block;margin-left:.4rem;padding:.05rem .4rem;border-radius:999px;font-size:1rem;font-weight:800;letter-spacing:.02em;text-transform:none;vertical-align:middle}
 .new-tag{background:#2ec4b6;color:#04201d}
 .improved-tag{background:#f4b942;color:#2a1d00}
 .centre-block{margin:.6rem 0}
-.centre-block h4{margin:0 0 .35rem;font-size:1rem;letter-spacing:.05em;text-transform:none;opacity:.8}
+.centre-block h4{margin:0 0 .35rem;font-size:1rem;letter-spacing:.02em;text-transform:none;opacity:.8}
 .centre-table{width:100%;border-collapse:collapse;font-size:1rem}
 .centre-table td,.centre-table th{padding:.25rem .4rem;border-bottom:1px solid rgba(255,255,255,.08);text-align:center}
 .centre-table tr th:nth-child(2){font-weight:500;opacity:.75}

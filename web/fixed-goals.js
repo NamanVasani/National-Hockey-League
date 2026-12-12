@@ -123,7 +123,7 @@
       item.append(make('span',dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
         make('small',d.accuracy===null?(d.pending?d.pending+' pending':d.not_predicted+' not predicted'):pct(d.accuracy)+' accuracy'+(d.not_predicted?' · '+d.not_predicted+' not predicted':'')));
       return item;}));
-    const verdict={true:'TRUE',false:'FALSE',pending:'PENDING',not_predicted:'NOT PREDICTED'};
+    const verdict={true:'True',false:'False',pending:'Pending',not_predicted:'Not predicted'};
     const css={true:'true',false:'false',pending:'pending',not_predicted:'not_scored'};
     $('#goal-rule-ledger').replaceChildren(...rule.records.map(r=>{
       const row=make('tr');const match=make('td');match.append(make('strong',r.away+' @ '+r.home),make('small',r.away_name+' · '+r.home_name));

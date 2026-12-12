@@ -69,7 +69,7 @@ const CONTACTS = {
 // Table tennis uses photo-space arcs (`screen`) with table-top points; `shade` gives the shadow path on the table.
 const SPORT_PROFILES = {
   basketball: {name: 'The guard', headline: ['Rise', 'to the rim.'], action: 'The drive. The rise. The finish at the rim.',
-    finish: 'THE FINISH', celebration: 'The arena erupts', color: '#ffae69', metres: 1.822, eye: 1.25, horizon: 455,
+    finish: 'The finish', celebration: 'The arena erupts', color: '#ffae69', metres: 1.822, eye: 1.25, horizon: 455,
     contact: 4.95, poster: 4.95, score: 5.25, tint: [1, .93, .84, .92], ballColor: 'basketball', ballMetres: .24,
     rim: [1406, 236], rimFloor: [1406, 613], shadow: [-.16, -.25, .4], reflect: .12,
     camera: [[0, 820, 560, 1.0], [2.4, 840, 560, 1.0], [3.8, 1020, 520, 1.04], [5.0, 1150, 470, 1.1], [6.6, 1060, 520, 1.02], [12.6, 960, 540, 1.0], [14, 820, 560, 1.0]],
@@ -93,7 +93,7 @@ const SPORT_PROFILES = {
     reacts: [['wing', 5.4, 5.25], ['trailer', 5.6, 5.25], ['beaten', 2.55, 2.4], ['beaten', 5.7, 5.25], ['help', 4.45, 3.8], ['help', 6.1, 5.25]], passBy: [['beaten', 2.6, 3.75]],
     phases: [[2.4, 'The guard · ready'], [3.8, 'The drive · past the defence'], [4.88, 'Rise over the contest'], [5.55, 'The finish'], [6.3, 'Through the net'], [14, 'The arena erupts']]},
   tennis: {name: 'The champion', headline: ['One swing.', 'Down the line.'], action: 'The split step. The backhand. The winner.',
-    finish: 'THE WINNER', celebration: 'The signature fist pump', color: '#d7ef75', metres: 1.746, eye: 3.0, horizon: 330,
+    finish: 'The winner', celebration: 'The signature fist pump', color: '#d7ef75', metres: 1.746, eye: 3.0, horizon: 330,
     contact: 5.32, poster: 5.32, score: 6.45, tint: [.96, .98, 1, .9], ballColor: 'tennis', ballMetres: .067,
     net: [[607, 532], [1426, 543], [1426, 607], [607, 581]], netShade: .3, tape: [[603, 513], [1430, 523], [1430, 546], [603, 536]],
     netLine: [[607, 581], [1426, 607]], shadow: [-.22, -.3, .5],
@@ -110,7 +110,7 @@ const SPORT_PROFILES = {
     reacts: [['opponent', 5.6, 5.32], ['opponent', 7.2, 6.45]],
     phases: [[3.4, 'The champion · ready'], [4.1, 'The opponent attacks'], [5.15, 'Split step · the backhand coils'], [5.6, 'The backhand'], [6.6, 'Down the line · past the lunge'], [14, 'The signature fist pump']]},
   volleyball: {name: 'The spiker', headline: ['Above', 'the net.'], action: 'The approach. The leap. The spike.',
-    finish: 'MATCH POINT', celebration: 'The winning-point celebration', color: '#8bd1ff', metres: 1.617, eye: 1.5, horizon: 443,
+    finish: 'Match point', celebration: 'The winning-point celebration', color: '#8bd1ff', metres: 1.617, eye: 1.5, horizon: 443,
     contact: 4.66, poster: 4.66, score: 4.95, tint: [.92, .96, 1.04, .9], ballColor: 'volleyball', ballMetres: .21,
     net: [[827, 392], [1470, 266], [1470, 452], [827, 488]], netMask: true, netLine: [[820, 590], [1580, 730]], shadow: [-.12, -.2, .3], reflect: .08,
     camera: [[0, 1000, 480, 1.12], [1.7, 1000, 480, 1.12], [2.55, 900, 470, 1.14], [3.5, 1060, 450, 1.16], [4.62, 1040, 400, 1.3], [5.4, 960, 520, 1.16], [7.0, 1020, 480, 1.22], [12.6, 1020, 480, 1.22], [14, 1000, 480, 1.12]],
@@ -154,7 +154,7 @@ const SPORT_PROFILES = {
     reacts: [['support-far', 5.4, 4.95], ['support-near', 5.6, 4.95], ['chaser-fall', 4.55, 4.3], ['chaser-dive', 7.2, 4.95], ['chaser-fall', 7.6, 4.95]],
     phases: [[2.0, 'The winger · ready'], [3.3, 'The carry · support on the wing'], [4.3, 'Breaking the tackle'], [4.95, 'The dive'], [6.0, 'Try grounded'], [14, 'Across the line']]},
   'table-tennis': {name: 'The paddler', headline: ['Over', 'the net.'], action: 'The forehand. The finish. The fist pump.',
-    finish: 'MATCH POINT', celebration: 'The fist pump', color: '#ffb377', metres: 1.75, eye: 1.45, horizon: 360,
+    finish: 'Match point', celebration: 'The fist pump', color: '#ffb377', metres: 1.75, eye: 1.45, horizon: 360,
     contact: 4.15, poster: 4.15, score: 4.6, tint: [1, .92, .85, .9], ballColor: 'table-tennis', ballPx: 6.5, screen: true,
     table: [[598, 596], [951, 497], [1535, 503], [1617, 534], [1617, 941], [598, 941]], tableTop: [[606, 598], [951, 497], [1540, 520], [1190, 694]],
     net: [[950, 498], [1505, 513], [1505, 578], [950, 547]], netShade: .3, tape: [[948, 495], [1508, 510], [1508, 522], [948, 507]],
@@ -328,7 +328,7 @@ if (typeof document !== 'undefined') (function startSportScene() {
   const intro = document.querySelector('.scene-intro h2');
   if (intro) { const first = document.createElement('span'), second = document.createElement('em'); first.textContent = profile.headline[0]; second.textContent = profile.headline[1]; intro.replaceChildren(first, document.createElement('br'), second); }
   for (const [selector, text] of [['.scene-intro .overline', 'IN MOTION'], ['.scene-intro>p:last-child', profile.action],
-    ['.arena-badge>span', 'ANIMATED SCENE · ' + profile.name], ['.arena-badge>b', profile.finish],
+    ['.arena-badge>span', 'Animated scene · ' + profile.name], ['.arena-badge>b', profile.finish],
     ['.arena-caption small', 'Animated scene · generic players · not match footage or a prediction']]) { const node = document.querySelector(selector); if (node) node.textContent = text; }
   // Cinematic finish shared with the NHL look: vignette + film grain overlays and a dark grade on the canvas.
   if (canvas.parentElement && canvas.parentElement.querySelector && !canvas.parentElement.querySelector('.sport-grade') && document.createElement) {

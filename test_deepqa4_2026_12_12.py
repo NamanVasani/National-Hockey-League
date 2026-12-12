@@ -64,6 +64,23 @@ class ReadableText(unittest.TestCase):
                 self.assertGreaterEqual(size, 16, f'{name}: font-size {value}{unit}')
             self.assertNotIn('uppercase', css.replace(' ', ''), name)
 
+    def test_no_wide_letter_spacing(self):
+        for name in ('app.css', 'sports.css', 'football-story.css'):
+            for value, unit in re.findall(r'letter-spacing:\s*(-?\d*\.?\d+)(px|em)', (WEB / name).read_text()):
+                em = float(value) / 16 if unit == 'px' else float(value)
+                self.assertLessEqual(em, 0.02, f'{name}: letter-spacing {value}{unit}')
+
+    def test_no_all_caps_labels_in_page_text(self):
+        banned = ('NHL MATCH CENTER', 'ICEEDGE ORIGINAL', 'THE RINK WAKES', 'A MOTION STORY', 'PREGAME INTELLIGENCE',
+                  "' SEASON'", 'NOT SCORED', "'PENDING'", "'TRUE'", 'NOT PREDICTED', "MATCH CENTER'",
+                  'A FOOTBALL MOTION STORY', 'GENERIC PLAYER', "'MATCH POINT'", 'READ THE MOMENT', '<strong>ICE</strong>EDGE')
+        for path in [*WEB.glob('*.html'), *WEB.glob('*.js'), ROOT / 'app.py']:
+            text = path.read_text()
+            for phrase in banned:
+                self.assertNotIn(phrase, text, f'{path.name}: {phrase}')
+        self.assertNotIn('.toUpperCase()', (WEB / 'sport-app.js').read_text())
+        self.assertNotIn(".upper() + ' MATCH", (ROOT / 'app.py').read_text())
+
 
 class LocalTimes(unittest.TestCase):
     def test_header_clock_uses_the_visitors_time_not_utc(self):

@@ -323,7 +323,7 @@
     $('#prediction-ledger-body')?.replaceChildren(...games.map(game => {
       const row = make('tr');
       for (const value of [`${game.away_name} vs ${game.home_name}`, game.pregame?.winner_name || 'No pregame record',
-        game.state === 'FUT' ? 'Upcoming' : `${game.away_score} — ${game.home_score}`, game.pregame_result.replaceAll('_', ' ').toUpperCase()]) row.append(make('td', value));
+        game.state === 'FUT' ? 'Upcoming' : `${game.away_score} — ${game.home_score}`, (r => r.charAt(0).toLocaleUpperCase() + r.slice(1))(game.pregame_result.replaceAll('_', ' '))]) row.append(make('td', value));
       return row;
     }));
   }
@@ -421,7 +421,7 @@
         ? 'Official WTT historical results are connected. Live scores and upcoming match schedules are unavailable; no live matches are invented.'
         : 'Table tennis is not connected: live scores, history and predictions require a verified match-data source.');
       participants = new Map(status.participants.map(person => [person.id, person]));
-      text('#page-kicker', status.name.toUpperCase() + ' / ' + status.competition_name.toUpperCase());
+      text('#page-kicker', status.name + ' · ' + status.competition_name);
       text('#refresh-status', status.data_cutoff ? `Historical data through ${status.data_cutoff} · ${status.source}` : status.source);
       if (!status.model && ['predictions', 'my-team', 'performance'].includes(page)) text('#page-message',
         sport === 'table-tennis' ? (status.history_connected
