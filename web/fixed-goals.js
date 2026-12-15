@@ -81,7 +81,7 @@
     panel.append(head,score,history,rule);
     const ledger=make('div',undefined,'prediction-ledger-wrap');
     const lh=make('div',undefined,'ledger-head');const lt=make('div');
-    lt.append(make('p','Pregame truth ledger','section-kicker'),make('h3','Goal prediction record'));
+    lt.append(make('p','Every pick, saved before the game','section-kicker'),make('h3','Goal prediction record'));
     lh.append(lt,make('p','Saved before the game. Final scores never change this record.'));
     const region=make('div',undefined,'prediction-ledger');region.setAttribute('role','region');region.tabIndex=0;
     const table=make('table');const thead=make('thead');const tr=make('tr');
@@ -141,7 +141,7 @@
     const fixed=payload.fixed_pair;
     if(isPerformance && fixed?.user_rule) renderRule(fixed.user_rule, $('#fixed-date').value);
     if(!fixed) throw new Error('Selected model unavailable');
-    $('#fixed-model').textContent='Recent attack/defence + weighted Poisson · Fixed model · Experimental';
+    $('#fixed-model').textContent='Based on each team’s recent attack and defence · Experimental';
     const s=fixed.summary,summary=$('#fixed-summary');summary.replaceChildren();
     for(const [title,value] of [['Matches tested',s.settled],['Successful predictions',s.successful],
       ['Failed predictions',s.missed||0],['Success rate',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'],

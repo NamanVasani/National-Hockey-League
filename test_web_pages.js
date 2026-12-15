@@ -70,9 +70,10 @@ async function checkPage(route, page) {
   assert.equal(context.nhlGameDay(new Date('2026-10-07T04:00:00Z')), '2026-10-07');
   assert.equal(context.nhlGameDay(new Date('2026-01-07T04:30:00Z')), '2026-01-06');
   assert.equal(context.nhlGameDay(new Date('2026-01-07T05:00:00Z')), '2026-01-07');
-  assert.equal(context.forecastCaution(.52), 'Close matchup · uncertain outcome');
-  assert.equal(context.forecastCaution(.48), 'Close matchup · uncertain outcome');
-  assert.equal(context.forecastCaution(.9), 'Estimated chance · outcome not guaranteed');
+  assert.match(context.forecastCaution(.52), /^Close matchup/);
+  assert.match(context.forecastCaution(.48), /^Close matchup/);
+  assert.match(context.forecastCaution(.58), /^Slight favourite/);
+  assert.match(context.forecastCaution(.9), /^Clear favourite.*never certain/);
   assert.equal(context.forecastCaution(NaN), 'Win estimate unavailable');
   await context.initialize();
   for (const id of ['page-message', 'live-message', 'schedule-message', 'archive-message', 'history-message']) {
@@ -118,7 +119,7 @@ async function checkPage(route, page) {
       /History unavailable; retrying/);
     assert.match(context.liveGameCard({...game, state:'FUT', estimate_kind:'pregame', home_probability:.52, away_probability:.48}, 0).textContent,
       /Close matchup/);
-    assert.doesNotMatch(context.liveGameCard(game, 0).textContent, /Close matchup|outcome not guaranteed/);
+    assert.doesNotMatch(context.liveGameCard(game, 0).textContent, /Close matchup|Slight favourite|Clear favourite/);
     assert.match(upcoming.textContent, /Pregame prediction/);
     assert.match(context.liveGameCard({...game, state: 'LIVE', estimate_kind: 'live'}, 0).textContent,
       /Current live prediction/);

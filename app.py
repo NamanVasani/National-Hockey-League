@@ -1822,6 +1822,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
                     'data_quality': self.server.predictor.data_quality_status,
                     'learning': {**self.server.learning_status, 'history': learning_history()},
+                    'live_record': (lambda board: board.get('total') if isinstance(board, dict) else None)(self.server.prediction_scores()),
                     'model': {'name': bundle['model_name'], 'version': digest,
                         'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
                         'trained_through': bundle.get('trained_through'), 'target': 'Regular-season home-team win, including overtime and shootouts',

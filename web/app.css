@@ -572,3 +572,14 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
 .admin-table th, .admin-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
 .admin-shell button { padding:6px 12px; border-radius:8px; cursor:pointer; }
 .admin-shell button.danger { border-color:#c0392b; color:#ff8a80; }
+/* Chart dates as real text (16px), not shrunken SVG labels. */
+.chart-plot { display:flex; flex-direction:column; }
+.chart-plot svg { flex:1; min-height:0; height:auto; }
+.chart-labels { display:flex; justify-content:space-between; font-size:16px; color:#c5cedc; padding-top:4px; }
+/* Phone: show each saved pick as a stacked card instead of a cut-off wide table. */
+@media (max-width: 640px) {
+  .prediction-ledger table { min-width:0; width:100%; }
+  .prediction-ledger thead { display:none; }
+  .prediction-ledger tr { display:block; padding:12px 14px; border-bottom:1px solid var(--line); }
+  .prediction-ledger td { display:block; padding:3px 0; border:0; }
+}

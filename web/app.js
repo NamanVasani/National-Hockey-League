@@ -92,9 +92,11 @@ function forecastCaution(probability) {
   const p = Number(probability);
   if (!Number.isFinite(p) || p < 0 || p > 1) return 'Win estimate unavailable';
   // A near-even probability is not a calibrated confidence interval or accuracy claim.
-  return Math.max(p, 1 - p) < .6
-    ? 'Close matchup · uncertain outcome'
-    : 'Estimated chance · outcome not guaranteed';
+  // Plain reliability bands from this season's saved picks (see the Performance page).
+  const top = Math.max(p, 1 - p);
+  if (top < .55) return 'Close matchup · picks this close come true only about half the time';
+  if (top < .62) return 'Slight favourite · picks like this come true about 6 times in 10';
+  return 'Clear favourite · picks like this come true about 3 times in 4, never certain';
 }
 
 function node(tag, className, text) {
@@ -459,7 +461,7 @@ async function loadOfficialStandings() {
       const wrap = node('div', 'history-table-wrap');
       const table = node('table', 'standings-table');
       const head = node('tr');
-      head.append(...[division.name, 'GP', 'W', 'L', 'OTL', 'PTS', 'P%', 'GF', 'GA', 'DIFF', 'L10', 'STRK'].map(label => node('th', '', label)));
+      head.append(...[[division.name, ''], ['GP', 'Games played'], ['W', 'Wins'], ['L', 'Losses'], ['OTL', 'Overtime losses'], ['Pts', 'Points'], ['P%', 'Share of possible points won'], ['GF', 'Goals for'], ['GA', 'Goals against'], ['Goal diff', 'Goals for minus goals against'], ['Last 10', 'Record in the last 10 games'], ['Streak', 'Current run of wins or losses']].map(([label, help]) => { const cell = node('th', '', label); if (help) cell.title = help; return cell; }));
       table.append(head);
       for (const team of division.teams) {
         const row = node('tr', team.abbrev === selected ? 'standings-selected' : '');
@@ -492,7 +494,7 @@ function renderPredictionLedger(games) {
     if (game.pregame_recorded === false || game.forecasts_ready === false) {
       pick.append(node('strong', '', game.prediction_retryable ? 'Preparing forecast' : 'No recorded pregame prediction'));
     } else {
-      pick.append(node('strong', '', game.pregame_winner_name), node('small', '', `Frozen pregame pick · ${game.pregame_winner}`));
+      pick.append(node('strong', '', game.pregame_winner_name), node('small', '', `Picked before the game · ${game.pregame_winner}`));
     }
     const current = node('td');
     if (game.state === 'OFF') {
@@ -517,7 +519,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   const payload = scores || await api('/api/predictions');
   if (request !== liveRequest) return;
   const current = payload.current_model;
-  setText('#model-performance', current ? `Daily history includes all model versions. Current model ${current.model_sha256.slice(0, 8)}: ${current.scored} settled picks, ${current.pending} pending; accuracy ${current.accuracy === null ? 'awaiting results' : percent(current.accuracy)}. Small samples do not establish model quality.` : 'Daily history includes all model versions.');
+  setText('#model-performance', current ? `The model retrains itself each day, so these days mix several daily versions. Today’s version: ${current.scored} finished picks, ${current.pending} still to play; ${current.accuracy === null ? 'no results yet' : percent(current.accuracy) + ' right'}. A few days are too few to judge the model — look at the overall record.` : 'Daily history includes all model versions.');
   const today = payload.days.find((day) => day.date === gameDate) || {
     date: gameDate, success_points: 0, failure_points: 0, pending: 0, accuracy: null,
   };
@@ -720,7 +722,7 @@ function archiveGameCard(game) {
     if (index) board.append(node('span', 'archive-divider', '—'));
     const block = node('div', 'archive-team ' + (index ? 'home' : 'away'));
     const copy = node('div', 'archive-team-copy');
-    copy.append(node('small', '', index ? 'HOME' : 'AWAY'), node('strong', '', team.name));
+    copy.append(node('small', '', index ? 'Home' : 'Away'), node('strong', '', team.name));
     block.append(teamBadge(team.abbreviation), copy,
       node('b', 'archive-score', team.score === null ? '—' : String(team.score)));
     block.append(node('span', 'archive-outcome ' + (team.result ? team.result.toLowerCase() : 'pending'),
@@ -980,7 +982,7 @@ function renderReliability(reliability) {
   plot.append(svg);
   const bins = reliability.bins.map((bin) => `${Math.round(bin.from * 100)}%+ said → ${percent(bin.accuracy)} hit (${bin.scored})`).join(' · ');
   card.replaceChildren(node('div', 'chart-heading', ''), value, plot,
-    node('p', 'chart-caption', `Weekly accuracy (blue) with its 95% range (shaded). Yellow dashes: what honest probabilities should score. Grey: always pick home (${percent(overall.home_baseline)}). Calibration: ${bins}.`));
+    node('p', 'chart-caption', `Weekly accuracy (blue) with its 95% range (shaded). Yellow dashes: what honest probabilities should score. Grey: always pick home (${percent(overall.home_baseline)}). How often picks came true at each confidence level: ${bins}.`));
   card.firstChild.append(node('h3', '', 'Is the model on track?'));
 }
 
@@ -1005,9 +1007,11 @@ function renderAccuracyChart(days) {
   points.forEach(([cx, cy], index) => {
     const day = recent[index];
     svgPart(svg, 'circle', {cx, cy, r: 3, fill: '#f4f6fb', stroke: '#69c1ff', 'stroke-width': 1.5}, `${day.date}: ${percent(day.accuracy)} · ${day.success_points} correct, ${day.failure_points} missed`);
-    svgPart(svg, 'text', {x: cx, y: 96, fill: '#a4afbe', 'font-size': 7, 'text-anchor': 'middle'}).textContent = day.date.slice(5);
   });
-  $('#accuracy-chart').replaceChildren(svg);
+  const fmt = (value) => new Date(`${value}T12:00:00Z`).toLocaleDateString([], {month: 'short', day: 'numeric'});
+  const labels = node('div', 'chart-labels');
+  labels.append(node('span', '', fmt(recent[0].date)), node('span', '', fmt(recent.at(-1).date)));
+  $('#accuracy-chart').replaceChildren(svg, labels);
 }
 
 function renderDayScores(games, day) {
@@ -1016,7 +1020,7 @@ function renderDayScores(games, day) {
   const goals = games.reduce((sum, game) => sum + Number(game.home_score || 0) + Number(game.away_score || 0), 0);
   $('#goals-value').textContent = String(goals);
   $('#goals-value').append(node('small', '', `${games.length} matches`));
-  $('#goals-caption').textContent = `${day} · away / home scores`;
+  $('#goals-caption').textContent = games.some((game) => game.home_score !== null && game.home_score !== undefined) ? 'Each pair of bars is one game: blue = away team goals, grey = home team goals. Point at a bar to see the team.' : 'Bars appear when today’s games start.';
   if (games.length) {
     const svg = chartSVG('Match goals: ' + games.map((game) => `${game.away} ${game.away_score}–${game.home_score} ${game.home}`).join(', '));
     const maximum = Math.max(1, ...games.flatMap((game) => [game.away_score || 0, game.home_score || 0]));
@@ -1028,7 +1032,6 @@ function renderDayScores(games, day) {
         const height = score / maximum * 65;
         svgPart(svg, 'rect', {x: center + offset, y: 80 - height, width: width - 1, height, rx: 1.5, fill: color}, `${club}: ${score} goals`);
       }
-      svgPart(svg, 'text', {x: center, y: 96, fill: '#a4afbe', 'font-size': games.length > 8 ? 5 : 7, 'text-anchor': 'middle'}).textContent = `${game.away}/${game.home}`;
     });
     $('#goals-chart').replaceChildren(svg);
   } else {
