@@ -61,13 +61,13 @@ FINAL_STATES = {'OFF', 'FINAL'}
 NHL_TIMEZONE = ZoneInfo('America/New_York')
 
 
-LEARNING_HISTORY = PROJECT_DIR / 'data' / 'operations' / 'learning_history.jsonl'
+LEARNING_HISTORY = None  # default: PROJECT_DIR/data/operations/learning_history.jsonl (resolved at call time)
 KEEP_RELEASES = 14
 
 
 def record_learning(quality, learned, game_count, data_cutoff, path=None):
     """Append one plain record per retraining attempt (kept or rejected) for the site to show."""
-    path = Path(path or LEARNING_HISTORY)
+    path = Path(path or LEARNING_HISTORY or PROJECT_DIR / 'data' / 'operations' / 'learning_history.jsonl')
     recent = quality.get('recent') or {}
     entry = {'at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'accepted': bool(quality['accepted']),
              'new_games': len(learned), 'total_games': int(game_count), 'data_cutoff': data_cutoff,
@@ -75,7 +75,7 @@ def record_learning(quality, learned, game_count, data_cutoff, path=None):
              'recent_accuracy': (recent.get('measurements') or {}).get('candidate', {}).get('accuracy'),
              'recent_current_accuracy': (recent.get('measurements') or {}).get('incumbent', {}).get('accuracy'),
              'recent_always_home_accuracy': (recent.get('measurements') or {}).get('always_home', {}).get('accuracy'),
-             'last_season_accuracy': quality['measurements']['candidate']['accuracy']}
+             'last_season_accuracy': (quality.get('measurements') or {}).get('candidate', {}).get('accuracy')}
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('a', encoding='utf-8') as handle:
         handle.write(json.dumps(entry) + '\n')
@@ -83,7 +83,7 @@ def record_learning(quality, learned, game_count, data_cutoff, path=None):
 
 
 def learning_history(limit=30, path=None):
-    path = Path(path or LEARNING_HISTORY)
+    path = Path(path or LEARNING_HISTORY or PROJECT_DIR / 'data' / 'operations' / 'learning_history.jsonl')
     if not path.is_file():
         return []
     rows = []
@@ -1450,8 +1450,9 @@ class LocalServer(ThreadingHTTPServer):
                     raise RuntimeError('Refreshed data did not add a completed game; keeping the current model.')
                 candidate_bundle = verified_model_bundle(staging_model)[0]
                 quality = promotion_quality(dataset, candidate_bundle, incumbent)
-                quality['recent'] = recent_quality(dataset, candidate_bundle, incumbent)
-                quality['accepted'] = bool(quality['accepted'] and quality['recent']['accepted'])
+                if quality['accepted']:
+                    quality['recent'] = recent_quality(dataset, candidate_bundle, incumbent)
+                    quality['accepted'] = bool(quality['recent']['accepted'])
                 atomic_json(quality, staging / 'promotion.json')
                 record_learning(quality, learned, candidate.game_count, str(game['date_time_GMT'].max())[:10])
                 if not quality['accepted']:

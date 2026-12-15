@@ -100,9 +100,11 @@
     const pts=scored.map((d,i)=>[scored.length===1?140:12+i*256/(scored.length-1),78-d.accuracy*65]);
     if(pts.length>1){part('polygon',{points:[pts[0][0]+',80',...pts.map(p=>p.join(',')),pts.at(-1)[0]+',80'].join(' '),fill:'#69c1ff22'});
       part('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#69c1ff','stroke-width':2,'stroke-linejoin':'round'});}
-    pts.forEach(([cx,cy],i)=>{part('circle',{cx,cy,r:3,fill:'#f4f6fb',stroke:'#69c1ff','stroke-width':1.5});
-      part('text',{x:cx,y:96,fill:'#a4afbe','font-size':7,'text-anchor':'middle'}).textContent=scored[i].date.slice(5);});
-    host.replaceChildren(svg);
+    pts.forEach(([cx,cy],i)=>{const dot=part('circle',{cx,cy,r:3,fill:'#f4f6fb',stroke:'#69c1ff','stroke-width':1.5});
+      const tip=document.createElementNS(ns,'title');tip.textContent=scored[i].date+': '+pct(scored[i].accuracy);dot.append(tip);});
+    const day=v=>new Date(v+'T12:00:00Z').toLocaleDateString([],{month:'short',day:'numeric'});
+    const labels=make('div','','chart-labels');labels.append(make('span',day(scored[0].date)),make('span',day(scored.at(-1).date)));
+    host.replaceChildren(svg,labels);
   }
   function renderRule(rule, day) {
     buildPerformanceLayout();
@@ -167,6 +169,7 @@
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale ? 'Feed delayed' : '');
     text('#refresh-status',payload.feed_stale||fixed.error?'Feed delayed':'Feed checked '+new Date().toLocaleTimeString());
     const old=payload.five_hour_trial,host=$('#fixed-history');host.replaceChildren();
+    const oldLabel=host.parentElement?.querySelector?.('summary');if(oldLabel)oldLabel.textContent='Results of an earlier goal model';
     if(old?.summary) {
       host.append(make('p','Matches tested: '+old.summary.settled+' · Successful: '+(old.summary.exact+old.summary.near_correct)+' · Failed: '+old.summary.missed+' · Success rate: '+(100*old.summary.combined_accuracy).toFixed(2)+'%'));
       host.append(...old.records.map(row=>card({...row,prediction:row.score ? {score:row.score}:null})));
