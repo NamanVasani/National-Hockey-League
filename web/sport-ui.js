@@ -172,7 +172,7 @@ function renderNhlModel(host, data, model, element) {
   const grid = element('div', '', 'model-stats');
   for (const [label, value] of [
     ['Real picks this season', live.scored ? `${pct(live.accuracy)} right (${live.success_points} of ${live.scored})` : 'Waiting for results'],
-    ['Test on a past season', `${pct(report.test_accuracy)} right${report.test_games ? ` (${report.test_games.toLocaleString()} games)` : ''}`],
+    ['Test on a past season', !Number.isFinite(report.test_accuracy) ? 'Not recorded' : `${pct(report.test_accuracy)} right${report.test_games ? ` (${report.test_games.toLocaleString()} games)` : ''}`],
     ['Always picking the home team', pct(report.baseline_accuracy)],
     ['Games learned from', (data.completed_games || model.trained_games)?.toLocaleString() || 'Not recorded'],
     ['Latest results included', date(data.data_cutoff)],
@@ -210,7 +210,7 @@ function renderNhlModel(host, data, model, element) {
   }
   host.append(element('h3', 'What the model looks at'), element('p', 'Each item is compared between the two teams over their recent games.', 'model-note'), list);
   if (data.selected_goal_model) {
-    host.append(element('h3', 'Goal predictions'), element('p', 'Final scores are predicted from each team’s recent attack and defence. This is still experimental: a prediction counts as a success when both scores are exact, or one is exact and the other is off by one goal.', 'model-note'));
+    host.append(element('h3', 'Goal predictions'), element('p', 'Final scores are predicted from each team’s recent attack and defence. This is still experimental: a prediction counts as a success when both scores are exact, or one is exact and the other is off by one goal. Both off by one fails.', 'model-note'));
   }
   host.append(element('p', `Data from the official NHL feed. Model check code: ${model.version?.slice(0, 8) || 'unknown'}`, 'model-source'));
 }

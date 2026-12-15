@@ -7,7 +7,7 @@
     if (className) item.className = className;
     return item;
   };
-  const label = {scheduled:'Waiting for five-hour capture',captured:'Frozen · awaiting result',
+  const label = {scheduled:'Waiting for five-hour capture',captured:'Saved · waiting for the result',
     exact:'Successful · both exact',near_correct:'Successful · near-correct',missed:'Failed',
     excluded:'Excluded',missed_deadline:'Capture missed',stale_feed:'Feed delayed',inference_failure:'Capture error'};
   const local = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});

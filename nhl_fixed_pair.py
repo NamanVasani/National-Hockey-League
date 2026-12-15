@@ -35,7 +35,7 @@ def page_html():
       <p id="fixed-status" class="message" role="status"></p>
       <div id="fixed-summary" class="goal-count-strip"></div>
       <div id="fixed-games" class="live-games" aria-live="polite"></div>
-      <details><summary>Previous frozen trial</summary><div id="fixed-history"></div></details>
+      <details><summary>Results of an earlier goal model</summary><div id="fixed-history"></div></details>
     </section>'''
 
 
