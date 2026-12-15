@@ -385,6 +385,40 @@ def promotion_quality(data, candidate, incumbent):
             'max_calibration_error': .10, 'test_used_for_promotion': False}
 
 
+RECENT_CHECK_GAMES = 150
+RECENT_MIN_GAMES = 60
+RECENT_LOG_LOSS_TOLERANCE = 0.002
+
+
+def recent_quality(data, candidate, incumbent, games=RECENT_CHECK_GAMES):
+    """Score both recipes on the newest completed games, refitting each only on older games.
+
+    This is the "does it still work on the latest hockey" check. The candidate must not be
+    worse than the current model on these recent held-out games. Too few recent games
+    (early season) means the check is skipped, never faked.
+    """
+    data, columns = model_inputs(data)
+    ordered = data.sort_values(['date_time_GMT', 'game_id'])
+    recent = ordered[ordered.season == ordered.season.max()].tail(games)
+    if len(recent) < RECENT_MIN_GAMES:
+        return {'checked': False, 'accepted': True, 'games': int(len(recent)),
+                'reason': f'Only {len(recent)} games played this season; need {RECENT_MIN_GAMES}.'}
+    training = ordered[ordered.date_time_GMT < recent.date_time_GMT.min()]
+    measurements = {}
+    for name, bundle in (('candidate', candidate), ('incumbent', incumbent)):
+        estimator = clone(bundle['model']).fit(training[columns], training.home_win)
+        probabilities = predict_probabilities(estimator, None, recent[columns])
+        measurements[name] = {'accuracy': float(accuracy_score(recent.home_win, probabilities >= .5)),
+                              'log_loss': float(log_loss(recent.home_win, probabilities, labels=[0, 1]))}
+    home_rate = float(training.home_win.mean())
+    measurements['always_home'] = {'accuracy': float(recent.home_win.mean() if home_rate >= .5 else 1 - recent.home_win.mean()),
+                                   'log_loss': float(log_loss(recent.home_win, np.full(len(recent), home_rate), labels=[0, 1]))}
+    accepted = measurements['candidate']['log_loss'] <= measurements['incumbent']['log_loss'] + RECENT_LOG_LOSS_TOLERANCE
+    return {'checked': True, 'accepted': bool(accepted), 'games': int(len(recent)),
+            'first_date': str(recent.date_time_GMT.min())[:10], 'last_date': str(recent.date_time_GMT.max())[:10],
+            'measurements': measurements, 'log_loss_tolerance': RECENT_LOG_LOSS_TOLERANCE}
+
+
 def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *, incumbent=None):
     data, feat_cols = model_inputs(data)
     if incumbent is not None and (incumbent['feat_cols'] != feat_cols or incumbent.get('scaler') is not None
