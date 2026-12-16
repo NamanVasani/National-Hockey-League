@@ -19,7 +19,7 @@ def documents(project, executable):
     common = {'WorkingDirectory': str(project), 'RunAtLoad': True,
               'StandardErrorPath': str(log / 'local-service.log'),
               'StandardOutPath': str(log / 'local-service.log'), 'Umask': 0o077}
-    return {
+    jobs = {
         'com.iceedge.nhl': {**common, 'Label': 'com.iceedge.nhl', 'KeepAlive': True, 'ThrottleInterval': 5,
             'ProgramArguments': [str(executable), str(project / 'app.py')]},
         'com.iceedge.nhl.probe': {**common, 'Label': 'com.iceedge.nhl.probe', 'StartInterval': 60,
@@ -34,9 +34,12 @@ def documents(project, executable):
             'RunAtLoad': False,
             'StartCalendarInterval': {'Hour': 5, 'Minute': 15},
             'ProgramArguments': [str(executable), str(project / 'deploy' / 'offsite_backup.py'), '--auto', '--keep', '3']},
-        'com.iceedge.nhl.awake': {**common, 'Label': 'com.iceedge.nhl.awake', 'KeepAlive': True,
-            'ProgramArguments': ['/usr/bin/caffeinate', '-is']},
     }
+    if os.getenv('ICEEDGE_KEEP_AWAKE', '0').strip().lower() in ('1', 'true', 'yes', 'on'):
+        # Opt-in only: by default the Mac may sleep and catchup.py redoes missed work on wake.
+        jobs['com.iceedge.nhl.awake'] = {**common, 'Label': 'com.iceedge.nhl.awake', 'KeepAlive': True,
+            'ProgramArguments': ['/usr/bin/caffeinate', '-is']}
+    return jobs
 
 
 def install(project, executable):
@@ -63,6 +66,10 @@ def install(project, executable):
         owned.append(pid)
     for label in configs:
         subprocess.run(['launchctl', 'bootout', f'{domain}/{label}'], capture_output=True)
+    if 'com.iceedge.nhl.awake' not in configs:
+        # Sleep is allowed by default: retire an older always-awake agent if one is installed.
+        subprocess.run(['launchctl', 'bootout', f'{domain}/com.iceedge.nhl.awake'], capture_output=True)
+        (agents / 'com.iceedge.nhl.awake.plist').unlink(missing_ok=True)
     for pid in owned:
         try:
             os.kill(pid, signal.SIGINT)

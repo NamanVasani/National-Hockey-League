@@ -1303,6 +1303,12 @@ class LocalServer(ThreadingHTTPServer):
             worker = threading.Thread(target=run, args=(name, cycle), name=f'nhl-{name}', daemon=True)
             self._worker_threads[name] = worker
             worker.start()
+        from catchup import CatchUp
+        if getattr(self, 'catchup', None) is None:
+            self.catchup = CatchUp(self, PROJECT_DIR / 'data' / 'operations')
+        worker = threading.Thread(target=self.catchup.loop, args=(self._worker_stop,), name='nhl-catchup', daemon=True)
+        self._worker_threads['catchup'] = worker
+        worker.start()
         for name, target in (('sports', self.sports.daily_cycle), ('goals', self.goals.cycle),
                              ('goals-other', lambda stop: self.goals.cycle(stop, other_sports=True)),
                              ('goals-training', self.goals.training_cycle)):
@@ -1822,7 +1828,9 @@ class AppHandler(BaseHTTPRequestHandler):
                     'starter_validation': self.server.goals.starter_status,
                     'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
                     'data_quality': self.server.predictor.data_quality_status,
-                    'learning': {**self.server.learning_status, 'history': learning_history()},
+                    'learning': {**self.server.learning_status, 'history': learning_history(),
+                                 'catchup': (self.server.catchup.history(5)
+                                             if getattr(self.server, 'catchup', None) else [])},
                     'live_record': (lambda board: board.get('total') if isinstance(board, dict) else None)(self.server.prediction_scores()),
                     'model': {'name': bundle['model_name'], 'version': digest,
                         'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
@@ -2256,9 +2264,10 @@ if __name__ == '__main__':
     args = parse_args()
     logging.basicConfig(level=logging.INFO)
     import sys
-    if sys.platform == 'darwin' and Path('/usr/bin/caffeinate').is_file():
-        # Keep this Mac awake while the server runs, so pregame picks are saved overnight. The separate caffeinate
-        # login agent is blocked in macOS Background Items; this child exits with the server (-w <pid>).
+    from catchup import keep_awake_enabled
+    if keep_awake_enabled() and sys.platform == 'darwin' and Path('/usr/bin/caffeinate').is_file():
+        # Opt-in only (ICEEDGE_KEEP_AWAKE=1). By default the Mac may sleep; catchup.py redoes missed
+        # work on wake and marks games that started while asleep as missed (never back-filled).
         import subprocess
         subprocess.Popen(['/usr/bin/caffeinate', '-is', '-w', str(os.getpid())],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

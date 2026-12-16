@@ -25,6 +25,7 @@ jobs:
       - run: python audit_dependencies.py
       - run: python test_sports.py
       - run: python test_self_learning.py
+      - run: python test_catchup.py
       - run: python test_deploy.py
         env:
           ICEEDGE_TEST_DATABASE_URL: postgresql://postgres:ci-only-throwaway@127.0.0.1:5432/iceedge_test
