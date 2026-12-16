@@ -3,6 +3,7 @@
 import hashlib
 import gzip
 import json
+import os
 import shutil
 from datetime import datetime, timedelta, timezone
 from http.client import IncompleteRead, RemoteDisconnected
@@ -494,7 +495,9 @@ def check_local_supervision_config():
     assert configs['com.iceedge.nhl.backup']['StartCalendarInterval'] == {'Hour': 4, 'Minute': 30}
     assert configs['com.iceedge.nhl.backup']['ProgramArguments'][-1] == 'scheduled-backup'
     assert configs['com.iceedge.nhl.backup']['RunAtLoad'] is False
-    awake = configs['com.iceedge.nhl.awake']
+    assert 'com.iceedge.nhl.awake' not in configs  # the Mac may sleep by default
+    with patch.dict(os.environ, {'ICEEDGE_KEEP_AWAKE': '1'}):
+        awake = documents(project, project / '.venv/bin/python')['com.iceedge.nhl.awake']
     assert awake['KeepAlive'] and awake['RunAtLoad']
     assert awake['ProgramArguments'] == ['/usr/bin/caffeinate', '-is']
 
