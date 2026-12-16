@@ -1,0 +1,175 @@
+{
+ "model": "nhl_team_strength_poisson_v1",
+ "half_life_days": 120.0,
+ "method": "Refitted every week on games that finished before that week, then scored on that week. Nothing from a tested game or later was used to predict it.",
+ "held_out_seasons": [
+  20232024,
+  20242025,
+  20252026
+ ],
+ "held_out": {
+  "games": 3936,
+  "first_date": "2023-10-10",
+  "last_date": "2026-04-16",
+  "exact_score": 0.0683,
+  "winner": 0.5755,
+  "goals_off_per_team": 1.424,
+  "total_goals_off": 1.945
+ },
+ "this_season": {
+  "games": 546,
+  "first_date": "2026-09-29",
+  "last_date": "2026-12-15",
+  "exact_score": 0.0641,
+  "winner": 0.5916,
+  "goals_off_per_team": 1.439,
+  "total_goals_off": 2.035
+ },
+ "examples": [
+  {
+   "date": "2026-12-15",
+   "home": "DAL",
+   "away": "WSH",
+   "home_name": "Dallas Stars",
+   "away_name": "Washington Capitals",
+   "predicted": [
+    3,
+    2
+   ],
+   "actual": [
+    1,
+    3
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 3
+  },
+  {
+   "date": "2026-12-15",
+   "home": "UTA",
+   "away": "NYI",
+   "home_name": "Utah Mammoth",
+   "away_name": "New York Islanders",
+   "predicted": [
+    2,
+    3
+   ],
+   "actual": [
+    2,
+    3
+   ],
+   "exact": true,
+   "winner_right": true,
+   "goals_off": 0
+  },
+  {
+   "date": "2026-12-15",
+   "home": "MIN",
+   "away": "TOR",
+   "home_name": "Minnesota Wild",
+   "away_name": "Toronto Maple Leafs",
+   "predicted": [
+    4,
+    3
+   ],
+   "actual": [
+    3,
+    2
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 2
+  },
+  {
+   "date": "2026-12-15",
+   "home": "NSH",
+   "away": "SEA",
+   "home_name": "Nashville Predators",
+   "away_name": "Seattle Kraken",
+   "predicted": [
+    4,
+    3
+   ],
+   "actual": [
+    2,
+    8
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 7
+  },
+  {
+   "date": "2026-12-15",
+   "home": "STL",
+   "away": "WPG",
+   "home_name": "St. Louis Blues",
+   "away_name": "Winnipeg Jets",
+   "predicted": [
+    3,
+    2
+   ],
+   "actual": [
+    1,
+    2
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 2
+  },
+  {
+   "date": "2026-12-15",
+   "home": "CBJ",
+   "away": "CAR",
+   "home_name": "Columbus Blue Jackets",
+   "away_name": "Carolina Hurricanes",
+   "predicted": [
+    2,
+    4
+   ],
+   "actual": [
+    2,
+    8
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 4
+  },
+  {
+   "date": "2026-12-15",
+   "home": "PIT",
+   "away": "TBL",
+   "home_name": "Pittsburgh Penguins",
+   "away_name": "Tampa Bay Lightning",
+   "predicted": [
+    2,
+    3
+   ],
+   "actual": [
+    6,
+    2
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 5
+  },
+  {
+   "date": "2026-12-15",
+   "home": "NJD",
+   "away": "NYR",
+   "home_name": "New Jersey Devils",
+   "away_name": "New York Rangers",
+   "predicted": [
+    4,
+    3
+   ],
+   "actual": [
+    2,
+    3
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 2
+  }
+ ],
+ "generated_at": "2026-12-16T11:48:26+00:00"
+}
