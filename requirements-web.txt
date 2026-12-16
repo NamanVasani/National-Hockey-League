@@ -1,0 +1,6 @@
+# Render web server only (deploy/render_web.py): no pandas / scikit-learn / models.
+waitress==3.0.2
+psycopg==3.3.10
+psycopg-binary==3.3.10
+typing_extensions==4.16.0
+tzdata==2025.3
