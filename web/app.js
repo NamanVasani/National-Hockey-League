@@ -200,8 +200,8 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     $('#winner-name').textContent = result.winner_name;
     $('#winner-probability').textContent = percent(winnerProbability);
     $('#probability-ring').style.setProperty('--probability', percent(winnerProbability));
-    $('#away-label').textContent = `${result.away} · AWAY`;
-    $('#home-label').textContent = `${result.home} · HOME`;
+    $('#away-label').textContent = `${result.away} · Away`;
+    $('#home-label').textContent = `${result.home} · Home`;
     $('#away-value').textContent = percent(result.away_probability);
     $('#home-value').textContent = percent(result.home_probability);
     $('#away-bar').style.width = percent(result.away_probability);
