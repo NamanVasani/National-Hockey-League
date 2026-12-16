@@ -14,13 +14,14 @@ from threadpoolctl import threadpool_limits
 from goal_features import MIN_SAMPLES, score_day
 from goal_performance import nhl_match_success
 from goal_prediction import baseline, estimate
+import nhl_goal_model
 from nhl_five_hour import identity, moment
 from operations import safe_path
 from research_nhl_combined import combined_decision
 from update_data import PROJECT_DIR
 
 SOURCES = ('nhl_fixed_pair.py', 'research_nhl_combined.py', 'goal_features.py',
-           'goal_performance.py', 'nhl_distribution.py', 'goal_prediction.py')
+           'goal_performance.py', 'nhl_distribution.py', 'goal_prediction.py', 'nhl_goal_model.py')
 
 
 def page_html():
@@ -101,13 +102,33 @@ class FixedPair:
         if min(samples.values()) < MIN_SAMPLES:
             raise ValueError('At least 30 prior games per team are required.')
         values = np.asarray([values])
-        with threadpool_limits(limits=1):
-            rates = (.5*baseline(values)+.5*estimate(bundle['weighted_poisson'], values[:, bundle['columns']]))[0]
-        return {'home': game['home'], 'away': game['away'], 'score': combined_decision(rates),
+        extra = {}
+        if config.get('goal_model') == nhl_goal_model.POLICY:
+            # Team attack/defence Poisson with home ice and rest (2026-12): realistic, matchup-specific scores.
+            params = self.goal_model(day)
+            extra = nhl_goal_model.predict_game(params, game)
+            rates = np.asarray(extra['expected'])
+            score = extra['score']
+        else:
+            with threadpool_limits(limits=1):
+                rates = (.5*baseline(values)+.5*estimate(bundle['weighted_poisson'], values[:, bundle['columns']]))[0]
+            score = combined_decision(rates)
+        return {**extra, 'home': game['home'], 'away': game['away'], 'score': score,
                 'expected': rates.tolist(), 'model_version': config['release'], 'samples': samples,
                 'feature_values': [float(v) if np.isfinite(v) else None for v in values[0]],
                 'feature_date': day.isoformat(), 'data_cutoff': report['data_cutoff'],
                 'feature_source_release': report['version'], 'experimental': True, 'qualified': False}
+
+    def goal_model(self, day=None):
+        """Current goal-model fit from the verified daily history; refitted when a newer day or result arrives."""
+        loaded = self.service.load('nhl', 'nhl')
+        if loaded is None:
+            raise ValueError('Verified NHL feature history unavailable.')
+        report, history = loaded[1], loaded[2]
+        as_of = datetime.fromisoformat(report['data_cutoff']).date() + timedelta(days=1)
+        if day is not None and as_of > day:
+            raise ValueError('Goal model history includes this match day.')
+        return nhl_goal_model.refresh(history, self.service.root, as_of)
 
     def observe(self, games, stale, config, bundle):
         for game in games:

@@ -1251,6 +1251,11 @@ class LocalServer(ThreadingHTTPServer):
             self._results_error = True
             logging.getLogger(__name__).warning('Learning check will retry; retaining verified model: %s', error)
         self._results_checked = time.monotonic()
+        if self.fixed_pair.enabled:
+            try:  # daily refit of the NHL goal model (also runs from the sleep catch-up via daily_cycle)
+                self.fixed_pair.goal_model()
+            except (OSError, RuntimeError, ValueError) as error:
+                logging.getLogger(__name__).warning('Goal model refit will retry: %s', error)
         scoreboard = self.prediction_scores()
         if isinstance(scoreboard, dict) and isinstance(scoreboard.get('total'), dict):
             total = scoreboard['total']
