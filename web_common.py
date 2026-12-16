@@ -37,6 +37,21 @@ SERVER_OPTIONS = {'host': '127.0.0.1', 'port': 8000, 'threads': 8,
     'max_request_body_size': 8192, 'channel_timeout': 30,
     'connection_limit': 1024, 'asyncore_use_poll': sys.platform != 'darwin'}
 
+# Page paths -> (key, title, heading, description); moved from app.py so the slim web server knows them too.
+PAGE_ROUTES = {
+    '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
+    '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
+    '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
+    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
+    '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
+    '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
+    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
+    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
+    '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
+    '/model': ('model', 'Model & data', 'Behind the prediction', 'The model, its historical check, and the data behind this sport.'),
+    '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
+}
+
 FEED_UNAVAILABLE_MESSAGE = ('Live NHL data is temporarily unavailable from the official NHL feed. '
                             'Saved predictions are unchanged and the app retries automatically.')
 

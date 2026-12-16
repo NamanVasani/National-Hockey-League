@@ -30,7 +30,7 @@ import pandas as pd
 import auth
 import db_backend
 from web_common import (AccountServerMixin, CommonHandler, FEED_UNAVAILABLE_MESSAGE, MAX_RATE_BUCKETS,
-                        MAX_REQUEST_BYTES, OAUTH_COOKIE, SESSION_COOKIE, friendly_feed_error)
+                        MAX_REQUEST_BYTES, OAUTH_COOKIE, PAGE_ROUTES, SESSION_COOKIE, friendly_feed_error)
 from sports import selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
@@ -141,19 +141,6 @@ def recorded_predictions(payload):
     return {**payload, 'games': games}
 
 
-PAGE_ROUTES = {
-    '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
-    '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
-    '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
-    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
-    '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
-    '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
-    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
-    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
-    '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
-    '/model': ('model', 'Model & data', 'Behind the prediction', 'The model, its historical check, and the data behind this sport.'),
-    '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
-}
 
 
 def backtest_summary():

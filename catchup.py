@@ -18,7 +18,9 @@ import threading
 
 import pandas as pd
 
-GAP_SECONDS = 600          # a heartbeat late by more than 10 minutes means the Mac slept / app was off
+# A heartbeat late by more than 10 minutes means the Mac slept / app was off. GitHub Actions runs ~30 min apart,
+# so deploy/actions_job.py sets ICEEDGE_CATCHUP_GAP_SECONDS=5400 (only missed runs trigger a catch-up there).
+GAP_SECONDS = int(os.getenv('ICEEDGE_CATCHUP_GAP_SECONDS', '600'))
 HEARTBEAT_SECONDS = 60
 LOG = logging.getLogger('nhl.catchup')
 
