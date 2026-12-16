@@ -21,7 +21,7 @@ from scipy.optimize import minimize
 from scipy.stats import poisson
 
 POLICY = 'nhl_team_strength_poisson_v1'
-HALF_LIFE_DAYS = 240.0
+HALF_LIFE_DAYS = 120.0
 WINDOW_DAYS = 3 * 365
 RIDGE = 20.0
 MAX_GOALS = 15
