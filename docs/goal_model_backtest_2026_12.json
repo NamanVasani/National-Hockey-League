@@ -45,35 +45,17 @@
    "goals_off": 3
   },
   {
-   "date": "2026-12-15",
-   "home": "UTA",
-   "away": "NYI",
-   "home_name": "Utah Mammoth",
-   "away_name": "New York Islanders",
+   "date": "2026-12-10",
+   "home": "OTT",
+   "away": "VGK",
+   "home_name": "Ottawa Senators",
+   "away_name": "Vegas Golden Knights",
    "predicted": [
-    2,
-    3
-   ],
-   "actual": [
-    2,
-    3
-   ],
-   "exact": true,
-   "winner_right": true,
-   "goals_off": 0
-  },
-  {
-   "date": "2026-12-15",
-   "home": "MIN",
-   "away": "TOR",
-   "home_name": "Minnesota Wild",
-   "away_name": "Toronto Maple Leafs",
-   "predicted": [
-    4,
-    3
-   ],
-   "actual": [
     3,
+    2
+   ],
+   "actual": [
+    5,
     2
    ],
    "exact": false,
@@ -81,95 +63,185 @@
    "goals_off": 2
   },
   {
-   "date": "2026-12-15",
-   "home": "NSH",
+   "date": "2026-12-03",
+   "home": "EDM",
+   "away": "WSH",
+   "home_name": "Edmonton Oilers",
+   "away_name": "Washington Capitals",
+   "predicted": [
+    4,
+    3
+   ],
+   "actual": [
+    4,
+    2
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 1
+  },
+  {
+   "date": "2026-11-27",
+   "home": "CHI",
+   "away": "NYR",
+   "home_name": "Chicago Blackhawks",
+   "away_name": "New York Rangers",
+   "predicted": [
+    2,
+    3
+   ],
+   "actual": [
+    2,
+    1
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 2
+  },
+  {
+   "date": "2026-11-21",
+   "home": "OTT",
+   "away": "LAK",
+   "home_name": "Ottawa Senators",
+   "away_name": "Los Angeles Kings",
+   "predicted": [
+    3,
+    2
+   ],
+   "actual": [
+    4,
+    2
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 1
+  },
+  {
+   "date": "2026-11-14",
+   "home": "CAR",
    "away": "SEA",
-   "home_name": "Nashville Predators",
+   "home_name": "Carolina Hurricanes",
    "away_name": "Seattle Kraken",
    "predicted": [
     4,
     3
    ],
    "actual": [
-    2,
-    8
-   ],
-   "exact": false,
-   "winner_right": false,
-   "goals_off": 7
-  },
-  {
-   "date": "2026-12-15",
-   "home": "STL",
-   "away": "WPG",
-   "home_name": "St. Louis Blues",
-   "away_name": "Winnipeg Jets",
-   "predicted": [
-    3,
-    2
-   ],
-   "actual": [
-    1,
-    2
-   ],
-   "exact": false,
-   "winner_right": false,
-   "goals_off": 2
-  },
-  {
-   "date": "2026-12-15",
-   "home": "CBJ",
-   "away": "CAR",
-   "home_name": "Columbus Blue Jackets",
-   "away_name": "Carolina Hurricanes",
-   "predicted": [
-    2,
-    4
-   ],
-   "actual": [
-    2,
-    8
+    5,
+    1
    ],
    "exact": false,
    "winner_right": true,
-   "goals_off": 4
+   "goals_off": 3
   },
   {
-   "date": "2026-12-15",
-   "home": "PIT",
-   "away": "TBL",
-   "home_name": "Pittsburgh Penguins",
-   "away_name": "Tampa Bay Lightning",
+   "date": "2026-11-07",
+   "home": "EDM",
+   "away": "VAN",
+   "home_name": "Edmonton Oilers",
+   "away_name": "Vancouver Canucks",
+   "predicted": [
+    4,
+    3
+   ],
+   "actual": [
+    4,
+    2
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 1
+  },
+  {
+   "date": "2026-11-01",
+   "home": "ANA",
+   "away": "OTT",
+   "home_name": "Anaheim Ducks",
+   "away_name": "Ottawa Senators",
    "predicted": [
     2,
     3
    ],
    "actual": [
     6,
+    3
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 4
+  },
+  {
+   "date": "2026-10-26",
+   "home": "CGY",
+   "away": "TOR",
+   "home_name": "Calgary Flames",
+   "away_name": "Toronto Maple Leafs",
+   "predicted": [
+    2,
+    3
+   ],
+   "actual": [
+    5,
     2
    ],
    "exact": false,
    "winner_right": false,
-   "goals_off": 5
+   "goals_off": 4
   },
   {
-   "date": "2026-12-15",
-   "home": "NJD",
-   "away": "NYR",
-   "home_name": "New Jersey Devils",
-   "away_name": "New York Rangers",
+   "date": "2026-10-20",
+   "home": "MTL",
+   "away": "SJS",
+   "home_name": "Montr\u00e9al Canadiens",
+   "away_name": "San Jose Sharks",
    "predicted": [
     4,
     3
    ],
    "actual": [
-    2,
-    3
+    3,
+    4
    ],
    "exact": false,
    "winner_right": false,
    "goals_off": 2
+  },
+  {
+   "date": "2026-10-13",
+   "home": "OTT",
+   "away": "STL",
+   "home_name": "Ottawa Senators",
+   "away_name": "St. Louis Blues",
+   "predicted": [
+    3,
+    2
+   ],
+   "actual": [
+    2,
+    7
+   ],
+   "exact": false,
+   "winner_right": false,
+   "goals_off": 6
+  },
+  {
+   "date": "2026-10-06",
+   "home": "SEA",
+   "away": "VGK",
+   "home_name": "Seattle Kraken",
+   "away_name": "Vegas Golden Knights",
+   "predicted": [
+    2,
+    3
+   ],
+   "actual": [
+    2,
+    6
+   ],
+   "exact": false,
+   "winner_right": true,
+   "goals_off": 3
   }
  ],
- "generated_at": "2026-12-16T11:48:26+00:00"
+ "generated_at": "2026-12-16T12:17:17+00:00"
 }

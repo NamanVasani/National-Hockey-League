@@ -59,7 +59,10 @@ def main():
     held = walk_forward(games, HELD_OUT)
     now = walk_forward(games, [CURRENT])
     examples = []
-    for r in now[-8:][::-1]:
+    # A fair, unpicked sample: 12 games spread evenly over the whole season (newest first),
+    # so the right/wrong mix matches the season average instead of one lucky or unlucky night.
+    step = max(1, len(now) // 12)
+    for r in now[::-1][::step][:12]:
         h, a = r['predicted']
         x, y = r['actual']
         examples.append({**{k: r[k] for k in ('date', 'home', 'away', 'home_name', 'away_name', 'predicted', 'actual')},
