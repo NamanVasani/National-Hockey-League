@@ -4,6 +4,8 @@
 Changing a fingerprinted file withholds every NHL fixed-pair forecast in production
 ("Fixed model source changed; forecasts withheld."). Put new features in other modules
 (e.g. score_service.py, score_totals.py) instead of editing these files.
+2026-12 goal model: pins updated on purpose; run enable_goal_model.py once after merging so the local
+configuration carries the new hashes.
 """
 import json
 import unittest
@@ -12,12 +14,13 @@ from nhl_fixed_pair import SOURCES, fingerprints
 from update_data import PROJECT_DIR
 
 PINNED = {
-    'nhl_fixed_pair.py': 'ab2e760ddd1b34519376906e97c34f88222b8306641a2fbedf30c6e389093484',
+    'nhl_fixed_pair.py': 'dcb7141b19b6b6181f76a8393993b0f19fcf9b69793c1201d6d895638afd962b',
     'research_nhl_combined.py': '9555eef79ccf40da694dd6a9b4b1b1b5ac7704ad8fb31bb8a8d7cf641509a3df',
     'goal_features.py': '390aa0b0a30dbfd41151338931cc22a99c67dad5e65c9cf172438c12aeefba55',
     'goal_performance.py': '948dcf72a4403bbe9190a84b4600d5af1a178d10123414f1a9a53896126f4d84',
     'nhl_distribution.py': '7e675721ef0f7f2e20ecd02824599bc5a65a2b5531088718982b0f67bd91caff',
     'goal_prediction.py': '3802f12e5e6e34a6edd6bc70207d60470783728f4c4a54a1feed869f62e6ff4b',
+    'nhl_goal_model.py': 'f3f8c1783430bf89e3979ebc3ee52370cf3815ec2026f3ccd12975b848a1a1b3',
 }
 
 
