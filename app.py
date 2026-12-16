@@ -1269,6 +1269,11 @@ class LocalServer(ThreadingHTTPServer):
                     self.predictor.live_predictions(game_day, forecasts_ready=False)
             except (RuntimeError, ValueError):
                 logging.getLogger(__name__).exception('Prospective live evaluation capture will retry')
+        if self.fixed_pair.enabled:
+            try:  # daily refit of the NHL goal model (also runs from the sleep catch-up via daily_cycle)
+                self.fixed_pair.goal_model()
+            except (OSError, RuntimeError, ValueError) as error:
+                logging.getLogger(__name__).warning('Goal model refit will retry: %s', error)
 
     def start_worker(self):
         if self.fixed_pair.enabled:
