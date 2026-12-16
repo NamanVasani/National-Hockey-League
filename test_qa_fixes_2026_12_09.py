@@ -17,20 +17,16 @@ class QAFixes(unittest.TestCase):
         with patch.object(WSGIHandler, '_user', return_value={'id': 'viewer'}):
             return WSGIHandler(environ, server)
 
-    def test_badges_use_their_own_bucket_and_are_cacheable(self):
+    def test_other_sport_api_is_gone_and_api_rate_limit_applies(self):
+        """IceEdge is NHL-only since 2026-12-16: /api/sports/... is not served (NHL logos are static files)."""
         calls = []
         def limited(address, limit=120, window=60):
             calls.append((address, limit))
-            return address == 'user:viewer'  # the normal API bucket is exhausted
-        sports = SimpleNamespace(request=lambda *args: (b'<svg/>', 'image/svg+xml'), prepare=lambda *args: None)
-        server = SimpleNamespace(server_port=8000, rate_limited=limited, sports=sports)
+            return False
+        server = SimpleNamespace(server_port=8000, rate_limited=limited)
         response = self.request('/api/sports/football/eng.1/badge', 'id=1', server)
-        self.assertTrue(response.status.startswith('200'), response.body)
-        self.assertEqual(calls, [('badge:user:viewer', app.BADGE_RATE_LIMIT)])
-        self.assertIn(('Cache-Control', 'private, max-age=86400'), response.response_headers)
-        response = self.request('/api/sports/football/eng.1/live', 'date=2026-12-09', server)
-        self.assertTrue(response.status.startswith('429'))
-        self.assertEqual(calls[-1], ('user:viewer', 120))
+        self.assertTrue(response.status.startswith('404'), response.status)
+        self.assertEqual(calls, [('user:viewer', 120)])
 
     def test_invalid_dates_get_a_friendly_message(self):
         with self.assertRaisesRegex(ValueError, r'^Choose a valid date \(YYYY-MM-DD\)\.$'):

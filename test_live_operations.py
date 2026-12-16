@@ -366,7 +366,7 @@ def check_operational_readiness():
     try:
         assert 'capture_worker_stopped' in service.operational_status()['issues']
         service._worker_threads = {name: SimpleNamespace(is_alive=lambda: True)
-            for name in ('capture', 'results', 'inputs', 'sports', 'goals', 'goals-other', 'goals-training')}
+            for name in ('capture', 'results', 'inputs', 'goals', 'goals-training')}
         service._capture_checked = service._results_checked = service._inputs_checked = time.monotonic()
         service.goals._cycle_checked = time.monotonic()
         service.goals._training_checked = time.monotonic()
@@ -413,7 +413,7 @@ def check_operational_readiness():
             assert response.status.startswith('503') and 'goals_cycle_failed' in json.loads(response.body)['issues']
             assert json.loads(response.body)['nhl_goal_error'] == 'failed goal update'
             service.goals._cycle_error = None
-            for name in ('sports', 'goals-other', 'goals-training'):
+            for name in ('goals-training',):
                 service._worker_threads[name] = SimpleNamespace(is_alive=lambda: False)
                 assert name + '_worker_stopped' in service.operational_status()['issues']
                 service._worker_threads[name] = SimpleNamespace(is_alive=lambda: True)
@@ -623,8 +623,9 @@ def check_backup_recovery():
         assert {path.name for path in (project / 'data/backups').iterdir()} == before
         assert operations.recovery_check(saved)['recovery_verified']
         assert '.env' not in record['files']
-        assert 'data/sports/basketball/nba/history.json' in record['files']
-        assert 'data/sports/predictions.sqlite3' in record['databases']
+        # IceEdge is NHL-only since 2026-12-16: leftover other-sport data is not part of new backups.
+        assert not any(name.startswith('data/sports/') for name in record['files'])
+        assert not any('data/sports/' in name for name in record['databases'])
         assert 'data/goals/predictions.sqlite3' in record['databases']
         assert str((score_release / 'history.json.gz').relative_to(project)) in record['files']
         assert 'data/goals/probability-trial.json' in record['files']
@@ -640,12 +641,10 @@ def check_backup_recovery():
         for folder in (archived, revised, horizon_release):
             assert str((folder / 'model.joblib').relative_to(project)) in record['files']
             assert str((folder / 'live-snapshots.csv.gz').relative_to(project)) in record['files']
-        with sqlite3.connect(saved / 'data' / 'sports' / 'predictions.sqlite3') as ledger:
-            assert ledger.execute('SELECT prediction FROM picks').fetchone()[0] == 'frozen sport pick'
         with TemporaryDirectory() as restored:
             destination = Path(restored) / 'recovered'
             operations.recover_to_empty(saved, destination)
-            assert (destination / release.relative_to(project) / 'model.joblib').read_bytes() == b'sport-test-model'
+            assert not (destination / release.relative_to(project) / 'model.joblib').exists()
             assert (destination / archived.relative_to(project) / 'model.joblib').read_bytes() == b'score-test'
         broken = archived / 'model.joblib'; broken.write_bytes(b'corrupt archived artifact')
         try:

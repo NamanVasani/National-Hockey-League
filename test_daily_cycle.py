@@ -161,7 +161,6 @@ def check_background_cycle_without_browser():
     goal_started = threading.Event()
     server.goals.cycle = Mock(side_effect=lambda stop, **kwargs: goal_started.set())
     server.goals.training_cycle = Mock()
-    server.sports.daily_cycle = Mock()
     try:
         with patch.object(app, 'datetime', FixedClock), patch('nhl_starter_model.refresh_current', return_value={'state': 'not_trained'}):
             server.start_worker()
@@ -169,7 +168,7 @@ def check_background_cycle_without_browser():
             assert scored.wait(2), 'Background worker did not update performance without a browser request'
             assert goal_started.wait(2), 'Goal worker did not start independently of browser requests'
             assert 'goals' in server._worker_threads, 'Goal worker must be registered for health monitoring'
-            assert 'goals-training' in server._worker_threads and 'goals-other' in server._worker_threads
+            assert 'goals-training' in server._worker_threads and 'goals-other' not in server._worker_threads
             assert [(call.args[0], call.kwargs['refresh_snapshots']) for call in
                     predictor.scheduled_predictions.call_args_list] == [
                         (date(2026, 10, 6), False), (date(2026, 10, 7), False)]

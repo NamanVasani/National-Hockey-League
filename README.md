@@ -115,23 +115,20 @@ and remains inactive. Winner predictions remain a separate model. See
 validation results and the executable dry-fire report.
 
 Goal / point forecasts are available at `/goal-prediction`, with their separate
-performance module at `/goal-performance`, for all seven existing sports and 31
-competitions. The score board uses actual fixtures, displays integer scores only,
+performance module at `/goal-performance`. The score board uses actual fixtures, displays integer scores only,
 and refreshes every 15 seconds while visible. Live estimates condition the historical
 model on current scores and clocks; live accuracy is recorded separately. No manual
 matchup form or prediction ranges are shown. Train from the project's collected CSV/API history with
 `.venv/bin/python goal_prediction.py --all`. The server then checks refreshed
 history hourly and freezes upcoming score forecasts independently of winner picks.
-Tennis, volleyball and table tennis predict sets because rally points are absent
-from the connected history. See [GOAL_PREDICTION.md](docs/reports/GOAL_PREDICTION.md) for each
+See [GOAL_PREDICTION.md](docs/reports/GOAL_PREDICTION.md) for each
 current NHL evaluation, archived competition results, the 30–35-match recent window and
-API connections. Ten competitions lack enough participant history for the new score policy.
-The requested greater-than-60% exact-score accuracy was not achieved.
+API connections. The requested greater-than-60% exact-score accuracy was not achieved.
 
 NHL score features use the league game day consistently across training and
 prediction. Live estimates condition on remaining goals; excluded pregame picks
 are hidden, saves recheck the start after obtaining the write lock, and `/ready`
-monitors the goal worker. Football waits when remaining added time is unknown.
+monitors the goal worker.
 Original saved predictions stay frozen for later comparison.
 
 This project predicts the probability that the home team wins a completed-schedule NHL
@@ -337,113 +334,10 @@ Only load `.joblib` model files created locally by this project. Joblib uses Pyt
 can execute code when loading an untrusted artifact.
 
 
-## Multiple sports
+## NHL only
 
-NHL remains the default at port 8000. New sports open in Automatic competition mode:
-playing-now matches take priority, then the next verified fixtures. Manual competition
-choices stay selected; choose Automatic again to restore the current competition.
-Automatic mode survives module navigation and checks for changes in the background.
-Unknown or unavailable feeds show a clear notice. NHL's existing defaults are unchanged.
- The sport menu opens Football, Basketball, Tennis,
-Volleyball, Table Tennis and Rugby. Every sport shares the authenticated modules; each
-has its own visual theme, competition namespace and prediction ledger. The football
-dashboard now uses a reviewed six-second cinematic with native playback controls,
-reduced-motion support and offscreen/background pause. Its 3840 × 2160 file is an
-upscale from a 1344 × 768 generated source, not native 4K. The other four requested
-cinematics remain pending: HeyGen exhausted its free allowance, free basketball
-candidates failed visual review, and the other free renders returned errors. Their
-existing scenes remain. See `web/sport-films/README.md` for provenance.
-Individual sports use player records. Football probabilities include draws and target
-90-minute results. Reaching extra time or penalties establishes a 90-minute draw.
-Prior-match scoring margins use the known completed match score, including extra time.
-
-The new Model & data module shows the training cutoff and chronological evaluation.
-Seven declared model configurations (three regularized logistic regressions, two gradient
-boosting settings, two histogram boosting settings), all 120 equal-weight combinations
-and a prior baseline are compared. Earlier validation log loss chooses the configuration;
-the later test period reports performance without selecting the winner. The selected
-configuration is refitted on completed history, with checksum-verified private releases.
-The same comparison is used by new NHL retraining; older NHL releases remain compatible.
-
-Non-NHL training also compares two blends of the best learned configuration with
-the constant-prior or Elo baseline, using earlier validation only. It selects the
-highest winner accuracy among configurations whose validation probability error
-does not exceed either baseline or the refitted incumbent; log loss breaks accuracy
-ties. If no candidate preserves both incumbent accuracy and probability quality,
-the incumbent configuration is refitted on corrected history. Ensemble members
-keep their outcome names and align probabilities when a training fold lacks a rare
-draw. Promotion also requires winner accuracy to match or improve the refitted
-incumbent on the same earlier validation games. The later historical test does not
-choose or promote these blends.
-
-Public ESPN scoreboards supply the new connected sports. Their coverage and continued
-availability are not guaranteed; historical queries can return samples capped by the
-provider. Recorded history is not advertised as complete official standings. College
-volleyball and Rugby Union are the initial volleyball/rugby coverage. Table Tennis now
-has verified official WTT adult-singles archives: 3,700 men's and 3,047 women's results
-from 46 events in 2026, with evaluated historical models. It supports collected history,
-archives, player records and manual historical-model estimates. Live scores, upcoming
-match schedules and automatic pregame picks remain unavailable because a reliable
-live-fixture response has not been verified. These limitations are explicit on the site.
-
-Non-NHL models use three expanding forward validation periods, a later untouched test,
-and constant-prior and Elo benchmarks. Promotion compares the refitted incumbent on
-the same validation cohort and retains the active release on failed checks. New features
-are retained only when validation supports them; otherwise the incumbent configuration
-is refitted on corrected data. Immutable compressed input snapshots preserve each
-release's inference. Corrected policies exclude no-play results, verified cancelled rugby
-fixtures and basketball preseason games from the supported training cohort.
-Tennis history uses daily scoreboards and reconciles completed collector observations.
-Performance shows version, phase, confidence and matched frozen-baseline evidence.
-Probability-calibration trials use earlier out-of-fold predictions and are retained only
-when forward validation improves; the final test does not choose or promote the model.
-Selected sports survive sign-in through a validated local return path.
-New genuine live-state observations are collected for future research; no unvalidated
-in-game model is activated. Historical tests do not establish future accuracy gains.
-
-Run `.venv/bin/python test_sports.py`, `.venv/bin/python test_sports_repairs.py` and
-`ICEEDGE_TEST_PYTHON=.venv/bin/python node test_sport_pages.js` for non-NHL checks.
-Run `.venv/bin/python check_sports.py` for offline checks of all 30 active non-NHL
-releases and read-only ledger reporting. See `NON_NHL_REVIEW.md` for the October 25
-findings, pipeline fixes, remaining model limitations and animation status.
-`FOOTBALL_ACCURACY_STUDY.md` records the separate all-match 65% football target
-study: expanded isolated history, twenty configurations per competition, later
-historical tests and uncertainty. Two of eighteen research selections exceeded
-65%; the study did not activate any model. Run `.venv/bin/python research_football.py`
-against its collected history to repeat the initial research pass.
-
-`LOKY_MAX_CPU_COUNT=2 .venv/bin/python research_sports.py` searches the active
-non-NHL competitions at or below 65% historical accuracy in an isolated copy.
-Each competition compares 21 learned configurations, prior/Elo baselines, three
-declared pairs of the top validation candidates, and its refitted incumbent.
-Winner accuracy selects candidates on three earlier expanding periods; cross-fitted
-temperature calibration uses only earlier predictions. Probability-quality guards
-still control release eligibility. Only frozen finalists and baselines are evaluated
-on the later period; unselected configurations show "Not evaluated" in Model & data.
-The command writes `data/operations/accuracy_search_20261026/results.json` and
-isolated releases; it does not activate source models or change frozen picks.
-Run `.venv/bin/python -m unittest test_research_sports` for its regression checks.
-The latest private real-model verification is
-`data/evaluations/non_nhl_repair_verification_20261024.json`.
-
-The existing NHL in-game model remains separate. New sports initially provide pregame
-models and changing live scores; no untrained in-game probabilities are presented.
-Competition models without enough historical outcomes stay unavailable. Visiting a
-new supported competition starts a bounded background history/training job.
-
-Refresh a competition explicitly with the project Python environment:
-
-```bash
-.venv/bin/python sports.py refresh --sport football --competition eng.1 --start 2024-01-01
-```
-
-New sport data, model releases and the isolated prediction database live under
-`data/sports/`; the backup and recovery command includes its active releases, history
-and frozen-pick database. Results from
-first-seen live/final matches are not backfilled as successful pregame forecasts.
-The background worker refreshes configured competitions and freezes upcoming picks.
-Set `ICEEDGE_AUTO_LEARN=0` to disable learning. New model activation uses an atomic
-manifest; a failed training run preserves the previous model.
-
-Offline verification: `python test_sports.py`, `node test_sport_pages.js`, plus the
-existing NHL regression suites. Live browser verification remains required separately.
+IceEdge covers the NHL only (since 16 Dec 2026). Football, basketball, tennis, volleyball, rugby and
+table tennis were removed from the app. Their code is kept in the git tag `archive/multi-sport-2026-12-16`
+(and branch `archive/multi-sport`), with plain copies and restore steps in
+`~/Desktop/PROJECT/IceEdge-other-sports-archive/README.md`. Their old data folders under `data/sports/`
+and `data/goals/<sport>/` are no longer read, backed up or deployed. Old `?sport=...` links open the NHL page.

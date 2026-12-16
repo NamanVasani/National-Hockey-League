@@ -1,5 +1,5 @@
 'use strict';
-// Execute the actual score-page script for all seven sports and both modules.
+// Execute the actual score-page script for the NHL (the only sport since 2026-12-16) and both modules.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');

@@ -44,20 +44,10 @@
       el('p', `Status: ${service.status || 'unknown'} · checked ${when(s.checked_at)}`),
       el('p', issues.length ? `Issues: ${issues.join(', ')}` : 'No issues reported by the background workers.'),
     );
-    const rows = Object.entries(s.coverage || {}).sort().map(([sport, c]) => (
-      sport === 'nhl' ? [sport, c.picks, `${c.captured} captured`, c.excluded]
-        : [sport, c.picks, `${c.open} waiting for result`, c.voided]));
-    $('admin-coverage').replaceChildren(rows.length
-      ? table(['Sport', 'Saved picks', 'State', 'Voided / excluded'], rows) : el('p', 'No upcoming picks saved.'));
-    const gaps = s.missing_picks || { checked: 0, missing: [] };
-    const gapNodes = [el('p', gaps.missing.length
-      ? `${gaps.missing.length} of ${gaps.checked} games (yesterday to 2 days ahead) are missing a pick:`
-      : `Daily check passed: all ${gaps.checked} games (yesterday to 2 days ahead) have a winner pick and a goal pick.`)];
-    if (gaps.missing.length) {
-      gapNodes.push(table(['Sport', 'Match', 'Start', 'Winner', 'Goal', 'Why'], gaps.missing.map((g) => [
-        `${g.sport} (${g.competition})`, g.match, when(g.start), g.winner_pick ? 'Yes' : 'No', g.goal_pick ? 'Yes' : 'No', g.reason || 'Waiting'])));
-    }
-    $('admin-coverage').append(...gapNodes);
+    const c = (s.coverage || {}).nhl;
+    $('admin-coverage').replaceChildren(c
+      ? table(['League', 'Saved picks', 'State', 'Excluded'], [['NHL', c.picks, `${c.captured} captured`, c.excluded]])
+      : el('p', 'No upcoming picks saved.'));
     const w = s.nhl_winner || {};
     const a = s.nhl_capture_audit;
     const nhl = [el('p', w.error ? `Winner record unavailable: ${w.error}`

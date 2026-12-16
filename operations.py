@@ -100,19 +100,7 @@ def backup(project=PROJECT, db_path=None, storage_budget=None):
             if reference.get(key):
                 relative = (Path('data/live') / reference[key]).as_posix()
                 files.update([relative, relative + '.sha256', str(Path(relative).parent / 'evaluation.json')])
-    sports = project / 'data' / 'sports'
-    for manifest in sports.glob('*/*/active.json'):
-        relative = manifest.relative_to(project).as_posix()
-        manifests[relative] = manifest.read_bytes()
-        release = json.loads(manifests[relative])['release']
-        if not isinstance(release, str) or len(release) != 32 or any(c not in '0123456789abcdef' for c in release):
-            raise ValueError('Invalid sports release in backup.')
-        directory = manifest.parent / 'releases' / release
-        files.update((directory / name).relative_to(project).as_posix() for name in ('model.json', 'model.joblib'))
-    files.update(path.relative_to(project).as_posix() for path in sports.glob('*/*/*.json') if path.name != 'active.json')
     databases = [db_path]
-    if (sports / 'predictions.sqlite3').is_file():
-        databases.append(sports / 'predictions.sqlite3')
     goals = project / 'data' / 'goals'
     if (goals/'telemetry.sqlite3').is_file():
         databases.append(goals/'telemetry.sqlite3')

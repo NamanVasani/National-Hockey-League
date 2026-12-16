@@ -1,3 +1,0 @@
-// Test-only loading: omit image decoding in Node while retaining the actual mesh, skeleton and clips.
-import fs from 'node:fs';import {GLTFLoader} from './web/vendor/GLTFLoader.js';import * as THREE from './web/vendor/three.module.min.js';
-export async function loadForNode(path){const raw=fs.readFileSync(path),len=raw.readUInt32LE(12),g=JSON.parse(raw.subarray(20,20+len));g.images=[];g.textures=[];g.materials=g.materials.map(m=>({name:m.name,pbrMetallicRoughness:{baseColorFactor:m.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1]}}));const b=raw.subarray(28+len);g.buffers=[{byteLength:b.length,uri:'data:application/octet-stream;base64,'+b.toString('base64')}];globalThis.ProgressEvent=class{};return new GLTFLoader().parseAsync(JSON.stringify(g),'');}

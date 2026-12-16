@@ -72,7 +72,7 @@ def _read_only(path):
 
 
 def coverage(days=2):
-    """Upcoming games in the next `days` days and whether each has a saved goal pick."""
+    """Upcoming NHL games in the next `days` days and whether each has a saved goal pick."""
     today = datetime.now(timezone.utc).date()
     until = (today + timedelta(days=days)).isoformat()
     result = {}
@@ -80,41 +80,10 @@ def coverage(days=2):
     if not path.exists():
         return result
     with _read_only(path) as db:
-        for sport, total, open_picks, voided in db.execute(
-                '''SELECT sport, count(*), sum(actual IS NULL), sum(actual LIKE '%excluded%')
-                   FROM score_picks WHERE substr(start_time, 1, 10) BETWEEN ? AND ? GROUP BY sport''',
-                (today.isoformat(), until)):
-            result[sport] = {'picks': total, 'open': open_picks or 0, 'voided': voided or 0}
         nhl = db.execute('''SELECT count(*), sum(status = 'captured'), sum(status = 'excluded') FROM fixed_pair_picks
                             WHERE game_date BETWEEN ? AND ?''', (today.isoformat(), until)).fetchone()
         result['nhl'] = {'picks': nhl[0], 'captured': nhl[1] or 0, 'excluded': nhl[2] or 0}
     return result
-
-
-def missing_picks(days=2):
-    """Every non-NHL fixture from yesterday to `days` ahead that lacks a winner pick or a goal pick, with the reason."""
-    today = datetime.now(timezone.utc).date()
-    low, high = (today - timedelta(days=1)).isoformat(), (today + timedelta(days=days)).isoformat()
-    sports_path, goals_path = PROJECT / 'data/sports/predictions.sqlite3', PROJECT / 'data/goals/predictions.sqlite3'
-    if not sports_path.exists() or not goals_path.exists():
-        return {'checked': 0, 'missing': []}
-    with _read_only(sports_path) as db:
-        fixtures = db.execute('SELECT sport, competition, game_id, game_date, fixture, capture_error FROM fixtures '
-                              'WHERE game_date BETWEEN ? AND ?', (low, high)).fetchall()
-        winners = {row for row in db.execute('SELECT sport, competition, game_id FROM picks WHERE game_date BETWEEN ? AND ?',
-                                             (low, high))}
-    with _read_only(goals_path) as db:
-        goals = {row for row in db.execute('SELECT sport, competition, game_id FROM score_picks')}
-    missing = []
-    for sport, competition, game_id, day, fixture, error in fixtures:
-        key = (sport, competition, game_id)
-        if key in winners and key in goals:
-            continue
-        fixture = json.loads(fixture)
-        missing.append({'sport': sport, 'competition': competition, 'date': day, 'start': fixture.get('start_time_utc'),
-                        'match': f"{fixture.get('home_name') or fixture.get('home')} v {fixture.get('away_name') or fixture.get('away')}",
-                        'winner_pick': key in winners, 'goal_pick': key in goals, 'reason': (error or '')[:160]})
-    return {'checked': len(fixtures), 'missing': missing}
 
 
 def summary(server):
@@ -133,4 +102,4 @@ def summary(server):
     except Exception as error:  # the summary must still load when one part fails
         winner = {'error': str(error)}
     return {'checked_at': datetime.now(timezone.utc).isoformat(), 'service': server.operational_status(),
-            'coverage': coverage(), 'missing_picks': missing_picks(), 'nhl_capture_audit': audit, 'nhl_winner': winner, 'users': len(list_users())}
+            'coverage': coverage(), 'nhl_capture_audit': audit, 'nhl_winner': winner, 'users': len(list_users())}

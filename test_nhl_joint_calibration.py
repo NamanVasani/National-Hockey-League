@@ -7,7 +7,7 @@ from sklearn.dummy import DummyRegressor
 
 from goal_performance import nhl_joint_probabilities
 from nhl_joint_calibration import JointCalibration, evaluate
-from test_sports import match
+from nhl_test_fixtures import match
 
 
 class JointCalibrationChecks(TestCase):
