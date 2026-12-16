@@ -21,6 +21,7 @@ from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_
 import joblib
 from sklearn.base import clone
 from model_selection import select_models
+from nhl_context_features import CONTEXT_COLUMNS, uses_context
 
 from update_data import current_season, fetch_schedule, regular_season_rows
 
@@ -342,6 +343,12 @@ def model_inputs(data):
         + ['diff_season_win_pct', 'diff_save_pct', 'diff_even_save_pct',
            'diff_days_rest', 'diff_elo']
     )
+    if uses_context(data.attrs.get('feature_version')):
+        # Context inputs (rest/travel, goalie quality, margin Elo, shot share, standings): nhl_context_features.py.
+        missing = [column for column in CONTEXT_COLUMNS if column not in data]
+        if missing:
+            raise ValueError('Context inputs are missing; build them with nhl_context_features.add_context.')
+        feat_cols = feat_cols + CONTEXT_COLUMNS
     if not np.isfinite(data[feat_cols].to_numpy(dtype=float)).all():
         raise ValueError('Training features must be finite; repair the source statistics first.')
     return data, feat_cols
@@ -419,7 +426,14 @@ def recent_quality(data, candidate, incumbent, games=RECENT_CHECK_GAMES):
             'measurements': measurements, 'log_loss_tolerance': RECENT_LOG_LOSS_TOLERANCE}
 
 
-def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *, incumbent=None):
+def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *, incumbent=None, template=None):
+    """Tune on the second-latest season, test once on the latest, refit on everything and save the bundle.
+
+    `template` (optional, with no incumbent) fixes the estimator recipe instead of choosing among
+    model_selection's candidates; used once by adopt_context_win_model.py for the walk-forward-tested recipe.
+    """
+    if template is not None and incumbent is not None:
+        raise ValueError('Choose either a fixed template or an incumbent, not both.')
     data, feat_cols = model_inputs(data)
     if incumbent is not None and (incumbent['feat_cols'] != feat_cols or incumbent.get('scaler') is not None
             or incumbent.get('feature_version') != data.attrs.get('feature_version', FEATURE_VERSION)):
@@ -446,8 +460,17 @@ def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *
           f'Validation: {len(X_validation)} games ({validation_season}) | '
           f'Test: {len(X_test)} games ({test_season})')
 
-    selected, comparison = select_models(X_train, y_train, X_validation, y_validation, X_test, y_test,
-                                         incumbent=incumbent['model'] if incumbent else None)
+    if template is None:
+        selected, comparison = select_models(X_train, y_train, X_validation, y_validation, X_test, y_test,
+                                             incumbent=incumbent['model'] if incumbent else None)
+    else:
+        selected = template
+        fitted = clone(template).fit(X_train, y_train)
+        rows = {part: score_probabilities('fixed template', y, predict_probabilities(fitted, None, X))
+                for part, X, y in (('training', X_train, y_train), ('validation', X_validation, y_validation))}
+        comparison = {'selected_members': [template_name(template)], 'selection': 'fixed walk-forward-tested template',
+                      'selected_validation_log_loss': rows['validation']['log_loss'],
+                      'individual_models': [{'model': template_name(template), **rows}], 'test_used_for_selection': False}
     model_name = (incumbent['model_name'] if comparison['selected_members'] == ['incumbent'] else
                   ' + '.join(comparison['selected_members']))
     if comparison['selected_members'] == ['incumbent']:
@@ -503,8 +526,14 @@ def train_and_evaluate(data, model_out=PROJECT_DIR / 'nhl_model_final.joblib', *
 # =========================================================
 # STEP 6: PREDICT A MATCHUP (uses each team's most recent known form)
 # =========================================================
+def template_name(template):
+    """Readable name of a fixed template, e.g. 'logistic_C0.03' for a scaled logistic regression."""
+    last = template.steps[-1][1] if hasattr(template, 'steps') else template
+    return f'logistic_C{last.C:g}' if hasattr(last, 'C') else type(last).__name__
+
+
 def predict_matchup(home_abbr, away_abbr, model, scaler, feat_cols, teams_stats, starters,
-                    team_info, game_date, verbose=True):
+                    team_info, game_date, verbose=True, context=None):
     game_date = pd.Timestamp(game_date)
     game_date = game_date.tz_localize('UTC') if game_date.tzinfo is None else game_date.tz_convert('UTC')
     # Apply the same information cutoff used for historical training, including CLI calls.
@@ -575,6 +604,8 @@ def predict_matchup(home_abbr, away_abbr, model, scaler, feat_cols, teams_stats,
     row['diff_even_save_pct'] = h_esv - a_esv
     row['diff_days_rest'] = hp['days_rest'] - ap['days_rest']
     row['diff_elo'] = hp['pregame_elo'] - ap['pregame_elo']
+    if context is not None:  # nhl_context_features.ServingContext for context-input bundles
+        row.update(context.row(home_id, away_id, game_date))
 
     X = pd.DataFrame([row])[feat_cols]
     model_input = scaler.transform(X) if scaler is not None else X

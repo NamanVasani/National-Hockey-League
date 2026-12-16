@@ -1,0 +1,2193 @@
+{
+ "protocol": "December 2026 NHL winner-accuracy study: why picks fail, and honest walk-forward tries to improve them.\n\nProtocol (no leakage; asserted in code):\n  * Walk-forward over five held-out seasons, 2021-22 .. 2025-26. For held-out season S every model is fitted\n    only on regular-season games of seasons before S, then scored once on S.\n  * Anything tuned (logistic C, boosting settings, calibrators, ensemble choice) is chosen on season S-1 with a\n    model fitted on seasons before S-1 (\"inner validation\"). Season S never chooses anything.\n  * Every input for a game uses only games that finished before it (production features + the\n    research/win_feature_families.py families, which shift every team series by one game).\n  * The current season 2026-27 to date is reported separately as an extra unseen check (models fit on <= 2025-26).\n  * Production = the live estimator (clone of the active bundle's model) refit the same way on the same inputs.\n  * Adoption rule, fixed before looking at held-out results: a candidate replaces production only if, pooled over\n    the five held-out seasons, it has HIGHER accuracy AND LOWER log loss, AND it is not worse on accuracy in a\n    majority (>= 3 of 5) of the seasons. It must also be usable live (no \"actual starter\" oracle).",
+ "held_out_seasons": [
+  20212022,
+  20222023,
+  20232024,
+  20242025,
+  20252026
+ ],
+ "current_season": 20262027,
+ "live_model": "logistic_C0.01 + logistic_C0.1 + logistic_C1.0 + histogram_leaves15",
+ "data_through": "2026-12-15",
+ "games_by_season": {
+  "20212022": 1309,
+  "20222023": 1312,
+  "20232024": 1312,
+  "20242025": 1309,
+  "20252026": 1309,
+  "20262027": 546
+ },
+ "candidates": {
+  "production": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5956,
+    "log_loss": 0.6653,
+    "brier": 0.2365,
+    "calibration_error": 0.007,
+    "auc": 0.6267,
+    "confident_60": {
+     "games": 2711,
+     "coverage": 0.4138,
+     "accuracy": 0.657
+    },
+    "confident_65": {
+     "games": 1297,
+     "coverage": 0.198,
+     "accuracy": 0.7024
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6371,
+    "20222023": 0.5922,
+    "20232024": 0.6029,
+    "20242025": 0.5959,
+    "20252026": 0.55
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5952,
+    "log_loss": 0.6595,
+    "brier": 0.2337,
+    "calibration_error": 0.0362,
+    "auc": 0.6551,
+    "confident_60": {
+     "games": 185,
+     "coverage": 0.3388,
+     "accuracy": 0.6811
+    },
+    "confident_65": {
+     "games": 87,
+     "coverage": 0.1593,
+     "accuracy": 0.7471
+    }
+   },
+   "vs_production": null,
+   "usable_live": true,
+   "inputs": 16,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "adopt": false
+  },
+  "prod + rest & travel": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.594,
+    "log_loss": 0.6646,
+    "brier": 0.2362,
+    "calibration_error": 0.0049,
+    "auc": 0.6277,
+    "confident_60": {
+     "games": 2795,
+     "coverage": 0.4267,
+     "accuracy": 0.659
+    },
+    "confident_65": {
+     "games": 1365,
+     "coverage": 0.2084,
+     "accuracy": 0.7026
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6425,
+    "20222023": 0.6014,
+    "20232024": 0.6067,
+    "20242025": 0.5867,
+    "20252026": 0.5325
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5934,
+    "log_loss": 0.657,
+    "brier": 0.2325,
+    "calibration_error": 0.0371,
+    "auc": 0.658,
+    "confident_60": {
+     "games": 184,
+     "coverage": 0.337,
+     "accuracy": 0.7011
+    },
+    "confident_65": {
+     "games": 91,
+     "coverage": 0.1667,
+     "accuracy": 0.7473
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0017,
+    "accuracy_diff_ci95": [
+     -0.0072,
+     0.0038
+    ],
+    "log_loss_diff": -0.0007,
+    "log_loss_diff_ci95": [
+     -0.0019,
+     0.0005
+    ]
+   },
+   "usable_live": true,
+   "inputs": 22,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": false
+  },
+  "prod + goalie quality (last starter GSAx, team save %)": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5995,
+    "log_loss": 0.6655,
+    "brier": 0.2365,
+    "calibration_error": 0.0111,
+    "auc": 0.6269,
+    "confident_60": {
+     "games": 2694,
+     "coverage": 0.4112,
+     "accuracy": 0.6559
+    },
+    "confident_65": {
+     "games": 1349,
+     "coverage": 0.2059,
+     "accuracy": 0.7035
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6341,
+    "20222023": 0.6082,
+    "20232024": 0.612,
+    "20242025": 0.5943,
+    "20252026": 0.5485
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6081,
+    "log_loss": 0.6606,
+    "brier": 0.2342,
+    "calibration_error": 0.0387,
+    "auc": 0.6499,
+    "confident_60": {
+     "games": 184,
+     "coverage": 0.337,
+     "accuracy": 0.6902
+    },
+    "confident_65": {
+     "games": 86,
+     "coverage": 0.1575,
+     "accuracy": 0.7558
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0038,
+    "accuracy_diff_ci95": [
+     -0.0014,
+     0.0089
+    ],
+    "log_loss_diff": 0.0001,
+    "log_loss_diff_ci95": [
+     -0.0007,
+     0.0009
+    ]
+   },
+   "usable_live": true,
+   "inputs": 18,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 2,
+   "adopt": false
+  },
+  "prod + margin Elo": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5932,
+    "log_loss": 0.6641,
+    "brier": 0.2359,
+    "calibration_error": 0.0114,
+    "auc": 0.6291,
+    "confident_60": {
+     "games": 2820,
+     "coverage": 0.4305,
+     "accuracy": 0.661
+    },
+    "confident_65": {
+     "games": 1441,
+     "coverage": 0.22,
+     "accuracy": 0.6995
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6364,
+    "20222023": 0.6067,
+    "20232024": 0.6105,
+    "20242025": 0.5798,
+    "20252026": 0.5325
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5952,
+    "log_loss": 0.6593,
+    "brier": 0.2336,
+    "calibration_error": 0.0475,
+    "auc": 0.6564,
+    "confident_60": {
+     "games": 189,
+     "coverage": 0.3462,
+     "accuracy": 0.6984
+    },
+    "confident_65": {
+     "games": 87,
+     "coverage": 0.1593,
+     "accuracy": 0.7241
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0024,
+    "accuracy_diff_ci95": [
+     -0.0086,
+     0.0035
+    ],
+    "log_loss_diff": -0.0013,
+    "log_loss_diff_ci95": [
+     -0.0025,
+     -0.0
+    ]
+   },
+   "usable_live": true,
+   "inputs": 17,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 2,
+   "adopt": false
+  },
+  "prod + recent shot share": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5955,
+    "log_loss": 0.6633,
+    "brier": 0.2355,
+    "calibration_error": 0.0101,
+    "auc": 0.631,
+    "confident_60": {
+     "games": 2863,
+     "coverage": 0.437,
+     "accuracy": 0.6636
+    },
+    "confident_65": {
+     "games": 1531,
+     "coverage": 0.2337,
+     "accuracy": 0.7015
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6318,
+    "20222023": 0.6082,
+    "20232024": 0.6075,
+    "20242025": 0.5814,
+    "20252026": 0.5485
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5952,
+    "log_loss": 0.6581,
+    "brier": 0.2331,
+    "calibration_error": 0.033,
+    "auc": 0.6522,
+    "confident_60": {
+     "games": 211,
+     "coverage": 0.3864,
+     "accuracy": 0.6872
+    },
+    "confident_65": {
+     "games": 105,
+     "coverage": 0.1923,
+     "accuracy": 0.7333
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0002,
+    "accuracy_diff_ci95": [
+     -0.0075,
+     0.0067
+    ],
+    "log_loss_diff": -0.002,
+    "log_loss_diff_ci95": [
+     -0.0036,
+     -0.0005
+    ]
+   },
+   "usable_live": true,
+   "inputs": 18,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 2,
+   "adopt": false
+  },
+  "prod + standings": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5943,
+    "log_loss": 0.6647,
+    "brier": 0.2362,
+    "calibration_error": 0.0066,
+    "auc": 0.6283,
+    "confident_60": {
+     "games": 2722,
+     "coverage": 0.4155,
+     "accuracy": 0.6613
+    },
+    "confident_65": {
+     "games": 1337,
+     "coverage": 0.2041,
+     "accuracy": 0.7031
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6333,
+    "20222023": 0.6029,
+    "20232024": 0.6067,
+    "20242025": 0.5867,
+    "20252026": 0.5416
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6044,
+    "log_loss": 0.6573,
+    "brier": 0.2326,
+    "calibration_error": 0.0357,
+    "auc": 0.66,
+    "confident_60": {
+     "games": 195,
+     "coverage": 0.3571,
+     "accuracy": 0.6769
+    },
+    "confident_65": {
+     "games": 103,
+     "coverage": 0.1886,
+     "accuracy": 0.7379
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0014,
+    "accuracy_diff_ci95": [
+     -0.0061,
+     0.0032
+    ],
+    "log_loss_diff": -0.0006,
+    "log_loss_diff_ci95": [
+     -0.0013,
+     0.0001
+    ]
+   },
+   "usable_live": true,
+   "inputs": 18,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 2,
+   "adopt": false
+  },
+  "prod + all usable families": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.599,
+    "log_loss": 0.6615,
+    "brier": 0.2347,
+    "calibration_error": 0.009,
+    "auc": 0.635,
+    "confident_60": {
+     "games": 2938,
+     "coverage": 0.4485,
+     "accuracy": 0.662
+    },
+    "confident_65": {
+     "games": 1699,
+     "coverage": 0.2593,
+     "accuracy": 0.701
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6471,
+    "20222023": 0.609,
+    "20232024": 0.6059,
+    "20242025": 0.5875,
+    "20252026": 0.5455
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6117,
+    "log_loss": 0.6562,
+    "brier": 0.2322,
+    "calibration_error": 0.035,
+    "auc": 0.6567,
+    "confident_60": {
+     "games": 202,
+     "coverage": 0.37,
+     "accuracy": 0.6931
+    },
+    "confident_65": {
+     "games": 107,
+     "coverage": 0.196,
+     "accuracy": 0.757
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0034,
+    "accuracy_diff_ci95": [
+     -0.0041,
+     0.0111
+    ],
+    "log_loss_diff": -0.0039,
+    "log_loss_diff_ci95": [
+     -0.0061,
+     -0.0018
+    ]
+   },
+   "usable_live": true,
+   "inputs": 29,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": true
+  },
+  "logistic (tuned C), production inputs only": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5979,
+    "log_loss": 0.6651,
+    "brier": 0.2364,
+    "calibration_error": 0.0087,
+    "auc": 0.6273,
+    "confident_60": {
+     "games": 2728,
+     "coverage": 0.4164,
+     "accuracy": 0.6569
+    },
+    "confident_65": {
+     "games": 1388,
+     "coverage": 0.2119,
+     "accuracy": 0.7061
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6425,
+    "20222023": 0.6021,
+    "20232024": 0.6067,
+    "20242025": 0.5936,
+    "20252026": 0.5447
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5971,
+    "log_loss": 0.6624,
+    "brier": 0.2351,
+    "calibration_error": 0.0398,
+    "auc": 0.6508,
+    "confident_60": {
+     "games": 173,
+     "coverage": 0.3168,
+     "accuracy": 0.6821
+    },
+    "confident_65": {
+     "games": 77,
+     "coverage": 0.141,
+     "accuracy": 0.7273
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0023,
+    "accuracy_diff_ci95": [
+     -0.0024,
+     0.0072
+    ],
+    "log_loss_diff": -0.0002,
+    "log_loss_diff_ci95": [
+     -0.0009,
+     0.0005
+    ]
+   },
+   "usable_live": true,
+   "inputs": 16,
+   "settings": [
+    {
+     "season": 20212022,
+     "C": 1.0
+    },
+    {
+     "season": 20222023,
+     "C": 1.0
+    },
+    {
+     "season": 20232024,
+     "C": 1.0
+    },
+    {
+     "season": 20242025,
+     "C": 1.0
+    },
+    {
+     "season": 20252026,
+     "C": 1.0
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": true
+  },
+  "logistic (tuned C), all usable families": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.6024,
+    "log_loss": 0.6604,
+    "brier": 0.2342,
+    "calibration_error": 0.0096,
+    "auc": 0.6372,
+    "confident_60": {
+     "games": 2948,
+     "coverage": 0.45,
+     "accuracy": 0.6655
+    },
+    "confident_65": {
+     "games": 1712,
+     "coverage": 0.2613,
+     "accuracy": 0.7021
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6455,
+    "20222023": 0.6128,
+    "20232024": 0.6166,
+    "20242025": 0.5936,
+    "20252026": 0.5432
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6081,
+    "log_loss": 0.656,
+    "brier": 0.2321,
+    "calibration_error": 0.0413,
+    "auc": 0.6578,
+    "confident_60": {
+     "games": 208,
+     "coverage": 0.381,
+     "accuracy": 0.7019
+    },
+    "confident_65": {
+     "games": 111,
+     "coverage": 0.2033,
+     "accuracy": 0.7568
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0067,
+    "accuracy_diff_ci95": [
+     -0.0012,
+     0.0147
+    ],
+    "log_loss_diff": -0.005,
+    "log_loss_diff_ci95": [
+     -0.0072,
+     -0.0028
+    ]
+   },
+   "usable_live": true,
+   "inputs": 29,
+   "settings": [
+    {
+     "season": 20212022,
+     "C": 0.03
+    },
+    {
+     "season": 20222023,
+     "C": 0.01
+    },
+    {
+     "season": 20232024,
+     "C": 1.0
+    },
+    {
+     "season": 20242025,
+     "C": 1.0
+    },
+    {
+     "season": 20252026,
+     "C": 0.01
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": true
+  },
+  "boosting (tuned), all usable families": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5943,
+    "log_loss": 0.6652,
+    "brier": 0.2364,
+    "calibration_error": 0.0074,
+    "auc": 0.6277,
+    "confident_60": {
+     "games": 2561,
+     "coverage": 0.3909,
+     "accuracy": 0.6638
+    },
+    "confident_65": {
+     "games": 1233,
+     "coverage": 0.1882,
+     "accuracy": 0.6951
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.644,
+    "20222023": 0.6021,
+    "20232024": 0.6029,
+    "20242025": 0.5829,
+    "20252026": 0.5393
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5879,
+    "log_loss": 0.6576,
+    "brier": 0.2329,
+    "calibration_error": 0.0514,
+    "auc": 0.6535,
+    "confident_60": {
+     "games": 201,
+     "coverage": 0.3681,
+     "accuracy": 0.7264
+    },
+    "confident_65": {
+     "games": 88,
+     "coverage": 0.1612,
+     "accuracy": 0.7727
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0014,
+    "accuracy_diff_ci95": [
+     -0.0093,
+     0.007
+    ],
+    "log_loss_diff": -0.0002,
+    "log_loss_diff_ci95": [
+     -0.0023,
+     0.0019
+    ]
+   },
+   "usable_live": true,
+   "inputs": 29,
+   "settings": [
+    {
+     "season": 20212022,
+     "leaves_lr_iters": [
+      7,
+      0.03,
+      200
+     ]
+    },
+    {
+     "season": 20222023,
+     "leaves_lr_iters": [
+      7,
+      0.03,
+      200
+     ]
+    },
+    {
+     "season": 20232024,
+     "leaves_lr_iters": [
+      7,
+      0.03,
+      200
+     ]
+    },
+    {
+     "season": 20242025,
+     "leaves_lr_iters": [
+      31,
+      0.03,
+      300
+     ]
+    },
+    {
+     "season": 20252026,
+     "leaves_lr_iters": [
+      7,
+      0.03,
+      200
+     ]
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": false
+  },
+  "production + Platt calibration": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5985,
+    "log_loss": 0.6658,
+    "brier": 0.2366,
+    "calibration_error": 0.0146,
+    "auc": 0.6268,
+    "confident_60": {
+     "games": 3158,
+     "coverage": 0.4821,
+     "accuracy": 0.6482
+    },
+    "confident_65": {
+     "games": 1823,
+     "coverage": 0.2783,
+     "accuracy": 0.6835
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6402,
+    "20222023": 0.6029,
+    "20232024": 0.6113,
+    "20242025": 0.5966,
+    "20252026": 0.5416
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6007,
+    "log_loss": 0.667,
+    "brier": 0.2371,
+    "calibration_error": 0.0502,
+    "auc": 0.6551,
+    "confident_60": {
+     "games": 65,
+     "coverage": 0.119,
+     "accuracy": 0.7692
+    },
+    "confident_65": {
+     "games": 12,
+     "coverage": 0.022,
+     "accuracy": 0.9167
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0029,
+    "accuracy_diff_ci95": [
+     -0.0031,
+     0.0087
+    ],
+    "log_loss_diff": 0.0005,
+    "log_loss_diff_ci95": [
+     -0.001,
+     0.0021
+    ]
+   },
+   "usable_live": true,
+   "inputs": 16,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 4,
+   "adopt": false
+  },
+  "production + isotonic calibration": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5966,
+    "log_loss": 0.6725,
+    "brier": 0.2383,
+    "calibration_error": 0.0267,
+    "auc": 0.6235,
+    "confident_60": {
+     "games": 3707,
+     "coverage": 0.5659,
+     "accuracy": 0.642
+    },
+    "confident_65": {
+     "games": 1577,
+     "coverage": 0.2407,
+     "accuracy": 0.681
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6387,
+    "20222023": 0.6113,
+    "20232024": 0.6021,
+    "20242025": 0.5806,
+    "20252026": 0.55
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5952,
+    "log_loss": 0.6595,
+    "brier": 0.2341,
+    "calibration_error": 0.0291,
+    "auc": 0.6389,
+    "confident_60": {
+     "games": 130,
+     "coverage": 0.2381,
+     "accuracy": 0.7231
+    },
+    "confident_65": {
+     "games": 24,
+     "coverage": 0.044,
+     "accuracy": 0.9167
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0009,
+    "accuracy_diff_ci95": [
+     -0.007,
+     0.0084
+    ],
+    "log_loss_diff": 0.0072,
+    "log_loss_diff_ci95": [
+     0.0034,
+     0.0112
+    ]
+   },
+   "usable_live": true,
+   "inputs": 16,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": false
+  },
+  "ensemble: production + tuned logistic (all families)": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.6017,
+    "log_loss": 0.6618,
+    "brier": 0.2348,
+    "calibration_error": 0.0098,
+    "auc": 0.6347,
+    "confident_60": {
+     "games": 2769,
+     "coverage": 0.4227,
+     "accuracy": 0.6652
+    },
+    "confident_65": {
+     "games": 1462,
+     "coverage": 0.2232,
+     "accuracy": 0.7031
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.644,
+    "20222023": 0.6082,
+    "20232024": 0.6189,
+    "20242025": 0.5905,
+    "20252026": 0.547
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5989,
+    "log_loss": 0.6567,
+    "brier": 0.2324,
+    "calibration_error": 0.0385,
+    "auc": 0.6588,
+    "confident_60": {
+     "games": 192,
+     "coverage": 0.3516,
+     "accuracy": 0.6979
+    },
+    "confident_65": {
+     "games": 90,
+     "coverage": 0.1648,
+     "accuracy": 0.7556
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": 0.0061,
+    "accuracy_diff_ci95": [
+     0.0003,
+     0.0122
+    ],
+    "log_loss_diff": -0.0036,
+    "log_loss_diff_ci95": [
+     -0.0047,
+     -0.0025
+    ]
+   },
+   "usable_live": true,
+   "inputs": 29,
+   "settings": [
+    {
+     "season": 20212022,
+     "C": 0.03
+    },
+    {
+     "season": 20222023,
+     "C": 0.01
+    },
+    {
+     "season": 20232024,
+     "C": 1.0
+    },
+    {
+     "season": 20242025,
+     "C": 1.0
+    },
+    {
+     "season": 20252026,
+     "C": 0.01
+    }
+   ],
+   "seasons_not_worse": 3,
+   "adopt": true
+  },
+  "margin Elo only (logistic: home ice + margin Elo)": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5898,
+    "log_loss": 0.6661,
+    "brier": 0.2369,
+    "calibration_error": 0.0069,
+    "auc": 0.6239,
+    "confident_60": {
+     "games": 2588,
+     "coverage": 0.3951,
+     "accuracy": 0.6634
+    },
+    "confident_65": {
+     "games": 1325,
+     "coverage": 0.2023,
+     "accuracy": 0.6921
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6303,
+    "20222023": 0.5922,
+    "20232024": 0.5991,
+    "20242025": 0.5951,
+    "20252026": 0.5325
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5842,
+    "log_loss": 0.6693,
+    "brier": 0.2383,
+    "calibration_error": 0.0293,
+    "auc": 0.627,
+    "confident_60": {
+     "games": 170,
+     "coverage": 0.3114,
+     "accuracy": 0.6588
+    },
+    "confident_65": {
+     "games": 68,
+     "coverage": 0.1245,
+     "accuracy": 0.7206
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0058,
+    "accuracy_diff_ci95": [
+     -0.0139,
+     0.0023
+    ],
+    "log_loss_diff": 0.0008,
+    "log_loss_diff_ci95": [
+     -0.0012,
+     0.0028
+    ]
+   },
+   "usable_live": true,
+   "inputs": 1,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 1,
+   "adopt": false
+  },
+  "confirmed starting goalie (actual starter, upper bound)": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.592,
+    "log_loss": 0.6665,
+    "brier": 0.2371,
+    "calibration_error": 0.0064,
+    "auc": 0.6228,
+    "confident_60": {
+     "games": 2788,
+     "coverage": 0.4256,
+     "accuracy": 0.6564
+    },
+    "confident_65": {
+     "games": 1425,
+     "coverage": 0.2175,
+     "accuracy": 0.6954
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6387,
+    "20222023": 0.5945,
+    "20232024": 0.5991,
+    "20242025": 0.5936,
+    "20252026": 0.534
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.6044,
+    "log_loss": 0.6621,
+    "brier": 0.2349,
+    "calibration_error": 0.0259,
+    "auc": 0.6461,
+    "confident_60": {
+     "games": 190,
+     "coverage": 0.348,
+     "accuracy": 0.6789
+    },
+    "confident_65": {
+     "games": 89,
+     "coverage": 0.163,
+     "accuracy": 0.7303
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0037,
+    "accuracy_diff_ci95": [
+     -0.0111,
+     0.0035
+    ],
+    "log_loss_diff": 0.0012,
+    "log_loss_diff_ci95": [
+     -0.0004,
+     0.0028
+    ]
+   },
+   "usable_live": false,
+   "inputs": 21,
+   "settings": [
+    {
+     "season": 20212022
+    },
+    {
+     "season": 20222023
+    },
+    {
+     "season": 20232024
+    },
+    {
+     "season": 20242025
+    },
+    {
+     "season": 20252026
+    }
+   ],
+   "seasons_not_worse": 2,
+   "adopt": false
+  },
+  "always pick the home team": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5372,
+    "log_loss": 0.6905,
+    "brier": 0.2487,
+    "calibration_error": 0.0048,
+    "auc": 0.4918,
+    "confident_60": {
+     "games": 0,
+     "coverage": 0.0,
+     "accuracy": null
+    },
+    "confident_65": {
+     "games": 0,
+     "coverage": 0.0,
+     "accuracy": null
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.5363,
+    "20222023": 0.5236,
+    "20232024": 0.5412,
+    "20242025": 0.563,
+    "20252026": 0.5218
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5165,
+    "log_loss": 0.6938,
+    "brier": 0.2503,
+    "calibration_error": 0.0246,
+    "auc": 0.5,
+    "confident_60": {
+     "games": 0,
+     "coverage": 0.0,
+     "accuracy": null
+    },
+    "confident_65": {
+     "games": 0,
+     "coverage": 0.0,
+     "accuracy": null
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.0585,
+    "accuracy_diff_ci95": [
+     -0.0731,
+     -0.0444
+    ],
+    "log_loss_diff": 0.0251,
+    "log_loss_diff_ci95": [
+     0.0203,
+     0.0301
+    ]
+   },
+   "usable_live": true,
+   "inputs": 0,
+   "settings": [],
+   "seasons_not_worse": 0,
+   "adopt": false
+  },
+  "pregame Elo formula (no model)": {
+   "held_out": {
+    "games": 6551,
+    "accuracy": 0.5866,
+    "log_loss": 0.6733,
+    "brier": 0.2399,
+    "calibration_error": 0.0401,
+    "auc": 0.6187,
+    "confident_60": {
+     "games": 3568,
+     "coverage": 0.5446,
+     "accuracy": 0.639
+    },
+    "confident_65": {
+     "games": 2409,
+     "coverage": 0.3677,
+     "accuracy": 0.6663
+    }
+   },
+   "per_season_accuracy": {
+    "20212022": 0.6257,
+    "20222023": 0.593,
+    "20232024": 0.5998,
+    "20242025": 0.5875,
+    "20252026": 0.5271
+   },
+   "current_season": {
+    "games": 546,
+    "accuracy": 0.5879,
+    "log_loss": 0.6741,
+    "brier": 0.2406,
+    "calibration_error": 0.0334,
+    "auc": 0.6145,
+    "confident_60": {
+     "games": 271,
+     "coverage": 0.4963,
+     "accuracy": 0.6347
+    },
+    "confident_65": {
+     "games": 170,
+     "coverage": 0.3114,
+     "accuracy": 0.6765
+    }
+   },
+   "vs_production": {
+    "accuracy_diff": -0.009,
+    "accuracy_diff_ci95": [
+     -0.0174,
+     -0.0009
+    ],
+    "log_loss_diff": 0.008,
+    "log_loss_diff_ci95": [
+     0.0047,
+     0.0113
+    ]
+   },
+   "usable_live": true,
+   "inputs": 0,
+   "settings": [],
+   "seasons_not_worse": 1,
+   "adopt": false
+  }
+ },
+ "adopted": "logistic (tuned C), all usable families",
+ "diagnosis_held_out": {
+  "confidence band": [
+   {
+    "group": "50-55%",
+    "games": 2080,
+    "share": 0.3175,
+    "accuracy": 0.526,
+    "ci95": [
+     0.5045,
+     0.5474
+    ],
+    "mean_confidence": 0.5243
+   },
+   {
+    "group": "55-60%",
+    "games": 1760,
+    "share": 0.2687,
+    "accuracy": 0.5835,
+    "ci95": [
+     0.5603,
+     0.6063
+    ],
+    "mean_confidence": 0.5741
+   },
+   {
+    "group": "60-65%",
+    "games": 1414,
+    "share": 0.2158,
+    "accuracy": 0.6153,
+    "ci95": [
+     0.5896,
+     0.6403
+    ],
+    "mean_confidence": 0.6233
+   },
+   {
+    "group": "65-70%",
+    "games": 745,
+    "share": 0.1137,
+    "accuracy": 0.6738,
+    "ci95": [
+     0.6393,
+     0.7065
+    ],
+    "mean_confidence": 0.6724
+   },
+   {
+    "group": "70%+",
+    "games": 552,
+    "share": 0.0843,
+    "accuracy": 0.7409,
+    "ci95": [
+     0.7028,
+     0.7757
+    ],
+    "mean_confidence": 0.7355
+   }
+  ],
+  "picked side": [
+   {
+    "group": "picked away team",
+    "games": 2327,
+    "share": 0.3552,
+    "accuracy": 0.5823,
+    "ci95": [
+     0.5621,
+     0.6022
+    ],
+    "mean_confidence": 0.5729
+   },
+   {
+    "group": "picked home team",
+    "games": 4224,
+    "share": 0.6448,
+    "accuracy": 0.603,
+    "ci95": [
+     0.5881,
+     0.6176
+    ],
+    "mean_confidence": 0.6051
+   }
+  ],
+  "rest": [
+   {
+    "group": "both on back-to-back",
+    "games": 309,
+    "share": 0.0472,
+    "accuracy": 0.6019,
+    "ci95": [
+     0.5464,
+     0.6549
+    ],
+    "mean_confidence": 0.5923
+   },
+   {
+    "group": "neither on back-to-back",
+    "games": 4829,
+    "share": 0.7371,
+    "accuracy": 0.5871,
+    "ci95": [
+     0.5731,
+     0.6009
+    ],
+    "mean_confidence": 0.593
+   },
+   {
+    "group": "opponent on back-to-back",
+    "games": 870,
+    "share": 0.1328,
+    "accuracy": 0.6759,
+    "ci95": [
+     0.644,
+     0.7061
+    ],
+    "mean_confidence": 0.6048
+   },
+   {
+    "group": "picked team on back-to-back",
+    "games": 543,
+    "share": 0.0829,
+    "accuracy": 0.5396,
+    "ci95": [
+     0.4975,
+     0.5811
+    ],
+    "mean_confidence": 0.5828
+   }
+  ],
+  "starting goalie": [
+   {
+    "group": "opponent started a backup-type goalie",
+    "games": 1465,
+    "share": 0.2236,
+    "accuracy": 0.6048,
+    "ci95": [
+     0.5795,
+     0.6295
+    ],
+    "mean_confidence": 0.5984
+   },
+   {
+    "group": "picked team started a backup-type goalie",
+    "games": 1226,
+    "share": 0.1871,
+    "accuracy": 0.575,
+    "ci95": [
+     0.5472,
+     0.6024
+    ],
+    "mean_confidence": 0.5899
+   },
+   {
+    "group": "similar regular starters",
+    "games": 3860,
+    "share": 0.5892,
+    "accuracy": 0.5987,
+    "ci95": [
+     0.5832,
+     0.6141
+    ],
+    "mean_confidence": 0.5931
+   }
+  ],
+  "team strength gap": [
+   {
+    "group": "tiny (<0.05 pts%)",
+    "games": 1496,
+    "share": 0.2284,
+    "accuracy": 0.5475,
+    "ci95": [
+     0.5221,
+     0.5725
+    ],
+    "mean_confidence": 0.561
+   },
+   {
+    "group": "small (0.05-0.10)",
+    "games": 1301,
+    "share": 0.1986,
+    "accuracy": 0.5703,
+    "ci95": [
+     0.5433,
+     0.597
+    ],
+    "mean_confidence": 0.5673
+   },
+   {
+    "group": "medium (0.10-0.20)",
+    "games": 1976,
+    "share": 0.3016,
+    "accuracy": 0.6129,
+    "ci95": [
+     0.5912,
+     0.6341
+    ],
+    "mean_confidence": 0.5948
+   },
+   {
+    "group": "large (>0.20)",
+    "games": 1778,
+    "share": 0.2714,
+    "accuracy": 0.6355,
+    "ci95": [
+     0.6129,
+     0.6576
+    ],
+    "mean_confidence": 0.6392
+   }
+  ],
+  "season stage": [
+   {
+    "group": "first 10 games",
+    "games": 845,
+    "share": 0.129,
+    "accuracy": 0.5882,
+    "ci95": [
+     0.5547,
+     0.6209
+    ],
+    "mean_confidence": 0.5983
+   },
+   {
+    "group": "games 10-29",
+    "games": 1615,
+    "share": 0.2465,
+    "accuracy": 0.5734,
+    "ci95": [
+     0.5491,
+     0.5973
+    ],
+    "mean_confidence": 0.5928
+   },
+   {
+    "group": "game 30 onward",
+    "games": 4091,
+    "share": 0.6245,
+    "accuracy": 0.606,
+    "ci95": [
+     0.5909,
+     0.6208
+    ],
+    "mean_confidence": 0.5931
+   }
+  ],
+  "how the game ended": [
+   {
+    "group": "not recorded in the feed",
+    "games": 6551,
+    "share": 1.0,
+    "accuracy": 0.5956,
+    "ci95": [
+     0.5837,
+     0.6075
+    ],
+    "mean_confidence": 0.5937
+   }
+  ],
+  "home_win_rate": 0.5372,
+  "picked_home_share": 0.6448
+ },
+ "diagnosis_current_season": {
+  "confidence band": [
+   {
+    "group": "50-55%",
+    "games": 199,
+    "share": 0.3645,
+    "accuracy": 0.4874,
+    "ci95": [
+     0.4189,
+     0.5565
+    ],
+    "mean_confidence": 0.5245
+   },
+   {
+    "group": "55-60%",
+    "games": 162,
+    "share": 0.2967,
+    "accuracy": 0.6296,
+    "ci95": [
+     0.5531,
+     0.7002
+    ],
+    "mean_confidence": 0.5745
+   },
+   {
+    "group": "60-65%",
+    "games": 98,
+    "share": 0.1795,
+    "accuracy": 0.6224,
+    "ci95": [
+     0.5236,
+     0.7121
+    ],
+    "mean_confidence": 0.621
+   },
+   {
+    "group": "65-70%",
+    "games": 58,
+    "share": 0.1062,
+    "accuracy": 0.7241,
+    "ci95": [
+     0.598,
+     0.8225
+    ],
+    "mean_confidence": 0.6714
+   },
+   {
+    "group": "70%+",
+    "games": 29,
+    "share": 0.0531,
+    "accuracy": 0.7931,
+    "ci95": [
+     0.6161,
+     0.9015
+    ],
+    "mean_confidence": 0.7333
+   }
+  ],
+  "picked side": [
+   {
+    "group": "picked away team",
+    "games": 169,
+    "share": 0.3095,
+    "accuracy": 0.6272,
+    "ci95": [
+     0.5522,
+     0.6965
+    ],
+    "mean_confidence": 0.5667
+   },
+   {
+    "group": "picked home team",
+    "games": 377,
+    "share": 0.6905,
+    "accuracy": 0.5809,
+    "ci95": [
+     0.5305,
+     0.6296
+    ],
+    "mean_confidence": 0.5908
+   }
+  ],
+  "rest": [
+   {
+    "group": "both on back-to-back",
+    "games": 25,
+    "share": 0.0458,
+    "accuracy": 0.68,
+    "ci95": [
+     0.4841,
+     0.828
+    ],
+    "mean_confidence": 0.5539
+   },
+   {
+    "group": "neither on back-to-back",
+    "games": 429,
+    "share": 0.7857,
+    "accuracy": 0.5828,
+    "ci95": [
+     0.5356,
+     0.6285
+    ],
+    "mean_confidence": 0.5828
+   },
+   {
+    "group": "opponent on back-to-back",
+    "games": 60,
+    "share": 0.1099,
+    "accuracy": 0.7,
+    "ci95": [
+     0.5749,
+     0.801
+    ],
+    "mean_confidence": 0.6111
+   },
+   {
+    "group": "picked team on back-to-back",
+    "games": 32,
+    "share": 0.0586,
+    "accuracy": 0.5,
+    "ci95": [
+     0.3363,
+     0.6637
+    ],
+    "mean_confidence": 0.5615
+   }
+  ],
+  "starting goalie": [
+   {
+    "group": "opponent started a backup-type goalie",
+    "games": 126,
+    "share": 0.2308,
+    "accuracy": 0.5873,
+    "ci95": [
+     0.5,
+     0.6694
+    ],
+    "mean_confidence": 0.5971
+   },
+   {
+    "group": "picked team started a backup-type goalie",
+    "games": 90,
+    "share": 0.1648,
+    "accuracy": 0.5667,
+    "ci95": [
+     0.4636,
+     0.6642
+    ],
+    "mean_confidence": 0.58
+   },
+   {
+    "group": "similar regular starters",
+    "games": 330,
+    "share": 0.6044,
+    "accuracy": 0.6061,
+    "ci95": [
+     0.5524,
+     0.6573
+    ],
+    "mean_confidence": 0.579
+   }
+  ],
+  "team strength gap": [
+   {
+    "group": "tiny (<0.05 pts%)",
+    "games": 105,
+    "share": 0.1923,
+    "accuracy": 0.5143,
+    "ci95": [
+     0.4199,
+     0.6077
+    ],
+    "mean_confidence": 0.5591
+   },
+   {
+    "group": "small (0.05-0.10)",
+    "games": 97,
+    "share": 0.1777,
+    "accuracy": 0.6495,
+    "ci95": [
+     0.5505,
+     0.7371
+    ],
+    "mean_confidence": 0.5633
+   },
+   {
+    "group": "medium (0.10-0.20)",
+    "games": 149,
+    "share": 0.2729,
+    "accuracy": 0.5839,
+    "ci95": [
+     0.5036,
+     0.66
+    ],
+    "mean_confidence": 0.5768
+   },
+   {
+    "group": "large (>0.20)",
+    "games": 195,
+    "share": 0.3571,
+    "accuracy": 0.6205,
+    "ci95": [
+     0.5507,
+     0.6857
+    ],
+    "mean_confidence": 0.6114
+   }
+  ],
+  "season stage": [
+   {
+    "group": "first 10 games",
+    "games": 169,
+    "share": 0.3095,
+    "accuracy": 0.6154,
+    "ci95": [
+     0.5402,
+     0.6854
+    ],
+    "mean_confidence": 0.5832
+   },
+   {
+    "group": "games 10-29",
+    "games": 324,
+    "share": 0.5934,
+    "accuracy": 0.5833,
+    "ci95": [
+     0.529,
+     0.6357
+    ],
+    "mean_confidence": 0.5829
+   },
+   {
+    "group": "game 30 onward",
+    "games": 53,
+    "share": 0.0971,
+    "accuracy": 0.6038,
+    "ci95": [
+     0.4694,
+     0.7241
+    ],
+    "mean_confidence": 0.5864
+   }
+  ],
+  "how the game ended": [
+   {
+    "group": "regulation",
+    "games": 426,
+    "share": 0.7802,
+    "accuracy": 0.608,
+    "ci95": [
+     0.5609,
+     0.6532
+    ],
+    "mean_confidence": 0.5857
+   },
+   {
+    "group": "overtime",
+    "games": 77,
+    "share": 0.141,
+    "accuracy": 0.5974,
+    "ci95": [
+     0.4858,
+     0.6998
+    ],
+    "mean_confidence": 0.5832
+   },
+   {
+    "group": "shootout",
+    "games": 43,
+    "share": 0.0788,
+    "accuracy": 0.4651,
+    "ci95": [
+     0.3251,
+     0.6108
+    ],
+    "mean_confidence": 0.5604
+   }
+  ]
+ },
+ "live_picks": {
+  "settled_picks": 450,
+  "joined_with_features": 450,
+  "accuracy": 0.5978,
+  "joined_accuracy_check": 1.0,
+  "summary": {
+   "games": 450,
+   "accuracy": 0.5978,
+   "log_loss": 0.6546,
+   "brier": 0.2314,
+   "calibration_error": 0.036,
+   "auc": 0.6612,
+   "confident_60": {
+    "games": 157,
+    "coverage": 0.3489,
+    "accuracy": 0.7006
+   },
+   "confident_65": {
+    "games": 65,
+    "coverage": 0.1444,
+    "accuracy": 0.7846
+   }
+  },
+  "breakdown": {
+   "confidence band": [
+    {
+     "group": "50-55%",
+     "games": 158,
+     "share": 0.3511,
+     "accuracy": 0.4937,
+     "ci95": [
+      0.4168,
+      0.5708
+     ],
+     "mean_confidence": 0.5237
+    },
+    {
+     "group": "55-60%",
+     "games": 135,
+     "share": 0.3,
+     "accuracy": 0.6,
+     "ci95": [
+      0.5157,
+      0.6788
+     ],
+     "mean_confidence": 0.5742
+    },
+    {
+     "group": "60-65%",
+     "games": 92,
+     "share": 0.2044,
+     "accuracy": 0.6413,
+     "ci95": [
+      0.5395,
+      0.7318
+     ],
+     "mean_confidence": 0.6209
+    },
+    {
+     "group": "65-70%",
+     "games": 42,
+     "share": 0.0933,
+     "accuracy": 0.7619,
+     "ci95": [
+      0.6147,
+      0.8652
+     ],
+     "mean_confidence": 0.6774
+    },
+    {
+     "group": "70%+",
+     "games": 23,
+     "share": 0.0511,
+     "accuracy": 0.8261,
+     "ci95": [
+      0.6286,
+      0.9302
+     ],
+     "mean_confidence": 0.7343
+    }
+   ],
+   "picked side": [
+    {
+     "group": "picked away team",
+     "games": 139,
+     "share": 0.3089,
+     "accuracy": 0.6259,
+     "ci95": [
+      0.5431,
+      0.7019
+     ],
+     "mean_confidence": 0.565
+    },
+    {
+     "group": "picked home team",
+     "games": 311,
+     "share": 0.6911,
+     "accuracy": 0.5852,
+     "ci95": [
+      0.5297,
+      0.6386
+     ],
+     "mean_confidence": 0.5923
+    }
+   ],
+   "rest": [
+    {
+     "group": "both on back-to-back",
+     "games": 23,
+     "share": 0.0511,
+     "accuracy": 0.6957,
+     "ci95": [
+      0.4913,
+      0.844
+     ],
+     "mean_confidence": 0.5562
+    },
+    {
+     "group": "neither on back-to-back",
+     "games": 354,
+     "share": 0.7867,
+     "accuracy": 0.5904,
+     "ci95": [
+      0.5385,
+      0.6404
+     ],
+     "mean_confidence": 0.584
+    },
+    {
+     "group": "opponent on back-to-back",
+     "games": 48,
+     "share": 0.1067,
+     "accuracy": 0.6667,
+     "ci95": [
+      0.5254,
+      0.7832
+     ],
+     "mean_confidence": 0.602
+    },
+    {
+     "group": "picked team on back-to-back",
+     "games": 25,
+     "share": 0.0556,
+     "accuracy": 0.48,
+     "ci95": [
+      0.3003,
+      0.665
+     ],
+     "mean_confidence": 0.5721
+    }
+   ],
+   "starting goalie": [
+    {
+     "group": "opponent started a backup-type goalie",
+     "games": 97,
+     "share": 0.2156,
+     "accuracy": 0.5773,
+     "ci95": [
+      0.4779,
+      0.6708
+     ],
+     "mean_confidence": 0.5975
+    },
+    {
+     "group": "picked team started a backup-type goalie",
+     "games": 78,
+     "share": 0.1733,
+     "accuracy": 0.6026,
+     "ci95": [
+      0.4916,
+      0.7039
+     ],
+     "mean_confidence": 0.5809
+    },
+    {
+     "group": "similar regular starters",
+     "games": 275,
+     "share": 0.6111,
+     "accuracy": 0.6036,
+     "ci95": [
+      0.5448,
+      0.6596
+     ],
+     "mean_confidence": 0.5799
+    }
+   ],
+   "team strength gap": [
+    {
+     "group": "tiny (<0.05 pts%)",
+     "games": 84,
+     "share": 0.1867,
+     "accuracy": 0.4643,
+     "ci95": [
+      0.3615,
+      0.5702
+     ],
+     "mean_confidence": 0.5562
+    },
+    {
+     "group": "small (0.05-0.10)",
+     "games": 90,
+     "share": 0.2,
+     "accuracy": 0.6667,
+     "ci95": [
+      0.5642,
+      0.7555
+     ],
+     "mean_confidence": 0.5646
+    },
+    {
+     "group": "medium (0.10-0.20)",
+     "games": 121,
+     "share": 0.2689,
+     "accuracy": 0.6033,
+     "ci95": [
+      0.5143,
+      0.686
+     ],
+     "mean_confidence": 0.5738
+    },
+    {
+     "group": "large (>0.20)",
+     "games": 155,
+     "share": 0.3444,
+     "accuracy": 0.6258,
+     "ci95": [
+      0.5474,
+      0.6981
+     ],
+     "mean_confidence": 0.6178
+    }
+   ],
+   "season stage": [
+    {
+     "group": "first 10 games",
+     "games": 112,
+     "share": 0.2489,
+     "accuracy": 0.6518,
+     "ci95": [
+      0.5599,
+      0.7337
+     ],
+     "mean_confidence": 0.584
+    },
+    {
+     "group": "games 10-29",
+     "games": 285,
+     "share": 0.6333,
+     "accuracy": 0.5754,
+     "ci95": [
+      0.5174,
+      0.6314
+     ],
+     "mean_confidence": 0.5834
+    },
+    {
+     "group": "game 30 onward",
+     "games": 53,
+     "share": 0.1178,
+     "accuracy": 0.6038,
+     "ci95": [
+      0.4694,
+      0.7241
+     ],
+     "mean_confidence": 0.5857
+    }
+   ],
+   "how the game ended": [
+    {
+     "group": "regulation",
+     "games": 348,
+     "share": 0.7733,
+     "accuracy": 0.6236,
+     "ci95": [
+      0.5716,
+      0.6729
+     ],
+     "mean_confidence": 0.5861
+    },
+    {
+     "group": "overtime",
+     "games": 63,
+     "share": 0.14,
+     "accuracy": 0.5556,
+     "ci95": [
+      0.4332,
+      0.6715
+     ],
+     "mean_confidence": 0.5849
+    },
+    {
+     "group": "shootout",
+     "games": 39,
+     "share": 0.0867,
+     "accuracy": 0.4359,
+     "ci95": [
+      0.293,
+      0.5902
+     ],
+     "mean_confidence": 0.562
+    }
+   ]
+  }
+ },
+ "injuries": "Not measured: the project has no historical injury data (only today's ESPN injury list for the game centre), so injuries cannot be tested without leaking or guessing.",
+ "closing_odds": "Not compared: no free, licence-clear historical NHL closing-odds file is in the project and none was downloaded. Public research puts the bookmaker favourite at about 58-60%.",
+ "runtime_seconds": 35
+}

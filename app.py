@@ -32,6 +32,7 @@ import db_backend
 from sports import selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
+from nhl_context_features import ServingContext, add_context, base_version, uses_context
 
 from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
@@ -157,6 +158,26 @@ PAGE_ROUTES = {
 }
 
 
+def backtest_summary():
+    """Held-out ("tested on past games") results saved by the research scripts in docs/."""
+    out = {}
+    try:
+        goal = json.loads((PROJECT_DIR / 'docs/goal_model_backtest_2026_12.json').read_text(encoding='utf-8'))
+        out['goal'] = {key: goal.get(key) for key in ('held_out', 'this_season', 'examples', 'held_out_seasons')}
+    except (OSError, ValueError):
+        out['goal'] = None
+    try:
+        win = json.loads((PROJECT_DIR / 'docs/win_accuracy_2026_12.json').read_text(encoding='utf-8'))
+        chosen = win['candidates'][win['adopted']] if win.get('adopted') else win['candidates']['production']
+        out['win'] = {'model': chosen['held_out'], 'this_season': chosen.get('current_season'),
+                      'previous': win['candidates']['production']['held_out'],
+                      'home_win_rate': win.get('diagnosis_held_out', {}).get('home_win_rate'),
+                      'seasons': win.get('held_out_seasons')}
+    except (OSError, ValueError, KeyError):
+        out['win'] = None
+    return out
+
+
 def render_page(path, sport='nhl', competition=None):
     """Render one NHL page from web/index.html (IceEdge is NHL-only since 2026-12-16)."""
     selection(sport, competition)  # only the NHL is accepted
@@ -202,6 +223,8 @@ def render_page(path, sport='nhl', competition=None):
         html = html.replace('<span>Match day</span>', '<span>NHL game day · New York</span>')
     if fixed_goals:
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
+    if key in ('goal-prediction', 'performance'):
+        html = html.replace('</body>', '<script src="/backtest.js?v=1" defer></script></body>', 1)
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
 
@@ -323,9 +346,11 @@ class Predictor:
         self.data_dir, self.model_path = data_dir, model_path
         self.game_ids = set(game['game_id'].astype(int))
         self.game_count = len(self.game_ids)
-        self.teams = build_team_features(game, teams,
-            feature_version=bundle.get('feature_version', 'legacy_v1'))
+        version = bundle.get('feature_version', 'legacy_v1')
+        self.teams = build_team_features(game, teams, feature_version=base_version(version))
         self.goalies = build_goalie_features(game, goalies)
+        # Context inputs (rest/travel, goalie quality, margin Elo, shot share, standings) for bundles trained with them.
+        self.context = ServingContext(game, teams, goalies) if uses_context(version) else None
         self.team_info = team_info
         self.model = bundle['model']
         self.scaler = bundle['scaler']
@@ -438,7 +463,7 @@ class Predictor:
         result = predict_matchup(
             home, away, self.model, self.scaler, self.features, self.teams,
             self.goalies, self.team_info, pd.Timestamp(scheduled) + pd.Timedelta(hours=12),
-            verbose=False)
+            verbose=False, context=self.context)
         if result is None:
             raise ValueError('The selected matchup does not have enough history.')
         home_probability = float(result['home_win_probability'])
@@ -1326,6 +1351,9 @@ class LocalServer(ThreadingHTTPServer):
                 dataset = assemble_dataset(game, featured_teams, featured_goalies)
                 staging_model = staging / 'nhl_model_final.joblib'
                 incumbent = verified_model_bundle(old.model_path)[0]
+                if uses_context(incumbent.get('feature_version')):
+                    # Same context inputs as the current model (docs/WIN_MODEL_DIAGNOSIS_2026_12.md).
+                    dataset = add_context(dataset, game, teams, goalies)
                 train_and_evaluate(dataset, staging_model, incumbent=incumbent)
                 candidate = Predictor(staging, staging_model)
                 if candidate.game_count <= old.game_count:
@@ -1577,6 +1605,13 @@ class AppHandler(BaseHTTPRequestHandler):
                     'verification_available': auth.mail_settings(self._base_url()) is not None})
             elif parsed.path in ('/sports.css', '/sport-ui.js'):
                 self._asset(parsed.path[1:], 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8')
+            elif parsed.path == '/backtest.js':
+                self._asset('backtest.js', 'text/javascript; charset=utf-8')
+            elif parsed.path == '/api/backtest':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                self._json(200, backtest_summary())
             elif parsed.path == '/fixed-goals.js':
                 self._asset('fixed-goals.js', 'text/javascript; charset=utf-8')
             elif parsed.path == '/goal-app.js':
