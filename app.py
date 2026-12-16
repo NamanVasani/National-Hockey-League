@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import shlex
+import shutil
 import tempfile
 import threading
 import time
@@ -36,7 +37,7 @@ from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
                         refresh_completed_games as refresh_live_model)
 from NHL import (assemble_dataset, build_goalie_features, build_team_features, load_and_clean,
-                 predict_matchup, train_and_evaluate, promotion_quality)
+                 predict_matchup, train_and_evaluate, promotion_quality, recent_quality)
 from update_data import (current_season, fetch_schedule, fetch_scores, fetch_standings,
                          fetch_team_schedule, fetch_season_games, validate_season,
                          update, atomic_csv, atomic_json, PREGAME_STATES)
@@ -58,6 +59,53 @@ SESSION_COOKIE = 'ie_session'
 OAUTH_COOKIE = 'ie_oauth'
 FINAL_STATES = {'OFF', 'FINAL'}
 NHL_TIMEZONE = ZoneInfo('America/New_York')
+
+
+LEARNING_HISTORY = None  # default: PROJECT_DIR/data/operations/learning_history.jsonl (resolved at call time)
+KEEP_RELEASES = 14
+
+
+def record_learning(quality, learned, game_count, data_cutoff, path=None):
+    """Append one plain record per retraining attempt (kept or rejected) for the site to show."""
+    path = Path(path or LEARNING_HISTORY or PROJECT_DIR / 'data' / 'operations' / 'learning_history.jsonl')
+    recent = quality.get('recent') or {}
+    entry = {'at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'accepted': bool(quality['accepted']),
+             'new_games': len(learned), 'total_games': int(game_count), 'data_cutoff': data_cutoff,
+             'recent_games': recent.get('games'), 'recent_checked': bool(recent.get('checked')),
+             'recent_accuracy': (recent.get('measurements') or {}).get('candidate', {}).get('accuracy'),
+             'recent_current_accuracy': (recent.get('measurements') or {}).get('incumbent', {}).get('accuracy'),
+             'recent_always_home_accuracy': (recent.get('measurements') or {}).get('always_home', {}).get('accuracy'),
+             'last_season_accuracy': (quality.get('measurements') or {}).get('candidate', {}).get('accuracy')}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('a', encoding='utf-8') as handle:
+        handle.write(json.dumps(entry) + '\n')
+    return entry
+
+
+def learning_history(limit=30, path=None):
+    path = Path(path or LEARNING_HISTORY or PROJECT_DIR / 'data' / 'operations' / 'learning_history.jsonl')
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding='utf-8').splitlines()[-limit:]:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows[::-1]
+
+
+def prune_releases(parent, keep, limit=KEEP_RELEASES):
+    """Delete old model releases beyond the newest `limit`, never the active or previous one."""
+    keep = {Path(item).resolve() for item in keep}
+    releases = sorted((item for item in Path(parent).iterdir() if item.is_dir() and item.name[:8].isdigit()),
+                      key=lambda item: item.name, reverse=True)
+    removed = []
+    for item in releases[limit:]:
+        if item.resolve() not in keep:
+            shutil.rmtree(item, ignore_errors=True)
+            removed.append(item.name)
+    return removed
 
 
 def current_game_day(now=None):
@@ -1400,13 +1448,17 @@ class LocalServer(ThreadingHTTPServer):
                 candidate = Predictor(staging, staging_model)
                 if candidate.game_count <= old.game_count:
                     raise RuntimeError('Refreshed data did not add a completed game; keeping the current model.')
-                quality = promotion_quality(dataset, verified_model_bundle(staging_model)[0],
-                                            incumbent)
+                candidate_bundle = verified_model_bundle(staging_model)[0]
+                quality = promotion_quality(dataset, candidate_bundle, incumbent)
+                if quality['accepted']:
+                    quality['recent'] = recent_quality(dataset, candidate_bundle, incumbent)
+                    quality['accepted'] = bool(quality['recent']['accepted'])
                 atomic_json(quality, staging / 'promotion.json')
+                record_learning(quality, learned, candidate.game_count, str(game['date_time_GMT'].max())[:10])
                 if not quality['accepted']:
                     review = data_parent / f'rejected-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(3)}'
                     os.replace(staging, review)
-                    raise RuntimeError('Candidate failed validation quality policy; incumbent retained and candidate saved for review.')
+                    raise RuntimeError('The updated model was not better on recent games, so the current model was kept.')
 
                 # A single manifest swap activates matching data and model together.
                 release = data_parent / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(3)}"
@@ -1420,6 +1472,7 @@ class LocalServer(ThreadingHTTPServer):
                     'previous_model': str(old.model_path.relative_to(PROJECT_DIR)),
                 }, PROJECT_DIR / 'data' / 'active_model.json')
                 self.predictor = candidate
+                prune_releases(data_parent, keep={release, old.data_dir})
                 self._prepared_dates.clear()
                 self._refresh_after_learning = True
                 self._score_cache = (0.0, None)
@@ -1769,6 +1822,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     'starter_validation': self.server.goals.starter_status,
                     'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
                     'data_quality': self.server.predictor.data_quality_status,
+                    'learning': {**self.server.learning_status, 'history': learning_history()},
+                    'live_record': (lambda board: board.get('total') if isinstance(board, dict) else None)(self.server.prediction_scores()),
                     'model': {'name': bundle['model_name'], 'version': digest,
                         'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
                         'trained_through': bundle.get('trained_through'), 'target': 'Regular-season home-team win, including overtime and shootouts',

@@ -225,7 +225,8 @@ def check_release_and_partial_statistics():
                     patch.object(app, 'assemble_dataset', lambda game, teams, goalies: game), \
                     patch.object(app, 'train_and_evaluate', train), patch.object(app, 'Predictor', candidate), \
                     patch.object(app, 'verified_model_bundle', return_value=({}, 'test')), \
-                    patch.object(app, 'promotion_quality', return_value={'accepted': True}):
+                    patch.object(app, 'promotion_quality', return_value={'accepted': True}), \
+                    patch.object(app, 'recent_quality', return_value={'checked': True, 'accepted': True, 'games': 150}):
                 published[:] = [1, 2, 4]
                 server._learn([3])
                 assert server.predictor is old
@@ -235,6 +236,7 @@ def check_release_and_partial_statistics():
                     server._learn([3])
                     assert server.predictor is old and not (root / 'data' / 'active_model.json').exists()
                     assert list((root / 'data' / 'releases').glob('rejected-*/promotion.json'))
+                    assert app.learning_history(path=root / 'data' / 'operations' / 'learning_history.jsonl')[0]['accepted'] is False
                 server._learn([3])
                 assert server.predictor.game_ids == {1, 2, 3}
                 release = json.loads((root / 'data' / 'active_model.json').read_text())

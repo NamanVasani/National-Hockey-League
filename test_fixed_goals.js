@@ -21,7 +21,7 @@ async function check(page){
  assert.match(controls['#fixed-summary'].textContent,/Matches tested\s+10/);
  assert.match(controls['#fixed-summary'].textContent,/Successful predictions\s+3/);
  assert.match(controls['#fixed-summary'].textContent,/30.00%/);
- assert.match(controls['#fixed-games'].textContent,/Frozen · awaiting result/);
+ assert.match(controls['#fixed-games'].textContent,/Saved · waiting for the result/);
  const board=controls['#fixed-games'].children[0].children.find(node=>node.className==='scoreboard');
  assert.equal(board.children.length,3);
  assert.equal(board.children[1].className,'score-divider');
@@ -56,8 +56,8 @@ async function checkModel(){
   fetch:async()=>({ok:true,json:async()=>({source:'Official NHL API',selected_goal_model:{name:'Fixed selected pair',trained_through:'2026-11-16',release:'fixed'},model:{name:'Winner model',features:[]}})})};
  vm.runInNewContext(fs.readFileSync('web/sport-ui.js','utf8'),context);
  await new Promise(resolve=>setImmediate(resolve));
- assert.match(host.textContent,/Selected goal model.*Fixed selected pair.*experimental/);
+ assert.match(host.textContent,/Goal predictions.*experimental/);
  assert.match(host.textContent,/Both off by one fails/);
- assert.match(host.textContent,/Winner model/);
+ assert.match(host.textContent,/How the winner pick works/);
 }
 (async()=>{await check('goal-prediction');await check('goal-performance');await checkModel();console.log('Fixed NHL pages: counts, dates, loading/errors, header actions and model information OK');})().catch(e=>{console.error(e);process.exitCode=1;});
