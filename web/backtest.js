@@ -53,7 +53,7 @@
       const thead = make('thead'); thead.append(head); const body = make('tbody');
       for (const e of goal.examples) {
         const row = make('tr');
-        row.append(make('td', e.date), make('td', `${e.away} @ ${e.home}`),
+        row.append(make('td', new Date(e.date + 'T12:00:00Z').toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'})), make('td', `${e.away} @ ${e.home}`),
           make('td', `${e.away} ${e.predicted[1]} – ${e.predicted[0]} ${e.home}`),
           make('td', `${e.away} ${e.actual[1]} – ${e.actual[0]} ${e.home}`),
           make('td', e.exact ? 'Exact score' : e.winner_right ? `Winner right · ${e.goals_off} goals off` : `Winner wrong · ${e.goals_off} goals off`));
