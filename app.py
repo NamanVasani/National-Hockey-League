@@ -158,6 +158,26 @@ PAGE_ROUTES = {
 }
 
 
+def backtest_summary():
+    """Held-out ("tested on past games") results saved by the research scripts in docs/."""
+    out = {}
+    try:
+        goal = json.loads((PROJECT_DIR / 'docs/goal_model_backtest_2026_12.json').read_text(encoding='utf-8'))
+        out['goal'] = {key: goal.get(key) for key in ('held_out', 'this_season', 'examples', 'held_out_seasons')}
+    except (OSError, ValueError):
+        out['goal'] = None
+    try:
+        win = json.loads((PROJECT_DIR / 'docs/win_accuracy_2026_12.json').read_text(encoding='utf-8'))
+        chosen = win['candidates'][win['adopted']] if win.get('adopted') else win['candidates']['production']
+        out['win'] = {'model': chosen['held_out'], 'this_season': chosen.get('current_season'),
+                      'previous': win['candidates']['production']['held_out'],
+                      'home_win_rate': win.get('diagnosis_held_out', {}).get('home_win_rate'),
+                      'seasons': win.get('held_out_seasons')}
+    except (OSError, ValueError, KeyError):
+        out['win'] = None
+    return out
+
+
 def render_page(path, sport='nhl', competition=None):
     """Render one NHL page from web/index.html (IceEdge is NHL-only since 2026-12-16)."""
     selection(sport, competition)  # only the NHL is accepted
@@ -203,6 +223,8 @@ def render_page(path, sport='nhl', competition=None):
         html = html.replace('<span>Match day</span>', '<span>NHL game day · New York</span>')
     if fixed_goals:
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
+    if key in ('goal-prediction', 'performance'):
+        html = html.replace('</body>', '<script src="/backtest.js?v=1" defer></script></body>', 1)
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
 
@@ -1583,6 +1605,13 @@ class AppHandler(BaseHTTPRequestHandler):
                     'verification_available': auth.mail_settings(self._base_url()) is not None})
             elif parsed.path in ('/sports.css', '/sport-ui.js'):
                 self._asset(parsed.path[1:], 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8')
+            elif parsed.path == '/backtest.js':
+                self._asset('backtest.js', 'text/javascript; charset=utf-8')
+            elif parsed.path == '/api/backtest':
+                if not self._user():
+                    self._json(401, {'error': 'Sign in to continue.'})
+                    return
+                self._json(200, backtest_summary())
             elif parsed.path == '/fixed-goals.js':
                 self._asset('fixed-goals.js', 'text/javascript; charset=utf-8')
             elif parsed.path == '/goal-app.js':
