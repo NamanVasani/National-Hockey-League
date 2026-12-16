@@ -243,6 +243,8 @@ def main():
     logging.basicConfig(level=logging.INFO)
     configure()
     options = hosted_options()
+    if os.getenv('PORT'):  # local runs too: never fall back to the Mac app's port 8000 when PORT is given
+        options['port'] = int(os.environ['PORT'])
     if os.getenv('ICEEDGE_HOST'):
         options['threads'] = int(os.getenv('WEB_THREADS', '4'))
     application, _ = create_application(options['port'])
