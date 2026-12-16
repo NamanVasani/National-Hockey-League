@@ -10,19 +10,9 @@
     if (className) item.className = className;
     return item;
   };
-  const pct = v => (v === null || v === undefined) ? '—' : (v * 100).toFixed(1) + '%';
+  const pct = v => (v === null || v === undefined) ? '—' : (Math.round(v * 1000) / 10).toFixed(1) + '%';
   const season = s => String(s).slice(0, 4) + '-' + String(s).slice(6, 8);
   const local = v => new Date(v).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
-  const style = make('style');
-  style.textContent = `.backtest{margin:24px 0;padding:20px;border:1px solid var(--line);border-radius:11px;background:#151b25;font-size:16px}
-.backtest h2{margin:0 0 6px}.backtest p{font-size:16px;line-height:1.5}
-.backtest-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
-.backtest-grid article{display:grid;gap:6px;padding:14px;border:1px solid var(--line);border-radius:8px}
-.backtest-grid span,.backtest small{color:var(--muted);font-size:16px}.backtest-grid strong{font-size:26px;font-variant-numeric:tabular-nums}
-.backtest table{width:100%;border-collapse:collapse;font-size:16px}.backtest th,.backtest td{text-align:left;padding:8px;border-top:1px solid var(--line)}
-.backtest-next{padding:12px 14px;border-radius:8px;background:#69c1ff1a}
-@media (max-width:700px){.backtest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.backtest table{display:block;overflow-x:auto}}`;
-  document.head.append(style);
   const box = (title, value) => { const a = make('article'); a.append(make('span', title), make('strong', value)); return a; };
 
   async function nextCapture(section) {
