@@ -99,10 +99,16 @@ def collect(service, scope='recent', today=None):
             game_ids.update(game['game_id'] for game in json.loads(body)['games'])
     goal_start = date.fromisoformat(NHL_GOAL_PERFORMANCE_START)
     for day in _days(goal_start if full else max(recent, goal_start), today + timedelta(days=1)):
+        LOG.info('goals board %s', day)
         get('/api/goals', {'sport': 'nhl', 'competition': 'nhl', 'action': 'board', 'date': day.isoformat()},
             key=f'GOALS {day.isoformat()}')
-    for game_id in sorted(game_ids):
-        get('/api/nhl/game-centre', {'game': str(game_id)})
+    # Game centre pages are slow NHL downloads (3 per game); fetch a few at once like several visitors would.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for key, (code, content_type, body) in zip(
+                [web_snapshots.key_for('/api/nhl/game-centre', urlencode({'game': str(g)})) for g in sorted(game_ids)],
+                pool.map(lambda g: request(service, '/api/nhl/game-centre', {'game': str(g)}), sorted(game_ids))):
+            rows.append((key, code, content_type, body))
     if full:
         for season in status.get('archive_seasons', []):
             get('/api/archive', {'season': str(season['season'])})

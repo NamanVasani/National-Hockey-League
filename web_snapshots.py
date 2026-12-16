@@ -20,6 +20,9 @@ SCHEMA = (
     'mode TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT NOT NULL, written INTEGER NOT NULL, '
     'unchanged INTEGER NOT NULL, deleted INTEGER NOT NULL, seconds DOUBLE PRECISION NOT NULL, ok INTEGER NOT NULL, '
     'note TEXT)',
+    # Keep these out of Supabase's public Data API (the app connects as owner, unaffected).
+    'ALTER TABLE web_snapshots ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE web_snapshot_runs ENABLE ROW LEVEL SECURITY',
 )
 
 

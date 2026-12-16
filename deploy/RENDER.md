@@ -16,10 +16,10 @@ old the data is.
 
 1. Open supabase.com → project **IceEdge** → **Connect** (top bar).
 2. Choose **Session pooler**. Copy the URI. It looks like
-   `postgresql://postgres.nadqhkblxowbbezdrexf:[YOUR-PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:5432/postgres`
-   (copy the host exactly as shown there).
+   `postgresql://postgres.nadqhkblxowbbezdrexf:[YOUR-PASSWORD]@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`
+   (tested 16 Dec: the host is `aws-1-ap-south-1`, not `aws-0`).
 3. Replace `[YOUR-PASSWORD]` with the database password (saved in your Mac Keychain as
-   "Supabase IceEdge DB password"). Add `?sslmode=require` at the end. This full line is your **DATABASE_URL**.
+   "Supabase IceEdge DB password"). If the password has symbols like `@ # / ?`, they must be URL-encoded (Claude can do it). Add `?sslmode=require` at the end. This full line is your **DATABASE_URL**.
    Keep it secret: never put it in a file in the repository.
 
 ## 2. Hugging Face private dataset (keeps model files between runs)
