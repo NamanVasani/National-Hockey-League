@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 from zoneinfo import ZoneInfo
 
 import joblib
@@ -29,10 +29,10 @@ import pandas as pd
 
 import auth
 import db_backend
-from sports import SPORTS, SportsHub, selection
+from sports import selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
-from html import escape
+
 from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
                         refresh_completed_games as refresh_live_model)
@@ -46,7 +46,6 @@ from update_data import fetch_json, WEB_API_BASE
 
 PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / 'web'
-SPORT_FILMS = ()  # video films removed (2026-11-24): every sport uses its live canvas animation
 MAX_REQUEST_BYTES = 8 * 1024
 MAX_FUTURE_DAYS = 365
 SCHEDULE_CACHE_SECONDS = 60
@@ -54,7 +53,6 @@ LIVE_CACHE_SECONDS = 15
 HISTORY_CACHE_SECONDS = 300
 LEARNING_RETRY_SECONDS = 600
 MAX_RATE_BUCKETS = 100000
-BADGE_RATE_LIMIT = 1200
 SESSION_COOKIE = 'ie_session'
 OAUTH_COOKIE = 'ie_oauth'
 FINAL_STATES = {'OFF', 'FINAL'}
@@ -159,40 +157,12 @@ PAGE_ROUTES = {
 }
 
 
-def sport_return_destination(value):
-    if not isinstance(value, str) or len(value) > 1000 or '\\' in value or any(ord(c) < 32 for c in value):
-        return None
-    try:
-        parsed = urlparse(value)
-    except ValueError:
-        return None
-    query = parse_qs(parsed.query)
-    if parsed.scheme or parsed.netloc or parsed.fragment or parsed.path not in PAGE_ROUTES:
-        return None
-    if set(query) - {'sport', 'competition', 'day', 'team', 'season'} or any(len(v) != 1 for v in query.values()):
-        return None
-    sport = query.get('sport', [None])[0]
-    if sport not in SPORTS or sport == 'nhl':
-        return None
-    if 'competition' in query and query['competition'][0] not in ('auto', *dict(SPORTS[sport]['competitions'])):
-        return None
-    if 'team' in query and not re.fullmatch(r'[A-Za-z0-9_-]{1,50}', query['team'][0]):
-        return None
-    if 'season' in query and not re.fullmatch(r'20\d{2}', query['season'][0]):
-        return None
-    if 'day' in query:
-        try:
-            date.fromisoformat(query['day'][0])
-        except ValueError:
-            return None
-    return parsed.path + '?' + urlencode({key: value[0] for key, value in query.items()})
-
-
-def render_page(path, sport='nhl', competition=None, automatic=False, current=None):
-    config, competition = selection(sport, competition)
+def render_page(path, sport='nhl', competition=None):
+    """Render one NHL page from web/index.html (IceEdge is NHL-only since 2026-12-16)."""
+    selection(sport, competition)  # only the NHL is accepted
     key, title, heading, description = PAGE_ROUTES[path]
     html = (WEB_DIR / 'index.html').read_text(encoding='utf-8')
-    fixed_goals = sport == 'nhl' and key in ('goal-prediction', 'goal-performance') and (PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
+    fixed_goals = key in ('goal-prediction', 'goal-performance') and (PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
     if fixed_goals:
         from nhl_fixed_pair import page_html
         html = re.sub(r'<!-- page:' + key + r' -->(.*?)<!-- /page -->',
@@ -206,105 +176,10 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
         html = html.replace('{{' + placeholder + '}}', value)
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
-    options = ''.join(f'<a href="{path}?sport={key}" aria-checked="{str(key == sport).lower()}"><span>{escape(meta["name"])}</span><small>{"Selected" if key == sport else "Switch sport"}</small></a>' for key, meta in SPORTS.items())
-    switch = f'<details class="sport-menu"><summary aria-label="Choose sport"><img src="/sport-icons/{sport}.svg" alt=""><strong>{escape(config["name"])}</strong><span aria-hidden="true">⌄</span></summary><div class="sport-options" aria-label="Sports">{options}</div></details>'
-    choices = ''.join(f'<option value="{escape(code)}" {"selected" if code == competition and not automatic else ""}>{escape(label)}</option>' for code, label in config['competitions'])
-    if sport != 'nhl':
-        automatic_label = "Automatic · " + dict(config["competitions"])[competition] if automatic else "Current competition · automatic"
-        choices = f'<option value="auto" {"selected" if automatic else ""}>{escape(automatic_label)}</option>' + choices
-    note = f'<p id="current-competition-note" class="current-competition-note" role="status">{escape((current or {}).get("message", "Finding the current competition…"))}</p>' if automatic and sport != 'nhl' else ''
-    selector = f'<label class="competition-control"><span>Competition</span><select id="competition-switch" aria-label="Choose competition">{choices}</select>{note}</label>' if sport != 'nhl' else ''
-    html = html.replace('{{SPORT_SWITCH}}', switch).replace('{{COMPETITION_SWITCH}}', selector)
-    html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
-    html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
-    if sport == 'nhl':
-        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-3')  # NHL game centre [new]
-    if sport != 'nhl':
-        html = html.replace('/app.js', '/sport-app.js').replace('/motion.js', '/sport-motion.js')
-        html = html.replace('<div id="prediction-games"', '<div id="prediction-coverage" class="message" role="status" aria-live="polite"></div><div id="prediction-games"')
-        html = html.replace('/sport-ui.js?v=2', '/sport-ui.js?v=7').replace('/sports.css?v=4', '/sports.css?v=9').replace('/sport-app.js?v=multisport-2', '/sport-app.js?v=multisport-7')
-        html = html.replace('<div id="score-history"', '<div id="sport-performance-evidence" class="sport-performance-evidence" aria-live="polite"></div><div id="score-history"')
-        html = html.replace('/sport-motion.js?v=multisport-1', '/sport-motion.js?v=human-v1')
-        if sport == 'football':
-            html = html.replace('/sport-motion.js?v=human-v1', '/football-motion.js?v=turf-human-3')
-            html = html.replace('</head>', '<link rel="stylesheet" href="/football-story.css?v=1"></head>')
-            html = html.replace('<div class="arena-progress"', '<div class="football-outro" aria-hidden="true"><img src="/sport-icons/football.svg" alt=""><strong>IceEdge</strong><span>Football</span><small>Read the moment</small></div><div class="arena-progress"')
-        if (key == 'dashboard' and sport in SPORT_FILMS
-                and all((WEB_DIR / 'sport-films' / f'{sport}.{suffix}').is_file() for suffix in ('mp4', 'jpg'))):
-            film_version = (WEB_DIR / 'sport-films' / f'{sport}.mp4').stat().st_mtime_ns
-            film = (f'<section class="sport-film-stage panel" aria-label="{escape(config["name"])} cinematic">'
-                    f'<video id="sport-film" controls muted loop playsinline preload="metadata" '
-                    f'poster="/sport-films/{sport}.jpg" aria-label="Six-second {escape(config["name"])} animation">'
-                    f'<source src="/sport-films/{sport}.mp4?v={film_version}" type="video/mp4"></video>'
-                    '<p class="sport-film-caption">AI-generated sports animation · not live match footage</p></section>')
-            html = re.sub(r'<section class="arena-stage".*?</section>', film, html, count=1, flags=re.S)
-            html = re.sub(r'/football-motion.js\?[^"\s]+|/sport-motion.js\?[^"\s]+', '/sport-video.js?v=1', html)
-        # No animation on the football, basketball, tennis and volleyball dashboards (user request 2026-11-24):
-        # drop the scene, its script, its stylesheet and the pause button. NHL keeps its animation.
-        board = ('<section class="live-center panel" aria-labelledby="today-title">'
-                 '<div class="section-head"><div><p class="section-kicker">Today at a glance</p><h2 id="today-title">Today’s games &amp; picks</h2></div>'
-                 '<a class="module-inline-link" href="/goal-prediction">Score picks ↗</a></div>'
-                 '<p class="archive-intro">Every game today with our predicted winner, win chance and the live score. Updates every 30 seconds.</p>'
-                 '<label class="live-date-picker"><span>Game day</span><input id="live-date" type="date" aria-label="Dashboard game day"></label>'
-                 '<div id="live-message" class="message" role="status" aria-live="polite"></div>'
-                 '<div class="live-control"><span class="live-beacon"><i></i> Auto-updating</span><strong id="live-updated">Connecting…</strong></div>'
-                 '<div id="prediction-games" class="live-games"></div></section>') if key == 'dashboard' else ''
-        html = re.sub(r'<section class="arena-stage".*?</section>\s*', lambda _: board, html, count=1, flags=re.S)
-        html = re.sub(r'<script src="/(?:sport|football)-motion\.js\?[^"]*" defer></script>\s*', '', html)
-        html = html.replace('<link rel="stylesheet" href="/football-story.css?v=1">', '')
-        html = re.sub(r'<button id="motion-toggle"[^>]*>[^<]*</button>\s*', '', html)
-        html = html.replace('/iceedge-mark.svg', f'/sport-icons/{sport}.svg')
-        replacements = {
-            'Original animation · not a live match or prediction': 'Generic animated scene · not match footage or a prediction',
-            'Your edge on the ice.': config['tagline'],
-            'Live NHL intelligence': config['name'] + ' intelligence',
-            '32 verified clubs': 'Competition participants',
-            'Official league feed': 'Public score feed',
-            'Live score + win probability': 'Live scores · pregame probabilities',
-            'Find an NHL team': 'Find a ' + config['noun'],
-            'Open Live Matches for the latest score and goal updates.': 'Open Live Scores for the latest match updates.',
-            'NHL match center': config['name'] + ' match center',
-            'NHL game center': config['name'] + ' match center', 'IceEdge NHL': 'IceEdge ' + config['name'],
-            'Your hockey, all here': 'Your ' + config['name'].lower() + ', all here',
-            'Global hockey intelligence': config['name'] + ' intelligence',
-            'Connected to the ice': 'Connected to the game', 'From the ice': 'From the game',
-            'Hockey fan': config['name'] + ' fan', 'Your secure hockey dashboard.': 'Your secure sports dashboard.',
-            'The rink wakes</b>': config['surface'].capitalize() + ' in motion</b>',
-            'The rink<br><em>comes alive.</em>': config['story'].replace(' comes ', '<br><em>comes ') + '</em>',
-            'A player. A puck. One clean shot.': config['action'], 'The rink wakes': config['story'],
-            'Live scores · automatic updates': 'Scores · fixtures · predictions',
-            'NHL game day': 'Match day · UTC', 'upcoming NHL fixtures': 'upcoming ' + config['name'].lower() + ' fixtures',
-            'Live NHL pregame win probabilities powered by official NHL data.': config['name'] + ' scores, fixtures and match probabilities.',
-            'Hockey analytics': config['name'] + ' analytics', 'NHL pregame intelligence': config['name'] + ' match intelligence',
-            'Full seasons · from 2025–26': 'Recorded competition history', 'Choose an NHL season': 'Choose an archive year',
-            'All matches for the selected NHL season': 'All recorded matches for the selected competition year',
-            'Official fixtures': 'Competition fixtures', 'Official feed': 'Match feed', 'Teams verified': 'Competition participants',
-            'Goals on the board': 'Sets on the board' if sport in ('tennis', 'volleyball', 'table-tennis') else 'Points on the board' if sport in ('basketball', 'rugby') else 'Goals on the board',
-            'Today’s pregame picks stay recorded. In-game estimates update as the match changes. Future-day picks are not shown early.': 'Pregame picks are frozen before play. Final results are scored only against recorded picks. Live prediction models are evaluated separately.',
-            'Choose a season to see all matches played—preseason, regular season and playoffs. Every team, score and win or loss, with the newest game days first.': 'Choose a year to explore completed matches available in this competition’s collected history. Coverage follows the connected source.',
-            'Team records & standings': 'Recorded team results',
-            'Performance since ' + auth.PERFORMANCE_START_DATE + ', when the model changed.': 'Performance of predictions recorded before play in this competition.',
-        }
-        if sport == 'football':
-            replacements['Original animation · not a live match or prediction'] = '3D animated scene · generic players · not a live match'
-        if config['noun'] == 'player':
-            replacements.update({'Will my team win?': 'Will my player win?', 'Will My Team Win?': 'Will My Player Win?',
-                'Team records': 'Player records', 'team records': 'player records', 'Team Records': 'Player Records',
-                'Your team, in focus': 'Your player, in focus', 'Your club, in focus': 'Your player, in focus',
-                'Recent club form': 'Recent player form', 'Choose club': 'Choose player',
-                'Away club': 'Player 1', 'Home club': 'Player 2', 'Find your team': 'Find your player',
-                'Find an NHL team': 'Find a player', 'Recorded team results': 'Recorded player results',
-                'favourite team': 'favourite player'})
-        for old, new in replacements.items():
-            html = html.replace(old, new)
-        # No Dashboard page for football, basketball, tennis and volleyball (user request 2026-11-24): drop its menu
-        # entry and send the logo links to Live scores. NHL is unchanged.
-        html = re.sub(r'\s*<a href="/" data-nav[^>]*>.*?</a>', '', html, count=1, flags=re.S)
-        html = html.replace('class="sidebar-brand" href="/"', 'class="sidebar-brand" href="/live"').replace('class="brand" href="/"', 'class="brand" href="/live"')
-        html = re.sub(r'href="(/(?:live|predictions|my-team|schedule|performance|archive|teams|model|goal-prediction|goal-performance)?)"',
-                      lambda match: f'href="{match[1]}?sport={sport}&amp;competition={"auto" if automatic else competition}"', html)
+    html = html.replace('{{SPORT}}', 'nhl').replace('{{COMPETITION}}', 'nhl')
+    html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-3')  # NHL game centre
     if key in ('goal-prediction', 'goal-performance'):
-        if key == 'goal-performance' and sport == 'nhl':
+        if key == 'goal-performance':
             html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
                 '<option value="goal-count" selected>Archived whole-goal estimates</option>')
             html = html.replace('data-page="goal-performance"',
@@ -314,22 +189,23 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
             html = html.replace('Historical model check', 'Exact-score policy and archived results')
             html = html.replace('Exact-score results for pregame and genuinely observed live forecasts.',
                 'Strict exact-score model status and preserved earlier goal-count results.')
-        if sport == 'nhl':
-            html = html.replace('Live goal & point predictions', 'Live goal predictions')
-            html = html.replace('<p class="archive-intro">',
-                '<section id="goal-trial" class="daily-score-wrap" aria-label="Experimental five-hour trial" aria-live="polite"></section><p class="archive-intro">', 1)
-            html = html.replace('Your teams. One predicted final score. Follow live matches as the score changes.',
-                'Exact-score forecasts require verified player inputs and a validated model.')
-            html = html.replace('Integer final-score predictions for actual fixtures, updated with the live game.',
-                'Verified player inputs, exact-score probability and expected goal error.')
-        html = re.sub(r'<script src="/(?:app|sport-app)\.js[^"\s]*" defer></script>',
+        html = html.replace('Live goal & point predictions', 'Live goal predictions')
+        html = html.replace('<p class="archive-intro">',
+            '<section id="goal-trial" class="daily-score-wrap" aria-label="Experimental five-hour trial" aria-live="polite"></section><p class="archive-intro">', 1)
+        html = html.replace('Your teams. One predicted final score. Follow live matches as the score changes.',
+            'Exact-score forecasts require verified player inputs and a validated model.')
+        html = html.replace('Integer final-score predictions for actual fixtures, updated with the live game.',
+            'Verified player inputs, exact-score probability and expected goal error.')
+        html = re.sub(r'<script src="/app\.js[^"\s]*" defer></script>',
                       '<script src="/goal-app.js?v=19" defer></script>', html)
         html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
-        html = html.replace('<span>Match day</span>', '<span>' + ('NHL game day · New York' if sport == 'nhl' else 'Match day · UTC') + '</span>')
+        html = html.replace('<span>Match day</span>', '<span>NHL game day · New York</span>')
     if fixed_goals:
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
+
+
 
 
 def load_environment(path):
@@ -1067,12 +943,9 @@ class LocalServer(ThreadingHTTPServer):
         self._mail_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='account-mail')
         super().__init__(address, handler, bind_and_activate=bind_and_activate)
         self.predictor = predictor
-        self.sports = SportsHub()
-        from score_pool import ScoreHistoryHub
-        # Small tournaments train their score models on related competitions' history (see score_pool.py).
         from score_decision import decision_goal_prediction
-        # Non-NHL picks are chosen for the user's goal rule (see score_decision.py); NHL is unchanged.
-        self.goals = decision_goal_prediction(ScoreService)(ScoreHistoryHub(self.sports), lambda: self.predictor)
+        # NHL goal picks pass through unchanged (see score_decision.py); IceEdge is NHL-only since 2026-12-16.
+        self.goals = decision_goal_prediction(ScoreService)(None, lambda: self.predictor)
         from nhl_fixed_pair import FixedPair
         self.fixed_pair = FixedPair(self.goals)
         self._request_times = defaultdict(deque)
@@ -1314,9 +1187,7 @@ class LocalServer(ThreadingHTTPServer):
         worker = threading.Thread(target=self.catchup.loop, args=(self._worker_stop,), name='nhl-catchup', daemon=True)
         self._worker_threads['catchup'] = worker
         worker.start()
-        for name, target in (('sports', self.sports.daily_cycle), ('goals', self.goals.cycle),
-                             ('goals-other', lambda stop: self.goals.cycle(stop, other_sports=True)),
-                             ('goals-training', self.goals.training_cycle)):
+        for name, target in (('goals', self.goals.cycle), ('goals-training', self.goals.training_cycle)):
             worker = threading.Thread(target=target, args=(self._worker_stop,), name=name, daemon=True)
             self._worker_threads[name] = worker
             worker.start()
@@ -1331,7 +1202,7 @@ class LocalServer(ThreadingHTTPServer):
                 issues.append('fixed_pair_check_overdue')
             if self.fixed_pair.error:
                 issues.append('fixed_pair_failed')
-        for name in ('capture', 'results', 'inputs', 'sports', 'goals', 'goals-other', 'goals-training'):
+        for name in ('capture', 'results', 'inputs', 'goals', 'goals-training'):
             worker = self._worker_threads.get(name)
             if worker is None or not worker.is_alive():
                 issues.append(f'{name}_worker_stopped')
@@ -1604,12 +1475,8 @@ class AppHandler(BaseHTTPRequestHandler):
         return os.getenv('ICEEDGE_PUBLIC_ORIGIN', '').rstrip('/') or f"http://{self.headers.get('Host')}"
 
     def _sport_return(self):
-        return sport_return_destination(unquote(self._cookies().get('ie_sport_return', ''))) or '/'
-
-    def _sport_return_cookie(self, target):
-        secure = self._base_url().startswith('https://')
-        return (f'ie_sport_return={quote(target, safe="")}; Path=/; Max-Age=600; HttpOnly; '
-                f'SameSite={"None; Secure" if secure else "Lax"}')
+        # Kept for the sign-in flows: the old other-sport return cookie is still cleared, and sign-in opens home.
+        return '/'
 
     @staticmethod
     def _session_cookie(token, secure=False):
@@ -1652,11 +1519,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if urlparse(self.path).path.startswith('/api/'):
             user = self._user()
             address = 'user:' + user['id'] if user else self.client_address[0]
-            # Team badges are static images (about 2 per match card); they get their own, larger bucket so normal
-            # browsing does not exhaust the 120/min API budget.
-            badge = self.command == 'GET' and urlparse(self.path).path.endswith('/badge')
-            if (self.server.rate_limited('badge:' + address, limit=BADGE_RATE_LIMIT) if badge
-                    else self.server.rate_limited(address)):
+            if self.server.rate_limited(address):
                 self._json(429, {'error': 'Too many requests. Try again in one minute.'})
                 return False
         return True
@@ -1680,39 +1543,21 @@ class AppHandler(BaseHTTPRequestHandler):
                 self._json(200 if ready else 503, {**operations, 'status': 'ok' if ready else 'unavailable'})
             elif parsed.path in PAGE_ROUTES:
                 if not self._user():
-                    target = sport_return_destination(self.path)
-                    if target:
-                        self._redirect('/login?next=' + quote(target, safe=''), (self._sport_return_cookie(target),))
-                    else:
-                        self._redirect('/login')
+                    self._redirect('/login')
                 else:
                     query = parse_qs(parsed.query)
                     sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
-                    from sports import RETIRED_SPORTS
-                    if sport in RETIRED_SPORTS:  # rugby and table tennis were removed (2026-11-19); old links go home
-                        self._redirect('/')
+                    if sport != 'nhl' or competition not in (None, 'nhl', 'auto'):
+                        # Old links to removed sports (or mistyped ones) open the NHL page (NHL-only since 2026-12-16).
+                        self._redirect('/' if sport != 'nhl' else parsed.path)
                         return
-                    if sport not in SPORTS or (competition not in (None, 'auto') and competition not in dict(SPORTS[sport]['competitions'])):
-                        # Mistyped or outdated links open the sport's home instead of a raw error (deep QA 2026-12-11).
-                        self._redirect('/' if sport not in SPORTS or sport == 'nhl' else f'{parsed.path}?sport={sport}')
-                        return
-                    if parsed.path == '/' and sport != 'nhl':  # these sports have no Dashboard page (2026-11-24)
-                        self._redirect('/live?' + parsed.query)
-                        return
-                    automatic = sport != 'nhl' and competition in (None, 'auto')
-                    current = self.server.sports.current(sport) if automatic else None
-                    if automatic:
-                        competition = current['competition']
-                    self._send_bytes(200, render_page(parsed.path, sport, competition, automatic, current).encode('utf-8'), 'text/html; charset=utf-8')
+                    self._send_bytes(200, render_page(parsed.path).encode('utf-8'), 'text/html; charset=utf-8')
             elif parsed.path == '/login':
                 # Preserve provider/linking errors even for an already signed-in customer.
                 query = parse_qs(parsed.query)
-                target = sport_return_destination(query.get('next', [''])[0])
-                destination = '/verify-email' if query.get('next') == ['/verify-email'] else target or self._sport_return()
+                destination = '/verify-email' if query.get('next') == ['/verify-email'] else '/'
                 if self._user() and 'error' not in query:
                     self._redirect(destination)
-                elif target:
-                    self._send_bytes(200, (WEB_DIR / 'login.html').read_bytes(), 'text/html; charset=utf-8', [('Set-Cookie', self._sport_return_cookie(target))])
                 else:
                     self._asset('login.html', 'text/html; charset=utf-8')
             elif parsed.path == '/verify-email':
@@ -1730,52 +1575,8 @@ class AppHandler(BaseHTTPRequestHandler):
                     return
                 self._json(200, {**user, **auth.email_verification_status(user['id']),
                     'verification_available': auth.mail_settings(self._base_url()) is not None})
-            elif parsed.path in ('/sports.css', '/sport-ui.js', '/sport-app.js', '/sport-video.js', '/sport-motion.js', '/football-motion.js', '/football-3d.mjs', '/sport-3d.mjs', '/football-human.mjs', '/football-state.mjs', '/football-story.css', '/vendor/three.module.min.js', '/vendor/three.core.min.js', '/vendor/GLTFLoader.js', '/vendor/BufferGeometryUtils.js', '/vendor/SkeletonUtils.js'):
+            elif parsed.path in ('/sports.css', '/sport-ui.js'):
                 self._asset(parsed.path[1:], 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8')
-            elif parsed.path in {f'/sport-films/{sport}.{suffix}' for sport in SPORT_FILMS for suffix in ('mp4', 'jpg')}:
-                if not (WEB_DIR / parsed.path[1:]).is_file():
-                    self._json(404, {'error': 'Video asset unavailable.'})
-                elif parsed.path.endswith('.mp4'):
-                    self._video(parsed.path[1:])
-                else:
-                    self._asset(parsed.path[1:], 'image/jpeg')
-            elif parsed.path in ('/football-assets/athlete.glb', '/football-assets/hair.glb'):
-                self._asset(parsed.path[1:], 'model/gltf-binary')
-            elif parsed.path in {f'/football-assets/athlete-texture-{i}.png' for i in range(7)}:
-                self._asset(parsed.path[1:], 'image/png')
-            elif parsed.path in ('/football-assets/turf-color.jpg', '/football-assets/turf-normal.jpg', '/football-assets/turf-roughness.jpg'):
-                self._asset(parsed.path[1:], 'image/jpeg')
-            elif parsed.path == '/football-assets/LICENSE.txt':
-                self._asset(parsed.path[1:], 'text/plain; charset=utf-8')
-            elif parsed.path == '/vendor/three-LICENSE.txt':
-                self._asset('vendor/three-LICENSE.txt', 'text/plain; charset=utf-8')
-            elif parsed.path == '/sport-art/football-opponents-v2.png':
-                self._asset('sport-art/football-opponents-v2.png', 'image/png')
-            elif parsed.path in {f'/sport-art/{sport}-{kind}-v1.png' for sport in SPORTS if sport != 'nhl' for kind in ('athlete', 'stadium')}:
-                self._asset(parsed.path[1:], 'image/png')
-            elif (parsed.path in {f'/sport-art/{sport}-{kind}-v1.webp' for sport in SPORTS if sport != 'nhl' for kind in ('athlete', 'stadium')}
-                    and (WEB_DIR / parsed.path[1:]).is_file()):
-                self._asset(parsed.path[1:], 'image/webp')
-            elif parsed.path in {f'/sport-icons/{sport}.svg' for sport in SPORTS}:
-                self._asset(parsed.path[1:], 'image/svg+xml')
-            elif parsed.path.startswith('/api/sports/'):
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                parts = parsed.path.strip('/').split('/')
-                if len(parts) == 4 and parts[-1] == 'current' and not parsed.query:
-                    self._json(200, self.server.sports.current(parts[2]))
-                    return
-                if len(parts) != 5:
-                    raise ValueError('Invalid sports endpoint.')
-                _, _, sport, competition, action = parts
-                if action == 'status':
-                    self.server.sports.prepare(sport, competition)
-                result = self.server.sports.request(sport, competition, action, parse_qs(parsed.query, keep_blank_values=True))
-                if action == 'badge':
-                    self._send_bytes(200, result[0], result[1], cache='private, max-age=86400')
-                else:
-                    self._json(200, result)
             elif parsed.path == '/fixed-goals.js':
                 self._asset('fixed-goals.js', 'text/javascript; charset=utf-8')
             elif parsed.path == '/goal-app.js':
@@ -1788,7 +1589,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 if any(len(values) != 1 for values in query.values()):
                     raise ValueError('Duplicate score request parameter.')
                 sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
-                _, competition = selection(sport, competition)
+                _, competition = selection(sport, competition)  # only 'nhl' is accepted
                 action = query.get('action', ['status'])[0]
                 allowed = {'status': set(), 'performance': set(), 'board': {'date'}}
                 if action == 'performance' and 'date' in query:
@@ -2131,18 +1932,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 else:
                     self._json(200, auth.confirm_email_verification(user['id'], payload['token']))
             except (auth.AuthError, TypeError, ValueError) as exc:
-                self._json(400, {'error': str(exc)})
-            return
-        if path.startswith('/api/sports/'):
-            try:
-                parts = path.strip('/').split('/')
-                if len(parts) != 5 or parts[-1] != 'predict':
-                    raise ValueError('Invalid sports endpoint.')
-                payload = self._read_json()
-                if not isinstance(payload, dict) or set(payload) != {'home', 'away', 'game_date'} or not all(isinstance(value, str) for value in payload.values()):
-                    raise ValueError('Choose two participants and a match date.')
-                self._json(200, self.server.sports.predict(parts[2], parts[3], payload['home'], payload['away'], payload['game_date']))
-            except (ValueError, RuntimeError) as exc:
                 self._json(400, {'error': str(exc)})
             return
         if path != '/api/predict':

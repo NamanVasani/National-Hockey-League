@@ -36,8 +36,7 @@
     const fallback = () => make('span', sport === 'nhl' && id ? id : name.split(' ').map(word => word[0]).slice(0, 3).join(''), 'team-shield badge-fallback');
     if (!id) return fallback();
     const image = make('img', undefined, 'team-shield');
-    image.src = sport === 'nhl' ? `/logos/${encodeURIComponent(id)}.svg`
-      : `/api/sports/${sport}/${competition}/badge?` + new URLSearchParams({id});
+    image.src = `/logos/${encodeURIComponent(id)}.svg`;  // NHL-only since 2026-12-16
     image.alt = name; image.loading = 'lazy';
     image.addEventListener('error', () => image.replaceWith(fallback()), {once: true});
     return image;

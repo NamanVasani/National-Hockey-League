@@ -4,14 +4,7 @@
         max_size 8KB
     }
     encode zstd gzip
-    @sportfilms path /sport-films/football.mp4 /sport-films/football.jpg /sport-films/basketball.mp4 /sport-films/basketball.jpg /sport-films/tennis.mp4 /sport-films/tennis.jpg /sport-films/volleyball.mp4 /sport-films/volleyball.jpg /sport-films/rugby.mp4 /sport-films/rugby.jpg /sport-video.js
-    handle @sportfilms {
-        root * /srv/iceedge/web
-        header Cache-Control "public, max-age=300"
-        header X-Content-Type-Options nosniff
-        file_server
-    }
-    @assets path /sports.css /sport-ui.js /sport-app.js /sport-motion.js /football-motion.js /football-3d.mjs /sport-3d.mjs /football-human.mjs /football-state.mjs /football-story.css /vendor/three.module.min.js /vendor/three.core.min.js /vendor/GLTFLoader.js /vendor/BufferGeometryUtils.js /vendor/SkeletonUtils.js /football-assets/athlete.glb /football-assets/hair.glb /football-assets/turf-color.jpg /football-assets/turf-normal.jpg /football-assets/turf-roughness.jpg /football-assets/LICENSE.txt /football-assets/athlete-texture-0.png /football-assets/athlete-texture-1.png /football-assets/athlete-texture-2.png /football-assets/athlete-texture-3.png /football-assets/athlete-texture-4.png /football-assets/athlete-texture-5.png /football-assets/athlete-texture-6.png /vendor/three-LICENSE.txt /sport-icons/*.svg /sport-art/*.png /sport-art/*.webp /app.css /app.js /login.js /verify-email.js /reset-password.js /motion.js /arena.js /iceedge-mark.svg /arena-realistic.png /arena-player.png /ice-poster.png /ice-motion.mp4 /ice-goal.mp4 /ice-goal-poster.png /iceedge-cinematic.mp4 /iceedge-cinematic-poster.png /logos/*.svg
+    @assets path /sports.css /sport-ui.js /app.css /app.js /login.js /verify-email.js /reset-password.js /motion.js /arena.js /iceedge-mark.svg /arena-realistic.png /arena-player.png /ice-poster.png /ice-motion.mp4 /ice-goal.mp4 /ice-goal-poster.png /iceedge-cinematic.mp4 /iceedge-cinematic-poster.png /logos/*.svg
     handle @assets {
         root * /srv/iceedge/web
         header Cache-Control "public, max-age=300"

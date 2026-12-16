@@ -70,7 +70,7 @@ def release_folders(data_dir):
     fixed = _json(data_dir / 'goals' / 'fixed-pair.json')
     if isinstance(fixed.get('model'), str) and fixed['model'].startswith('data/'):
         folders.add(Path(fixed['model'][len('data/'):]).parent.as_posix())
-    for pointer in list(data_dir.glob('goals/*/*/active.json')) + list(data_dir.glob('sports/*/*/active.json')):
+    for pointer in data_dir.glob('goals/*/*/active.json'):
         content = _json(pointer)
         for key in ('release', 'previous_release'):
             if isinstance(content.get(key), str) and content[key].isalnum():

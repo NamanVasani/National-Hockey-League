@@ -10,7 +10,7 @@ from sklearn.dummy import DummyRegressor
 
 from goal_features import score_features
 from nhl_matchup_model import matchup_rows, fit_matchup, evaluate, prior_xg
-from test_sports import match
+from nhl_test_fixtures import match
 
 
 class MatchupModelChecks(TestCase):

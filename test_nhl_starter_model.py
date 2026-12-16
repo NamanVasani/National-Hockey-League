@@ -20,7 +20,7 @@ from nhl_probability_trial import resolve
 from nhl_starter_model import (validate_stats, GoalieHistory, aligned_stats, evaluate, capture_shadow, progress,
                                SIDE_FEATURES, runtime, refresh_current)
 from test_nhl_pregame import fixture, NOW, Clock
-from test_sports import match
+from nhl_test_fixtures import match
 from update_data import atomic_json
 
 

@@ -8,12 +8,12 @@
   <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
   <title>{{PAGE_TITLE}} — IceEdge NHL</title>
   <link rel="stylesheet" href="/app.css?v=multisport-1">
-  <link rel="stylesheet" href="/sports.css?v=4">
-  <script src="/sport-ui.js?v=2" defer></script>
+  <link rel="stylesheet" href="/sports.css?v=10">
+  <script src="/sport-ui.js?v=8" defer></script>
   <script src="/app.js?v=multisport-2" defer></script>
   <script src="/motion.js?v=multisport-1" defer></script>
 </head>
-<body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}"{{AUTO_COMPETITION_ATTRIBUTE}}>
+<body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
   <a class="skip-link" href="#top">Skip to page content</a>
   <aside class="sidebar" aria-label="Primary navigation">
     <a class="sidebar-brand" href="/"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL match center</small></span></a>
@@ -54,7 +54,6 @@
       <span><strong>Ice</strong>Edge<small>Global hockey intelligence</small></span>
     </a>
     <div class="header-actions">
-      {{SPORT_SWITCH}}
       <form class="club-search" id="club-search" role="search"><span aria-hidden="true">⌕</span><input id="club-query" type="search" placeholder="Find your team" list="club-options" aria-label="Find an NHL team"><datalist id="club-options"></datalist><button type="submit" aria-label="Search team records">↵</button></form>
       <details class="notification-menu"><summary aria-label="Match updates">♧<span class="notification-dot" hidden></span></summary><div class="header-popover"><strong>From the ice</strong><div id="match-notifications">Open Live Matches for the latest score and goal updates.</div></div></details>
       <div class="header-status">
@@ -67,7 +66,6 @@
 
   <main id="top">
     <div class="dashboard-heading"><div><p class="section-kicker" id="page-kicker">NHL match center</p><h1>{{PAGE_HEADING}}</h1><p class="page-intro">{{PAGE_DESCRIPTION}}</p></div><span class="date-pill" id="dashboard-date">NHL game center</span></div>
-    {{COMPETITION_SWITCH}}
     <div id="page-message" class="message" role="status" aria-live="polite"></div>
     <!-- page:dashboard -->
     <section class="arena-stage" id="arena" aria-label="IceEdge original motion story">

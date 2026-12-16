@@ -19,7 +19,7 @@ import sqlite3
 import tempfile
 from datetime import datetime, timezone
 
-STATE_FILES = ('goals/predictions.sqlite3', 'sports/predictions.sqlite3')
+STATE_FILES = ('goals/predictions.sqlite3',)  # NHL-only since 2026-12-16
 LOG = logging.getLogger('state_sync')
 
 

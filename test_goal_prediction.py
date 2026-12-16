@@ -15,15 +15,26 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-import app
+import sports
+
+# IceEdge is NHL-only since 2026-12-16, but the pinned goal engine (goal_prediction.py, fingerprinted by the NHL
+# fixed pair) is still generic. These checks exercise that generic engine with synthetic football/tennis/... data,
+# so this test process registers those sports BEFORE the engine is imported (the app itself serves the NHL alone).
+sports.SPORTS.update({
+    'football': {'name': 'Football', 'noun': 'team', 'competitions': [('eng.1', 'PL'), ('uefa.champions', 'UCL')]},
+    'basketball': {'name': 'Basketball', 'noun': 'team', 'competitions': [('nba', 'NBA'), ('wnba', 'WNBA')]},
+    'tennis': {'name': 'Tennis', 'noun': 'player', 'competitions': [('atp', 'ATP'), ('wta', 'WTA')]},
+    'rugby': {'name': 'Rugby', 'noun': 'team', 'competitions': [('180659', 'Six Nations')]},
+})
+
+import app  # noqa: E402
 from goal_prediction import GoalPrediction, eligible, score_features, train, WINDOW, MIN_SAMPLES
-from score_service import ScoreService, train as strength_train
+from score_service import ScoreService
 from goal_features import final_scores, score_day, FEATURE_NAMES
 from goal_performance import metrics, intervals, nhl_rate_metrics, score_quality
 from goal_live import live_score, remaining_fraction
 from production import WSGIHandler
-from sports import SPORTS
-from test_sports import match
+from nhl_test_fixtures import match
 
 
 class GoalChecks(unittest.TestCase):
@@ -337,70 +348,6 @@ class GoalChecks(unittest.TestCase):
         self.assertEqual(report['interval_radius'], after['interval_radius'])
         self.assertEqual(report['test_games'], after['test_games'])
         self.assertNotEqual(report['test']['mae'], after['test']['mae'])
-
-    def test_champions_league_serves_team_strength_and_other_competitions_do_not(self):
-        from team_strength import TeamStrengthModel, TEAM_STRENGTH_COMPETITIONS
-        self.assertEqual(TEAM_STRENGTH_COMPETITIONS, {('football', 'uefa.champions')})
-        model, report, rows, _ = strength_train(self.history, 'football', competition='uefa.champions')
-        self.assertIsInstance(model, TeamStrengthModel)
-        self.assertEqual(report['name'], 'team_strength')
-        self.assertIn('team_strength', report['validation'])
-        self.assertTrue(rows)
-        default = strength_train(self.history, 'football')[1]
-        for competition in ('esp.1', 'ita.1', 'eng.1'):
-            other, report, _, _ = strength_train(self.history, 'football', competition=competition)
-            self.assertNotIsInstance(other, TeamStrengthModel)
-            self.assertNotEqual(report['name'], 'team_strength')
-            self.assertEqual(report['validation'], default['validation'])
-
-    def test_team_strength_test_outcomes_do_not_select_parameters(self):
-        _, report, _, _ = strength_train(self.history, 'football', competition='uefa.champions')
-        changed = deepcopy(self.history)
-        for game in changed:
-            if game['start_time_utc'][:10] >= report['test_start']:
-                game['home_score'] = 9
-        _, after, _, _ = strength_train(changed, 'football', competition='uefa.champions')
-        self.assertEqual(report['team_strength'], after['team_strength'])
-        self.assertEqual(report['validation'], after['validation'])
-        self.assertEqual(report['interval_radius'], after['interval_radius'])
-
-    def test_team_strength_state_ignores_same_day_and_later_results(self):
-        from team_strength import sequential_states
-        games = eligible(self.history)
-        index = 300
-        day = games[index]['start_time_utc'][:10]
-        changed = deepcopy(games)
-        for game in changed:
-            if game['start_time_utc'][:10] >= day:
-                game['home_score'], game['away_score'] = 7, 0
-        self.assertEqual(sequential_states(games, 10)[index], sequential_states(changed, 10)[index])
-
-    def test_champions_league_release_serves_and_keeps_captured_picks(self):
-        from team_strength import TeamStrengthModel
-        with TemporaryDirectory() as root:
-            service = ScoreService(root=root)
-            day = (datetime.now(timezone.utc) + timedelta(days=2)).date().isoformat()
-            game = {**match(), 'state': 'FUT', 'start_time_utc': day + 'T12:00:00+00:00'}
-            with patch('score_service.uses_team_strength', return_value=False):
-                old = service.fit('football', 'uefa.champions', self.history)
-            self.assertNotEqual(old['name'], 'team_strength')
-            service.record('football', 'uefa.champions', [game])
-            with service.ledger() as connection:
-                saved = tuple(connection.execute('SELECT * FROM score_picks').fetchone())
-            service._cache.clear()
-            self.assertEqual(service.load('football', 'uefa.champions')[1]['version'], old['version'])
-            new = service.fit('football', 'uefa.champions', self.history)
-            self.assertEqual(new['name'], 'team_strength')
-            self.assertNotEqual(new['version'], old['version'])
-            service._cache.clear()
-            self.assertIsInstance(service.load('football', 'uefa.champions')[0], TeamStrengthModel)
-            forecast = service.predict('football', 'uefa.champions', str(game['home']), str(game['away']), day)
-            self.assertEqual(forecast['model_name'], 'team_strength')
-            self.assertEqual(len(forecast['score']), 2)
-            service.record('football', 'uefa.champions', [game])
-            with service.ledger() as connection:
-                self.assertEqual(tuple(connection.execute('SELECT * FROM score_picks').fetchone()), saved)
-                self.assertEqual(connection.execute('SELECT count(*) FROM score_picks').fetchone()[0], 1)
 
     def test_metrics_do_not_confuse_tolerance_with_exact(self):
         result = metrics([[1, 2], [3, 4]], [[2, 2], [3, 3]], 1)
@@ -867,16 +814,14 @@ class GoalChecks(unittest.TestCase):
                 self.assertTrue(response.status.startswith('400'))
             with patch.object(WSGIHandler, '_user', return_value=None):
                 self.assertTrue(WSGIHandler(environ, server).status.startswith('401'))
-        for sport in SPORTS:
-            for route in ('/goal-prediction', '/goal-performance'):
-                html = app.render_page(route, sport)
-                # NHL goal routes intentionally use the permanent fixed-model client when configured.
-                fixed = sport == 'nhl' and (app.PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
-                self.assertIn('/fixed-goals.js?v=2' if fixed else '/goal-app.js?v=19', html)
-                self.assertNotIn('id="goal-form"', html)
-                self.assertNotIn('<script src="/app.js', html)
-                self.assertNotIn('<script src="/sport-app.js', html)
-                if sport != 'nhl': self.assertIn('href="/goal-prediction?sport=' + sport, html)
+        for route in ('/goal-prediction', '/goal-performance'):
+            html = app.render_page(route)
+            # NHL goal routes intentionally use the permanent fixed-model client when configured.
+            fixed = (app.PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
+            self.assertIn('/fixed-goals.js?v=2' if fixed else '/goal-app.js?v=19', html)
+            self.assertNotIn('id="goal-form"', html)
+            self.assertNotIn('<script src="/app.js', html)
+            self.assertNotIn('sport-app.js', html)
 
     def test_performance_day_team_metadata_and_exact_match_results(self):
         from zoneinfo import ZoneInfo
