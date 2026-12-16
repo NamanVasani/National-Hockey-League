@@ -112,7 +112,7 @@ class FixedPairChecks(TestCase):
         with patch('app.Path.is_file',return_value=True):
             for route in ('/goal-prediction','/goal-performance'):
                 html=app.render_page(route)
-                self.assertIn('/fixed-goals.js?v=1',html)
+                self.assertIn('/fixed-goals.js?v=2',html)
                 self.assertIn('id="fixed-games"',html)
                 self.assertNotIn('class="archive-intro"',html)
                 self.assertNotIn('Exact-score forecasts require verified player inputs',html)

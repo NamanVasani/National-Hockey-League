@@ -872,7 +872,7 @@ class GoalChecks(unittest.TestCase):
                 html = app.render_page(route, sport)
                 # NHL goal routes intentionally use the permanent fixed-model client when configured.
                 fixed = sport == 'nhl' and (app.PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
-                self.assertIn('/fixed-goals.js?v=1' if fixed else '/goal-app.js?v=19', html)
+                self.assertIn('/fixed-goals.js?v=2' if fixed else '/goal-app.js?v=19', html)
                 self.assertNotIn('id="goal-form"', html)
                 self.assertNotIn('<script src="/app.js', html)
                 self.assertNotIn('<script src="/sport-app.js', html)
