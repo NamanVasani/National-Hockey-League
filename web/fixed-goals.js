@@ -145,6 +145,8 @@
     if(!fixed) throw new Error('Selected model unavailable');
     $('#fixed-model').textContent='Based on each team’s recent attack and defence · Experimental';
     const s=fixed.summary,summary=$('#fixed-summary');summary.replaceChildren();
+    // The strip counts every day for this model, not just the chosen day (sweep 16 Dec): say so.
+    if(!$('#fixed-summary-scope')){const scope=make('p','Totals for every day since this model started (not only the day picked above)','goal-fixture-meta');scope.id='fixed-summary-scope';summary.before?.(scope);}
     for(const [title,value] of [['Matches tested',s.settled],['Successful predictions',s.successful],
       ['Failed predictions',s.missed||0],['Success rate',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'],
       ['Awaiting results',s.captured||0],['Missed captures',s.missed_deadline||0]]) {
@@ -156,7 +158,7 @@
       make('small','Strict model check: the exact score, or one team exact and the other within 1 goal. The Goal performance page uses your broader rule (winner right plus one exact or both within ±1), so its percentage is higher.'));
     summary.append(rule);
     const w=fixed.within_one;
-    if(w) {
+    if(w&&w.matches) {
       const pct=v=>v===null?'—':(v*100).toFixed(2)+'%';
       const box=make('article',undefined,'within-one');
       box.append(make('span','Separate measure · each team’s goals within ±1'),
@@ -169,8 +171,14 @@
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale ? 'Feed delayed' : '');
     text('#refresh-status',payload.feed_stale||fixed.error?'Feed delayed':'Feed checked '+new Date().toLocaleTimeString());
     const old=payload.five_hour_trial,host=$('#fixed-history');host.replaceChildren();
-    const oldLabel=host.parentElement?.querySelector?.('summary');if(oldLabel)oldLabel.textContent='Results of an earlier goal model';
+    // Sweep 16 Dec: the old line sat loose under the cards and opened to nothing on some days. Give it a clear
+    // label and its own section, explain it is retired, and hide it entirely when there is nothing to show.
+    const oldBox=host.parentElement,oldLabel=oldBox?.querySelector?.('summary');
+    if(oldBox){oldBox.classList.add('goal-history-details');oldBox.hidden=!old?.summary;}
+    if(oldLabel)oldLabel.textContent=(oldBox?.open?'▾ ':'▸ ')+'Show results of the earlier goal model (no longer used)';
+    if(oldBox&&!oldBox.dataset.toggleBound){oldBox.dataset.toggleBound='1';oldBox.addEventListener('toggle',()=>{const s=oldBox.querySelector('summary');if(s)s.textContent=s.textContent.replace(/^[▸▾] /,oldBox.open?'▾ ':'▸ ');});}
     if(old?.summary) {
+      host.append(make('p','These are saved results from the goal model used before the current one. They are kept for comparison only and are not part of the numbers above.','goal-fixture-meta'));
       host.append(make('p','Matches tested: '+old.summary.settled+' · Successful: '+(old.summary.exact+old.summary.near_correct)+' · Failed: '+old.summary.missed+' · Success rate: '+(100*old.summary.combined_accuracy).toFixed(2)+'%'));
       host.append(...old.records.map(row=>card({...row,prediction:row.score ? {score:row.score}:null})));
     }

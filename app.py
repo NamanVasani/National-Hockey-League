@@ -218,7 +218,7 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
     html = html.replace('{{SPORT}}', sport).replace('{{COMPETITION}}', competition)
     html = html.replace('{{AUTO_COMPETITION_ATTRIBUTE}}', f' data-auto-competition="{str(automatic).lower()}"' if sport != 'nhl' else '')
     if sport == 'nhl':
-        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-2')  # NHL game centre [new]
+        html = html.replace('/app.js?v=multisport-2', '/app.js?v=gamecentre-3')  # NHL game centre [new]
     if sport != 'nhl':
         html = html.replace('/app.js', '/sport-app.js').replace('/motion.js', '/sport-motion.js')
         html = html.replace('<div id="prediction-games"', '<div id="prediction-coverage" class="message" role="status" aria-live="polite"></div><div id="prediction-games"')
@@ -327,7 +327,7 @@ def render_page(path, sport='nhl', competition=None, automatic=False, current=No
         html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
         html = html.replace('<span>Match day</span>', '<span>' + ('NHL game day · New York' if sport == 'nhl' else 'Match day · UTC') + '</span>')
     if fixed_goals:
-        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=1')
+        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
 

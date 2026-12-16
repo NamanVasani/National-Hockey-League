@@ -200,8 +200,8 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     $('#winner-name').textContent = result.winner_name;
     $('#winner-probability').textContent = percent(winnerProbability);
     $('#probability-ring').style.setProperty('--probability', percent(winnerProbability));
-    $('#away-label').textContent = `${result.away} · AWAY`;
-    $('#home-label').textContent = `${result.home} · HOME`;
+    $('#away-label').textContent = `${result.away} · Away`;
+    $('#home-label').textContent = `${result.home} · Home`;
     $('#away-value').textContent = percent(result.away_probability);
     $('#home-value').textContent = percent(result.home_probability);
     $('#away-bar').style.width = percent(result.away_probability);
@@ -980,7 +980,7 @@ function renderReliability(reliability) {
   });
   const plot = node('div', 'chart-plot');
   plot.append(svg);
-  const bins = reliability.bins.map((bin) => `${Math.round(bin.from * 100)}%+ said → ${percent(bin.accuracy)} hit (${bin.scored})`).join(' · ');
+  const bins = reliability.bins.map((bin) => `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'} said → ${percent(bin.accuracy)} hit (${bin.scored} picks)`).join(' · ');
   card.replaceChildren(node('div', 'chart-heading', ''), value, plot,
     node('p', 'chart-caption', `Weekly accuracy (blue) with its 95% range (shaded). Yellow dashes: what honest probabilities should score. Grey: always pick home (${percent(overall.home_baseline)}). How often picks came true at each confidence level: ${bins}.`));
   card.firstChild.append(node('h3', '', 'Is the model on track?'));
