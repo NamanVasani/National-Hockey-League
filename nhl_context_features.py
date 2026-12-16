@@ -1,10 +1,17 @@
-"""Pregame feature families for the December 2026 NHL win-model study.
+"""Pregame context inputs for the NHL winner model (rest/travel, goalie quality, margin Elo, shot share, standings).
+
+First written for the December 2026 win-model studies (research/win_feature_families.py re-exports this module).
+Since the December 2026 accuracy study (docs/WIN_MODEL_DIAGNOSIS_2026_12.md) the live winner model can use the
+`CONTEXT_FAMILIES` below: `add_context` builds them for training and `ServingContext` builds the very same values
+for an upcoming game by running the same code on the completed history plus one not-yet-played game row.
 
 Every value for a game is computed only from games that finished BEFORE that game started
 (each team series is shifted by one game before any rolling/expanding window). The
 ``goalie_oracle`` family uses the goalie who actually started, which the live service cannot
 know reliably before puck drop; it is measured as an upper bound only and never deployable.
 """
+import threading
+
 import numpy as np
 import pandas as pd
 
@@ -92,7 +99,7 @@ def team_families(ts):
     return ts, fam
 
 
-def margin_elo(ts, k=6.0, carry=0.7, home_adv=35):
+def margin_elo(ts, k=6.0, carry=0.7, home_adv=35, state=None):
     """Goal-margin Elo with regression to the mean between seasons; pregame home-minus-away."""
     home = ts[ts.HoA == 'home'].set_index('game_id')
     away = ts[ts.HoA == 'away'].set_index('game_id')
@@ -100,16 +107,23 @@ def margin_elo(ts, k=6.0, carry=0.7, home_adv=35):
         away[['team_id', 'goals']], rsuffix='_a', how='inner').sort_values(['date_time_GMT'])
     ratings, last_season, out = {}, {}, {}
     for gid, r in games.iterrows():
-        for t in (r.team_id, r.team_id_a):
-            if last_season.get(t) not in (None, r.season):
-                ratings[t] = 1500 + carry * (ratings[t] - 1500)
-            last_season[t] = r.season
-        h, a = ratings.get(r.team_id, 1500.0), ratings.get(r.team_id_a, 1500.0)
+        h, a = pregame_margin_elo(ratings, last_season, r.team_id, r.team_id_a, r.season, carry)
         out[gid] = h - a
         exp = 1 / (1 + 10 ** (-(h + home_adv - a) / 400))
         change = k * np.log1p(max(abs(r.goals - r.goals_a), 1)) * (r.won - exp) * 2
         ratings[r.team_id], ratings[r.team_id_a] = h + change, a - change
+    if state is not None:  # ratings after every game, for ServingContext
+        state.update(ratings=ratings, last_season=last_season, carry=carry)
     return pd.Series(out, name='diff_margin_elo')
+
+
+def pregame_margin_elo(ratings, last_season, home, away, season, carry=0.7):
+    """Ratings of both teams just before their game (regress to the mean at a new season). Updates the state."""
+    for t in (home, away):
+        if last_season.get(t) not in (None, season):
+            ratings[t] = 1500 + carry * (ratings[t] - 1500)
+        last_season[t] = season
+    return ratings.get(home, 1500.0), ratings.get(away, 1500.0)
 
 
 def head_to_head(ts, n=5):
@@ -127,7 +141,7 @@ def goalie_frames(game, goalie_stats):
     """Starter rows (most TOI) with prior-only GSAx-per-shot form and rest."""
     gs = goalie_stats.merge(game[['game_id', 'date_time_GMT']], on='game_id')
     st = gs.sort_values('timeOnIce', ascending=False).drop_duplicates(['game_id', 'team_id']).copy()
-    st = st.sort_values('date_time_GMT')
+    st = st.sort_values(['date_time_GMT', 'game_id', 'team_id'], kind='mergesort')  # same order in every history
     st['shots'] = st['shots'].astype(float)
     league_sv = (st.saves.cumsum().shift(1) / st.shots.cumsum().shift(1)).fillna(0.905)
     st['gsax'] = st.saves - league_sv * st.shots
@@ -198,3 +212,111 @@ def add_families(data, game, teams_stats, goalie_stats):
     data = data.merge(gf, on='game_id', how='left')
     families['goalie_team'], families['goalie_oracle'] = deploy, oracle
     return data, families
+
+
+# --------------------------------------------------------------------------------------------------------------
+# Live winner model: context inputs (adopted after docs/WIN_MODEL_DIAGNOSIS_2026_12.md; walk-forward held-out test).
+CONTEXT_VERSION = 'context_v1'
+CONTEXT_FAMILIES = ('rest_travel', 'goalie_team', 'elo_variants', 'shots', 'standings')
+CONTEXT_COLUMNS = ['diff_back_to_back', 'diff_games_last_4d', 'diff_tz_shift', 'diff_tz_from_home',
+                   'home_back_to_back', 'away_back_to_back', 'diff_last_gsax', 'diff_team_sv20', 'diff_margin_elo',
+                   'diff_shot_share20', 'diff_shot_diff_ewm10', 'diff_points_pct', 'diff_season_gd_pg']
+
+
+def with_context(feature_version):
+    """Bundle feature version for a base version plus the context inputs, e.g. 'tie_aware_elo_v2+context_v1'."""
+    return f'{feature_version}+{CONTEXT_VERSION}'
+
+
+def uses_context(feature_version):
+    return str(feature_version or '').endswith('+' + CONTEXT_VERSION)
+
+
+def base_version(feature_version):
+    return str(feature_version).split('+')[0]
+
+
+def add_context(data, game, teams_stats, goalie_stats):
+    """Training rows plus CONTEXT_COLUMNS (no prior value -> neutral 0, exactly as in the walk-forward study)."""
+    version = data.attrs.get('feature_version')
+    out, families = add_families(data, game, teams_stats, goalie_stats)
+    columns = [c for name in CONTEXT_FAMILIES for c in families[name]]
+    if columns != CONTEXT_COLUMNS:
+        raise RuntimeError('Context input recipe changed; keep the current model.')
+    out[CONTEXT_COLUMNS] = out[CONTEXT_COLUMNS].astype(float).fillna(0.0)
+    out.attrs = {**data.attrs, 'feature_version': with_context(version)}
+    return out
+
+
+def _season(start):
+    year = start.year if start.month >= 7 else start.year - 1
+    return year * 10000 + year + 1
+
+
+class ServingContext:
+    """CONTEXT_COLUMNS for a game that has not been played yet.
+
+    The upcoming game is added as one extra row (results unknown, filled with placeholders) to the completed history,
+    then the training functions above run unchanged. Every family only looks at EARLIER games of each team, so the
+    placeholders never reach the extra row's own values. test_win_context.py checks training/serving equality.
+    """
+
+    def __init__(self, game, teams_stats, goalie_stats):
+        self.game, self.teams, self.goalies = game, teams_stats, goalie_stats
+        self.cutoff = game['date_time_GMT'].max()
+        self._cache, self._lock = {}, threading.Lock()
+        self.starters = goalie_frames(game, goalie_stats)
+        self.elo = {}
+        margin_elo(team_game_table(game, teams_stats), state=self.elo)
+        # Venue time-zone offset: the home team's latest recorded home game (the API-era history stores none, so
+        # this is NaN there and the travel inputs stay 0, exactly as in training).
+        latest = game.sort_values('date_time_GMT').groupby('home_team_id').tail(1)
+        self.venue_offset = dict(zip(latest['home_team_id'], latest['venue_time_zone_offset'].astype(float)))
+
+    def row(self, home_id, away_id, start, venue_offset=None, season=None):
+        key = (int(home_id), int(away_id), str(start), venue_offset, season)
+        with self._lock:
+            if key in self._cache:
+                return dict(self._cache[key])
+        values = self._row(home_id, away_id, start, venue_offset, season)
+        with self._lock:
+            if len(self._cache) >= 512:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[key] = values
+        return dict(values)
+
+    def _row(self, home_id, away_id, start, venue_offset=None, season=None):
+        start = pd.Timestamp(start)
+        start = start.tz_localize('UTC') if start.tzinfo is None else start.tz_convert('UTC')
+        game, teams, goalies, starters, elo = self.game, self.teams, self.goalies, self.starters, self.elo
+        if start <= self.cutoff:  # an earlier date: only games finished before it may be used
+            game = game[game['date_time_GMT'] < start]
+            ids = set(game['game_id'])
+            teams, goalies = teams[teams['game_id'].isin(ids)], goalies[goalies['game_id'].isin(ids)]
+            starters, elo = goalie_frames(game, goalies), {}
+            margin_elo(team_game_table(game, teams), state=elo)
+        season = _season(start) if season is None else int(season)
+        offset = self.venue_offset.get(home_id, np.nan) if venue_offset is None else float(venue_offset)
+        involved = game[game['home_team_id'].isin([home_id, away_id]) | game['away_team_id'].isin([home_id, away_id])]
+        pseudo_game = pd.DataFrame([{'game_id': -1, 'season': season, 'date_time_GMT': start,
+                                     'venue_time_zone_offset': offset, 'home_team_id': home_id, 'away_team_id': away_id}])
+        pseudo_teams = pd.DataFrame([{'game_id': -1, 'team_id': team, 'HoA': side, 'won': 0, 'settled_in': 'REG',
+                                      'goals': 0, 'shots': 0, 'powerPlayGoals': 0, 'powerPlayOpportunities': 0}
+                                     for team, side in ((home_id, 'home'), (away_id, 'away'))])
+        frame = pd.concat([involved, pseudo_game], ignore_index=True)
+        stats = pd.concat([teams[teams['game_id'].isin(set(involved['game_id']))], pseudo_teams], ignore_index=True)
+        ts, families = team_families(team_game_table(frame, stats))
+        upcoming = ts[ts['game_id'] == -1].set_index('HoA')
+        values = {}
+        for name in ('rest_travel', 'shots', 'standings'):
+            for column in families[name]:
+                values['diff_' + column] = upcoming.at['home', column] - upcoming.at['away', column]
+        values['home_back_to_back'] = upcoming.at['home', 'back_to_back']
+        values['away_back_to_back'] = upcoming.at['away', 'back_to_back']
+        h, a = pregame_margin_elo(dict(elo.get('ratings', {})), dict(elo.get('last_season', {})),
+                                  home_id, away_id, season, elo.get('carry', 0.7))
+        values['diff_margin_elo'] = h - a
+        goalie, _, _ = goalie_features(pseudo_game[['game_id', 'date_time_GMT', 'home_team_id', 'away_team_id']], starters)
+        for column in ('diff_last_gsax', 'diff_team_sv20'):
+            values[column] = goalie[column].iloc[0]
+        return {column: (0.0 if pd.isna(values[column]) else float(values[column])) for column in CONTEXT_COLUMNS}
