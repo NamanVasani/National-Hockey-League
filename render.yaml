@@ -1,0 +1,28 @@
+# Render Blueprint: the slim IceEdge web server (accounts + pages; no models). Free plan, 512 MB.
+# Predictions are computed by .github/workflows/pipeline.yml and read from Supabase.
+services:
+  - type: web
+    name: iceedge
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install pip==26.2 setuptools==84.1.0 && pip install -r requirements-web.txt
+    startCommand: python deploy/render_web.py
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.15
+      - key: ICEEDGE_ENV
+        value: production
+      - key: ICEEDGE_HOST
+        value: 0.0.0.0
+      - key: WEB_THREADS
+        value: "4"
+      - key: DATABASE_URL
+        sync: false   # paste the Supabase Session pooler URL in the Render dashboard
+      - key: ICEEDGE_PUBLIC_ORIGIN
+        sync: false   # https://<your-service>.onrender.com
+      - key: ICEEDGE_ADMIN_EMAILS
+        sync: false

@@ -58,7 +58,12 @@ POSTGRES_SCHEMA = (
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE,
         expires_at TEXT NOT NULL, created_at TEXT NOT NULL)''',
     'CREATE TABLE IF NOT EXISTS iceedge_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
-)
+) + tuple(  # Supabase also publishes the public schema through its web Data API: row level security with no
+    # policies closes that door. The app connects as the table owner, which RLS does not restrict.
+    f'ALTER TABLE {table} ENABLE ROW LEVEL SECURITY' for table in (
+        'users', 'email_verifications', 'sessions', 'social_identities', 'oauth_flows', 'prediction_snapshots',
+        'live_estimates', 'reference_predictions', 'reference_protocols', 'pregame_inputs', 'password_resets',
+        'iceedge_meta'))
 # Migration/export order respects foreign keys.
 TABLES = ('users', 'email_verifications', 'sessions', 'social_identities', 'oauth_flows', 'password_resets',
           'prediction_snapshots', 'live_estimates', 'reference_predictions', 'reference_protocols', 'pregame_inputs')

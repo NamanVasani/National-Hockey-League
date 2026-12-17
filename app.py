@@ -29,6 +29,8 @@ import pandas as pd
 
 import auth
 import db_backend
+from web_common import (AccountServerMixin, CommonHandler, FEED_UNAVAILABLE_MESSAGE, MAX_RATE_BUCKETS,
+                        MAX_REQUEST_BYTES, OAUTH_COOKIE, PAGE_ROUTES, SESSION_COOKIE, friendly_feed_error)
 from sports import selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
@@ -47,15 +49,11 @@ from update_data import fetch_json, WEB_API_BASE
 
 PROJECT_DIR = Path(__file__).resolve().parent
 WEB_DIR = PROJECT_DIR / 'web'
-MAX_REQUEST_BYTES = 8 * 1024
 MAX_FUTURE_DAYS = 365
 SCHEDULE_CACHE_SECONDS = 60
 LIVE_CACHE_SECONDS = 15
 HISTORY_CACHE_SECONDS = 300
 LEARNING_RETRY_SECONDS = 600
-MAX_RATE_BUCKETS = 100000
-SESSION_COOKIE = 'ie_session'
-OAUTH_COOKIE = 'ie_oauth'
 FINAL_STATES = {'OFF', 'FINAL'}
 NHL_TIMEZONE = ZoneInfo('America/New_York')
 
@@ -143,19 +141,6 @@ def recorded_predictions(payload):
     return {**payload, 'games': games}
 
 
-PAGE_ROUTES = {
-    '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
-    '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
-    '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
-    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
-    '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
-    '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
-    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
-    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
-    '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
-    '/model': ('model', 'Model & data', 'Behind the prediction', 'The model, its historical check, and the data behind this sport.'),
-    '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
-}
 
 
 def backtest_summary():
@@ -319,21 +304,6 @@ def future_forecast_state(target_date, today_games, learned_game_ids, today=None
         return 'waiting'
     return ('learning' if any(game['game_id'] not in learned_game_ids for game in today_games)
             else 'ready')
-
-
-FEED_UNAVAILABLE_MESSAGE = ('Live NHL data is temporarily unavailable from the official NHL feed. '
-                            'Saved predictions are unchanged and the app retries automatically.')
-
-
-def friendly_feed_error(error):
-    """Replace raw provider download errors (URLs, HTTP codes) with a clear in-app message."""
-    text = str(error)
-    if text.startswith(('Could not download ', 'NHL API returned', 'Unexpected NHL API', 'NHL API response exceeded')):
-        logging.getLogger(__name__).warning('NHL feed unavailable: %s', text)
-        return FEED_UNAVAILABLE_MESSAGE
-    if text.startswith(('Invalid isoformat string', 'month must be in', 'day is out of range', 'year ')):
-        return 'Choose a valid date (YYYY-MM-DD).'
-    return text
 
 
 class Predictor:
@@ -958,14 +928,13 @@ class Predictor:
         return payload
 
 
-class LocalServer(ThreadingHTTPServer):
+class LocalServer(AccountServerMixin, ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
     def __init__(self, address, handler, predictor, bind_and_activate=True):
         self._worker_stop = threading.Event()
-        self._mail_slots = threading.BoundedSemaphore(8)
-        self._mail_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='account-mail')
+        self.init_accounts()
         super().__init__(address, handler, bind_and_activate=bind_and_activate)
         self.predictor = predictor
         from score_decision import decision_goal_prediction
@@ -973,9 +942,6 @@ class LocalServer(ThreadingHTTPServer):
         self.goals = decision_goal_prediction(ScoreService)(None, lambda: self.predictor)
         from nhl_fixed_pair import FixedPair
         self.fixed_pair = FixedPair(self.goals)
-        self._request_times = defaultdict(deque)
-        self._rate_lock = threading.Lock()
-        self._last_rate_cleanup = -60.0
         self._learning_lock = threading.Lock()
         self._score_lock = threading.Lock()
         self._learning_running = False
@@ -998,39 +964,8 @@ class LocalServer(ThreadingHTTPServer):
             'updated_at': predictor.refreshed_at,
         }
 
-    def queue_recovery(self, email, base_url):
-        if not self._mail_slots.acquire(blocking=False):
-            return False
-        def deliver():
-            try:
-                auth.send_password_recovery(email, base_url)
-            except Exception as exc:
-                logging.getLogger(__name__).error('Account recovery delivery failed (%s)', type(exc).__name__)
-            finally:
-                self._mail_slots.release()
-        try:
-            self._mail_pool.submit(deliver)
-        except RuntimeError:
-            self._mail_slots.release()
-            return False
-        return True
-
-    def rate_limited(self, address, limit=120, window=60):
-        now = time.monotonic()
-        with self._rate_lock:
-            if now - self._last_rate_cleanup >= 60:
-                self._request_times = defaultdict(deque, {key: values for key, values in self._request_times.items()
-                    if values and now - values[-1] <= 600})
-                self._last_rate_cleanup = now
-            if address not in self._request_times and len(self._request_times) >= MAX_RATE_BUCKETS:
-                return True
-            attempts = self._request_times[address]
-            while attempts and now - attempts[0] > window:
-                attempts.popleft()
-            if len(attempts) >= limit:
-                return True
-            attempts.append(now)
-            return False
+    def max_rate_buckets(self):
+        return MAX_RATE_BUCKETS  # read from app at call time (tests patch app.MAX_RATE_BUCKETS)
 
     def maybe_learn(self, games):
         if not games or any(game['state'] not in FINAL_STATES for game in games):
@@ -1403,575 +1338,17 @@ class LocalServer(ThreadingHTTPServer):
                 self._learning_running = False
 
 
-class AppHandler(BaseHTTPRequestHandler):
-    server_version = 'IceEdge'
-    sys_version = ''
+class AppHandler(CommonHandler):
+    """The full local app: shared plumbing from web_common plus the prediction routes."""
 
-    def setup(self):
-        super().setup()
-        self.connection.settimeout(10)
+    def _active_teams(self):
+        return self.server.predictor.active_teams
 
-    def version_string(self):
-        return self.server_version
+    def _admin_summary(self):
+        import admin
+        return admin.summary(self.server)
 
-    def _security_headers(self, content_type, cache='no-store'):
-        self.send_header('Content-Type', content_type)
-        self.send_header(
-            'Content-Security-Policy',
-            "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
-            "img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
-            "frame-ancestors 'none'")
-        self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Referrer-Policy', 'no-referrer')
-        self.send_header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
-        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
-        self.send_header('Cache-Control', cache)
-
-    def _allowed_host(self):
-        host = self.headers.get('Host', '').lower()
-        return bool(host) and host in {f'127.0.0.1:{self.server.server_port}',
-                        f'localhost:{self.server.server_port}',
-                        urlparse(os.getenv('ICEEDGE_PUBLIC_ORIGIN', '')).netloc.lower()}
-
-    def _send_bytes(self, status, body, content_type, headers=None, cache='no-store'):
-        self.send_response(status)
-        self._security_headers(content_type, cache)
-        for name, value in headers or []:
-            self.send_header(name, value)
-        self.send_header('Content-Length', str(len(body)))
-        self.end_headers()
-        try:
-            self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
-    def _json(self, status, payload, headers=None):
-        body = json.dumps(payload, allow_nan=False, separators=(',', ':')).encode('utf-8')
-        self._send_bytes(status, body, 'application/json; charset=utf-8', headers)
-
-    def _asset(self, filename, content_type):
-        self._send_bytes(200, (WEB_DIR / filename).read_bytes(), content_type)
-
-    def _video(self, filename='ice-motion.mp4'):
-        body = (WEB_DIR / filename).read_bytes()
-        size = len(body)
-        headers = [('Accept-Ranges', 'bytes')]
-        requested = self.headers.get('Range')
-        if not requested:
-            self._send_bytes(200, body, 'video/mp4', headers)
-            return
-        try:
-            if not requested.startswith('bytes=') or ',' in requested:
-                raise ValueError('Unsupported range')
-            left, right = requested[6:].split('-')
-            if left:
-                start, end = int(left), min(int(right) if right else size - 1, size - 1)
-            else:
-                length = int(right)
-                if length <= 0:
-                    raise ValueError('Invalid suffix')
-                start, end = max(0, size - length), size - 1
-            if start < 0 or start >= size or end < start:
-                raise ValueError('Invalid range')
-        except ValueError:
-            self._send_bytes(416, b'', 'video/mp4', headers + [('Content-Range', f'bytes */{size}')])
-            return
-        self._send_bytes(206, body[start:end + 1], 'video/mp4',
-                         headers + [('Content-Range', f'bytes {start}-{end}/{size}')])
-
-    def _redirect(self, location, cookies=()):
-        headers = [('Location', location)] + [('Set-Cookie', cookie) for cookie in cookies]
-        self._send_bytes(303, b'', 'text/plain; charset=utf-8', headers)
-
-    def _cookies(self):
-        cookie = SimpleCookie()
-        cookie.load(self.headers.get('Cookie', ''))
-        return {key: value.value for key, value in cookie.items()}
-
-    def _user(self):
-        if not getattr(self, '_auth_checked', False):
-            self._request_user = auth.user_from_session(self._cookies().get(SESSION_COOKIE))
-            self._auth_checked = True
-        return self._request_user
-
-    def _base_url(self):
-        # Requests to this Mac's own address (localhost) keep working beside the private Tailscale address.
-        host = self.headers.get('Host', '').lower()
-        if host in (f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'):
-            return f'http://{host}'
-        return os.getenv('ICEEDGE_PUBLIC_ORIGIN', '').rstrip('/') or f"http://{self.headers.get('Host')}"
-
-    def _sport_return(self):
-        # Kept for the sign-in flows: the old other-sport return cookie is still cleared, and sign-in opens home.
-        return '/'
-
-    @staticmethod
-    def _session_cookie(token, secure=False):
-        return (f'{SESSION_COOKIE}={token}; Path=/; Max-Age={30 * 86400}; HttpOnly; '
-                f'SameSite=Strict{"; Secure" if secure else ""}')
-
-    @staticmethod
-    def _clear_cookie(name):
-        return f'{name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict'
-
-    def _read_json(self):
-        if self.headers.get_content_type() != 'application/json':
-            raise ValueError('Content-Type must be application/json.')
-        try:
-            length = int(self.headers.get('Content-Length', '0'))
-        except ValueError:
-            raise ValueError('Invalid request size.') from None
-        if length <= 0 or length > MAX_REQUEST_BYTES:
-            raise ValueError('Invalid request size.')
-        try:
-            return json.loads(self.rfile.read(length))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            # Never echo Python parser internals to visitors (deep QA 4).
-            raise ValueError('Send a valid JSON request.') from None
-
-    def _request_allowed(self):
-        self._auth_checked = False
-        if not self._allowed_host():
-            self._json(421, {'error': 'Invalid host.'})
-            return False
-        origin = self.headers.get('Origin')
-        if (self.command == 'POST' and urlparse(self.path).path != '/api/auth/apple/callback'
-                and self.headers.get('Sec-Fetch-Site') == 'cross-site'):
-            self._json(403, {'error': 'Invalid request origin.'})
-            return False
-        if (self.command == 'POST' and urlparse(self.path).path != '/api/auth/apple/callback'
-                and origin and origin != self._base_url()):
-            self._json(403, {'error': 'Invalid request origin.'})
-            return False
-        if urlparse(self.path).path.startswith('/api/'):
-            user = self._user()
-            address = 'user:' + user['id'] if user else self.client_address[0]
-            if self.server.rate_limited(address):
-                self._json(429, {'error': 'Too many requests. Try again in one minute.'})
-                return False
-        return True
-
-    def do_GET(self):
-        if not self._request_allowed():
-            return
-        parsed = urlparse(self.path)
-        try:
-            if parsed.path == '/health':
-                self._json(200, {'status': 'ok'})
-            elif parsed.path == '/ready':
-                operations = self.server.operational_status()
-                try:
-                    ready = trained_probability(0, 0, 1, 1200) is not None
-                    with auth._db() as connection:
-                        connection.execute('SELECT 1 FROM users LIMIT 1').fetchone()
-                    ready = ready and self.server.predictor.game_count > 0 and operations['status'] == 'ok'
-                except Exception:
-                    ready = False
-                self._json(200 if ready else 503, {**operations, 'status': 'ok' if ready else 'unavailable'})
-            elif parsed.path in PAGE_ROUTES:
-                if not self._user():
-                    self._redirect('/login')
-                else:
-                    query = parse_qs(parsed.query)
-                    sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
-                    if sport != 'nhl' or competition not in (None, 'nhl', 'auto'):
-                        # Old links to removed sports (or mistyped ones) open the NHL page (NHL-only since 2026-12-16).
-                        self._redirect('/' if sport != 'nhl' else parsed.path)
-                        return
-                    self._send_bytes(200, render_page(parsed.path).encode('utf-8'), 'text/html; charset=utf-8')
-            elif parsed.path == '/login':
-                # Preserve provider/linking errors even for an already signed-in customer.
-                query = parse_qs(parsed.query)
-                destination = '/verify-email' if query.get('next') == ['/verify-email'] else '/'
-                if self._user() and 'error' not in query:
-                    self._redirect(destination)
-                else:
-                    self._asset('login.html', 'text/html; charset=utf-8')
-            elif parsed.path == '/verify-email':
-                self._asset('verify-email.html', 'text/html; charset=utf-8')
-            elif parsed.path == '/verify-email.js':
-                self._asset('verify-email.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/reset-password':
-                self._asset('reset-password.html', 'text/html; charset=utf-8')
-            elif parsed.path == '/reset-password.js':
-                self._asset('reset-password.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/api/account':
-                user = self._user()
-                if not user:
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                self._json(200, {**user, **auth.email_verification_status(user['id']),
-                    'verification_available': auth.mail_settings(self._base_url()) is not None})
-            elif parsed.path in ('/sports.css', '/sport-ui.js'):
-                self._asset(parsed.path[1:], 'text/css; charset=utf-8' if parsed.path.endswith('.css') else 'text/javascript; charset=utf-8')
-            elif parsed.path == '/backtest.js':
-                self._asset('backtest.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/api/backtest':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                self._json(200, backtest_summary())
-            elif parsed.path == '/fixed-goals.js':
-                self._asset('fixed-goals.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/goal-app.js':
-                self._asset('goal-app.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/api/goals':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if any(len(values) != 1 for values in query.values()):
-                    raise ValueError('Duplicate score request parameter.')
-                sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
-                _, competition = selection(sport, competition)  # only 'nhl' is accepted
-                action = query.get('action', ['status'])[0]
-                allowed = {'status': set(), 'performance': set(), 'board': {'date'}}
-                if action == 'performance' and 'date' in query:
-                    allowed['performance'] = {'date'}
-                if action not in allowed or set(query) - {'sport', 'competition', 'action'} != allowed[action]:
-                    raise ValueError('Invalid score request parameters.')
-                if sport == 'nhl' and self.server.fixed_pair.enabled:
-                    day = query.get('date', [str(current_game_day())])[0]
-                    date.fromisoformat(day)
-                    from nhl_five_hour import progress as frozen_progress
-                    games, stale = self.server.predictor.fixtures_with_freshness(day)
-                    import nhl_goal_tolerance
-                    fixed = self.server.fixed_pair.progress(day)
-                    if fixed:
-                        fixed['within_one'] = nhl_goal_tolerance.progress(self.server.goals, fixed['release'])
-                        import nhl_goal_rule
-                        fixed['user_rule'] = nhl_goal_rule.performance(self.server.goals, fixed['release'], day)
-                    result = {'fixed_pair': fixed, 'games': games,
-                              'feed_stale': stale, 'five_hour_trial': frozen_progress(self.server.goals),
-                              'refresh_seconds': 15}
-                elif action == 'status':
-                    result = self.server.goals.status(sport, competition)
-                elif action == 'performance':
-                    result = self.server.goals.performance(sport, competition, query.get('date', [None])[0])
-                    import score_tolerance
-                    result['within_tolerance'] = score_tolerance.progress(self.server.goals.ledger, sport, competition)
-                elif action == 'board':
-                    result = self.server.goals.board(sport, competition, query['date'][0])
-                self._json(200, result)
-            elif parsed.path == '/api/model-info':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                bundle, digest = verified_model_bundle(self.server.predictor.model_path)
-                comparison = bundle.get('comparison') or {}
-                self._json(200, {'name': 'NHL', 'source': 'Official NHL API',
-                    'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
-                    'completed_games': self.server.predictor.game_count,
-                    'input_collection': self.server.input_status,
-                    'goal_probability_validation': self.server.goals.probability_status,
-                    'selected_goal_model': self.server.fixed_pair.progress() if self.server.fixed_pair.enabled else None,
-                    'starter_validation': self.server.goals.starter_status,
-                    'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
-                    'data_quality': self.server.predictor.data_quality_status,
-                    'learning': {**self.server.learning_status, 'history': learning_history(),
-                                 'catchup': (self.server.catchup.history(5)
-                                             if getattr(self.server, 'catchup', None) else [])},
-                    'live_record': (lambda board: board.get('total') if isinstance(board, dict) else None)(self.server.prediction_scores()),
-                    'model': {'name': bundle['model_name'], 'version': digest,
-                        'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
-                        'trained_through': bundle.get('trained_through'), 'target': 'Regular-season home-team win, including overtime and shootouts',
-                        'features': bundle['feat_cols'], 'comparison': bundle.get('comparison'), 'report': {'test_accuracy': bundle['test_metrics']['accuracy'],
-                            'test_log_loss': bundle['test_metrics']['log_loss'], 'test_season': bundle['test_season'],
-                            'test_games': comparison.get('test_games'),
-                            'baseline_accuracy': comparison.get('baseline_test', {}).get('accuracy'),
-                            'note': 'Historical evaluation of the selected configuration; not prospective accuracy.'}}})
-            elif parsed.path == '/app.css':
-                self._asset('app.css', 'text/css; charset=utf-8')
-            elif parsed.path == '/app.js':
-                self._asset('app.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/login.js':
-                self._asset('login.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/motion.js':
-                self._asset('motion.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/arena-realistic.png':
-                self._asset('arena-realistic.png', 'image/png')
-            elif parsed.path == '/arena-player.png':
-                self._asset('arena-player.png', 'image/png')
-            elif parsed.path == '/arena.js':
-                self._asset('arena.js', 'text/javascript; charset=utf-8')
-            elif parsed.path == '/ice-poster.png':
-                self._asset('ice-poster.png', 'image/png')
-            elif parsed.path == '/ice-motion.mp4':
-                self._video()
-            elif parsed.path == '/ice-goal.mp4':
-                self._video('ice-goal.mp4')
-            elif parsed.path == '/ice-goal-poster.png':
-                self._asset('ice-goal-poster.png', 'image/png')
-            elif parsed.path == '/iceedge-cinematic.mp4':
-                self._video('iceedge-cinematic.mp4')
-            elif parsed.path == '/iceedge-cinematic-poster.png':
-                self._asset('iceedge-cinematic-poster.png', 'image/png')
-            elif parsed.path == '/iceedge-mark.svg':
-                self._asset('iceedge-mark.svg', 'image/svg+xml')
-            elif parsed.path.startswith('/logos/') and parsed.path in {f"/logos/{team['abbreviation']}.svg"
-                                 for team in self.server.predictor.active_teams}:
-                self._asset('logos/' + parsed.path.rsplit('/', 1)[-1], 'image/svg+xml')
-            elif parsed.path == '/api/auth/providers':
-                self._json(200, auth.provider_status(self._base_url()))
-            elif parsed.path in ('/api/auth/google', '/api/auth/apple'):
-                provider = parsed.path.rsplit('/', 1)[-1]
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if query and query != {'link': ['1']}:
-                    raise ValueError('Invalid sign-in options.')
-                linking_token = self._cookies().get(SESSION_COOKIE) if query else None
-                if query and not self._user():
-                    self._json(401, {'error': 'Sign in before connecting a provider.'})
-                    return
-                state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
-                try:
-                    location, config = auth.authorization_url(
-                        provider, self._base_url(), state, nonce)
-                    auth.create_oauth_flow(provider, state, nonce, linking_token)
-                except auth.AuthError as exc:
-                    self._redirect(f'/login?error={quote(str(exc))}')
-                    return
-                secure = config['redirect_uri'].startswith('https://')
-                same_site = 'None' if provider == 'apple' else 'Lax'
-                cookie = (f'{OAUTH_COOKIE}={provider}.{state}.{nonce}; Path=/; Max-Age=600; '
-                          f'HttpOnly; SameSite={same_site}{"; Secure" if secure else ""}')
-                self._redirect(location, (cookie,))
-            elif parsed.path == '/api/auth/google/callback':
-                query = parse_qs(parsed.query)
-                self._oauth_callback('google', query)
-            elif parsed.path == '/api/status':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                predictor = self.server.predictor
-                self._json(200, {
-                    'data_cutoff': predictor.data_cutoff.isoformat(),
-                    'refreshed_at': predictor.refreshed_at,
-                    'data_source': 'Official NHL API',
-                    'game_day': current_game_day().isoformat(),
-                    'game_day_timezone': 'America/New_York',
-                    'team_count': len(predictor.active_teams),
-                    'teams': predictor.active_teams,
-                    'archive_seasons': predictor.archive_seasons(),
-                })
-            elif parsed.path == '/api/schedule':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if set(query) != {'date'} or len(query['date']) != 1:
-                    raise ValueError('Exactly one date parameter is required.')
-                self._json(200, {'games': self.server.predictor.fixtures(query['date'][0])})
-            elif parsed.path in ('/api/live', '/api/estimates'):
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if set(query) != {'date'} or len(query['date']) != 1:
-                    raise ValueError('Exactly one date parameter is required.')
-                game_date = date.fromisoformat(query['date'][0])
-                today = current_game_day()
-                earliest = (date.fromisoformat(auth.PERFORMANCE_START_DATE) if parsed.path == '/api/estimates'
-                            else today - timedelta(days=30))
-                if game_date > today or game_date < earliest:
-                    raise ValueError(f'Choose a game day from {earliest} through {today}.')
-                forecasts_ready, forecast_message = True, ''
-                if parsed.path == '/api/estimates' and game_date == today:
-                    try:
-                        forecast_message = self.server.require_forecast_ready(game_date.isoformat())
-                    except (RuntimeError, ValueError) as exc:
-                        forecast_message = f'Learning check delayed. Using the last verified model: {exc}'
-                games = (self.server.predictor.live_predictions(game_date, forecasts_ready)
-                         if parsed.path == '/api/estimates' else self.server.predictor.fixtures(game_date, live=True))
-                predictor = self.server.predictor
-                feed_entries = ([getattr(predictor, '_live_cache', {}).get((game_date.isoformat(), forecasts_ready)),
-                                 getattr(predictor, '_scores_cache', {}).get(game_date.isoformat())]
-                                if parsed.path == '/api/estimates' else
-                                [getattr(predictor, '_fixture_cache', {}).get((game_date.isoformat(), True))])
-                age = max((time.monotonic() - entry[0] for entry in feed_entries if entry), default=0)
-                self._json(200, {
-                    'games': games,
-                    'forecast_message': forecast_message,
-                    **({'coverage': predictor.prediction_coverage(game_date, games)}
-                       if parsed.path == '/api/estimates' else {}),
-                    'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
-                    'refreshed_at': self.server.predictor.refreshed_at,
-                    'polled_at': datetime.now(timezone.utc).isoformat(),
-                    'refresh_seconds': LIVE_CACHE_SECONDS,
-                    'data_age_seconds': round(age, 1),
-                    'feed_stale': age >= LIVE_CACHE_SECONDS,
-                    **({'prediction_scores': self.server.prediction_scores()}
-                       if parsed.path == '/api/estimates' else {}),
-                })
-            elif parsed.path == '/api/predictions':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                self._json(200, self.server.prediction_scores())
-            elif parsed.path == '/api/archive':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if set(query) != {'season'} or len(query['season']) != 1:
-                    raise ValueError('Exactly one NHL archive season is required.')
-                self._json(200, recorded_predictions(self.server.predictor.game_archive(query['season'][0])))
-            elif parsed.path == '/api/history':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if set(query) != {'team'} or len(query['team']) != 1:
-                    raise ValueError('Exactly one team parameter is required.')
-                self._json(200, recorded_predictions(self.server.predictor.team_history(query['team'][0])))
-            elif parsed.path == '/api/nhl/standings':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                if parsed.query:
-                    raise ValueError('Standings take no parameters.')
-                if getattr(self.server, 'nhl_standings', None) is None:
-                    from nhl_game_centre import Standings
-                    self.server.nhl_standings = Standings()
-                self._json(200, self.server.nhl_standings.get(current_game_day().isoformat()))
-            elif parsed.path == '/api/nhl/game-centre':
-                if not self._user():
-                    self._json(401, {'error': 'Sign in to continue.'})
-                    return
-                query = parse_qs(parsed.query, keep_blank_values=True)
-                if set(query) != {'game'} or len(query['game']) != 1:
-                    raise ValueError('Exactly one game parameter is required.')
-                if getattr(self.server, 'game_centre', None) is None:
-                    from nhl_game_centre import GameCentre
-                    self.server.game_centre = GameCentre()
-                self._json(200, self.server.game_centre.get(query['game'][0]))
-            elif parsed.path in ('/admin', '/admin.js', '/api/admin/summary', '/api/admin/users'):
-                import admin
-                user = self._user()
-                if parsed.path == '/admin' and not user:
-                    self._redirect('/login')
-                elif not admin.is_admin(user):  # same answer as an unknown page: do not reveal the admin area
-                    self._json(404, {'error': 'Not found.'})
-                elif parsed.path == '/admin':
-                    self._asset('admin.html', 'text/html; charset=utf-8')
-                elif parsed.path == '/admin.js':
-                    self._asset('admin.js', 'text/javascript; charset=utf-8')
-                elif parsed.path == '/api/admin/users':
-                    self._json(200, {'me': user['id'], 'users': admin.list_users()})
-                else:
-                    self._json(200, admin.summary(self.server))
-            else:
-                self._json(404, {'error': 'Not found.'})
-        except (RuntimeError, ValueError) as exc:
-            self._json(400, {'error': friendly_feed_error(exc)})
-
-    def do_POST(self):
-        if not self._request_allowed():
-            return
-        path = urlparse(self.path).path
-        if path == '/api/auth/apple/callback':
-            try:
-                length = int(self.headers.get('Content-Length', '0'))
-                if (not 0 < length <= MAX_REQUEST_BYTES or
-                        self.headers.get_content_type() != 'application/x-www-form-urlencoded'):
-                    raise ValueError('Invalid sign-in response.')
-                form = parse_qs(self.rfile.read(length).decode('utf-8'))
-                self._oauth_callback('apple', form)
-            except (ValueError, UnicodeDecodeError):
-                self._redirect('/login?error=Invalid%20sign-in%20response.')
-            return
-        if path in ('/api/auth/signup', '/api/auth/login'):
-            try:
-                payload = self._read_json()
-                if not isinstance(payload, dict) or set(payload) != {'email', 'password'}:
-                    raise ValueError('Email and password are required.')
-                if (self.server.rate_limited('auth-ip:' + self.client_address[0], 10, 60)
-                        or self.server.rate_limited('auth-email:' + hashlib.sha256(
-                            str(payload['email']).strip().lower().encode()).hexdigest(), 10, 300)):
-                    self._json(429, {'error': 'Too many sign-in attempts. Try again later.'})
-                    return
-                user = (auth.create_user if path.endswith('signup') else auth.verify_user)(
-                    payload['email'], payload['password'])
-                token = auth.issue_session(user['id'])
-                self._json(200, {**user, 'redirect': self._sport_return()}, [('Set-Cookie', self._session_cookie(
-                    token, self._base_url().startswith('https://'))), ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
-            except (auth.AuthError, json.JSONDecodeError, TypeError, ValueError) as exc:
-                self._json(400 if path.endswith('signup') else 401, {'error': str(exc)})
-            return
-        if path in ('/api/auth/recovery/request', '/api/auth/recovery/confirm'):
-            try:
-                payload = self._read_json()
-                required = {'email'} if path.endswith('request') else {'token', 'password'}
-                if not isinstance(payload, dict) or set(payload) != required:
-                    raise ValueError('Invalid password recovery request.')
-                if self.server.rate_limited('recovery-ip:' + self.client_address[0], 10, 60):
-                    self._json(429, {'error': 'Too many recovery attempts. Try again later.'})
-                    return
-                if path.endswith('request'):
-                    email = auth.recovery_email(payload['email'])
-                    if self.server.rate_limited('recovery-email:' + hashlib.sha256(email.encode()).hexdigest(), 3, 300):
-                        self._json(429, {'error': 'Too many recovery attempts. Try again later.'})
-                        return
-                    if auth.mail_settings(self._base_url()) is None:
-                        self._json(503, {'error': 'Email delivery is not configured yet. Your account is unchanged.'})
-                    elif not self.server.queue_recovery(email, self._base_url()):
-                        self._json(429, {'error': 'Recovery is busy. Try again later.'})
-                    else:
-                        self._json(202, {'message': 'If an account uses this email, a reset link will be sent. Check your inbox or spam folder.'})
-                else:
-                    self._json(200, auth.reset_password(payload['token'], payload['password']))
-            except (auth.AuthError, TypeError, ValueError) as exc:
-                self._json(400, {'error': str(exc)})
-            return
-        if path == '/api/auth/logout':
-            auth.end_session(self._cookies().get(SESSION_COOKIE))
-            self._json(200, {'status': 'signed out'}, [
-                ('Set-Cookie', self._clear_cookie(SESSION_COOKIE)), ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
-            return
-        user = self._user()
-        if not user:
-            self._json(401, {'error': 'Sign in to continue.'})
-            return
-        if path in ('/api/admin/delete-user', '/api/admin/sign-out-user'):
-            import admin
-            if not admin.is_admin(user):
-                self._json(404, {'error': 'Not found.'})
-                return
-            try:
-                payload = self._read_json()
-                if not isinstance(payload, dict) or set(payload) != {'user_id'}:
-                    raise ValueError('Invalid admin request.')
-                action = admin.delete_user if path.endswith('delete-user') else admin.sign_out_user
-                self._json(200, action(user, payload['user_id']))
-            except (TypeError, ValueError) as exc:
-                self._json(400, {'error': str(exc)})
-            return
-        if path in ('/api/auth/verification/request', '/api/auth/verification/confirm'):
-            try:
-                payload = self._read_json()
-                required = set() if path.endswith('request') else {'token'}
-                if not isinstance(payload, dict) or set(payload) != required:
-                    raise ValueError('Invalid verification request.')
-                if (self.server.rate_limited('verify-ip:' + self.client_address[0], 10, 60)
-                        or self.server.rate_limited('verify-user:' + user['id'], 5, 300)):
-                    self._json(429, {'error': 'Too many verification attempts. Try again later.'})
-                    return
-                if path.endswith('request'):
-                    if self.server.rate_limited('verify-resend:' + user['id'], 1, 60):
-                        self._json(429, {'error': 'Wait one minute before requesting another verification email.'})
-                        return
-                    if auth.mail_settings(self._base_url()) is None:
-                        self._json(503, {'error': 'Email delivery is not configured yet. Your account is unchanged.'})
-                        return
-                    self._json(202, auth.send_email_verification(user, self._base_url()))
-                else:
-                    self._json(200, auth.confirm_email_verification(user['id'], payload['token']))
-            except (auth.AuthError, TypeError, ValueError) as exc:
-                self._json(400, {'error': str(exc)})
-            return
-        if path != '/api/predict':
-            self._json(404, {'error': 'Not found.'})
-            return
+    def _predict(self):
         try:
             payload = self._read_json()
             required = {'home', 'away', 'game_date'}
@@ -1983,59 +1360,207 @@ class AppHandler(BaseHTTPRequestHandler):
         except (json.JSONDecodeError, RuntimeError, TypeError, ValueError) as exc:
             self._json(400, {'error': friendly_feed_error(exc)})
 
-    def _oauth_callback(self, provider, params):
-        if any(len(params.get(key, [])) != 1 for key in ('state',)) or any(
-                len(params.get(key, [])) > 1 for key in ('code', 'error')):
-            self._redirect('/login?error=Invalid%20sign-in%20response.', (self._clear_cookie(OAUTH_COOKIE),))
-            return
-        state = (params.get('state') or [''])[0]
-        code = (params.get('code') or [''])[0]
-        error = (params.get('error') or [''])[0]
-        try:
-            saved_provider, saved_state, nonce = self._cookies().get(OAUTH_COOKIE, '').split('.', 2)
-        except ValueError:
-            saved_provider = saved_state = nonce = ''
-        if (saved_provider != provider or not auth.FLOW_TOKEN.fullmatch(state)
-                or not auth.FLOW_TOKEN.fullmatch(saved_state) or not hmac.compare_digest(saved_state, state)):
-            self._redirect('/login?error=Sign-in%20session%20expired.', (self._clear_cookie(OAUTH_COOKIE),))
-            return
-        try:
-            flow = auth.consume_oauth_flow(provider, state, nonce)
-            if error or not code or len(code) > MAX_REQUEST_BYTES:
-                raise auth.AuthError('Sign-in was cancelled or returned an invalid response.')
-            profile = auth.verified_profile(provider, code, flow['nonce'], self._base_url())
-            user = auth.verified_social_user(provider, profile, flow['linking_session'])
-            token = auth.issue_session(user['id'])
-        except auth.AuthError as exc:
-            self._redirect(f'/login?error={quote(str(exc))}', (self._clear_cookie(OAUTH_COOKIE),))
-            return
-        self._redirect(self._sport_return(), (self._session_cookie(token, self._base_url().startswith('https://')),
-                             self._clear_cookie(OAUTH_COOKIE), self._clear_cookie('ie_sport_return')))
-
-    def do_OPTIONS(self):
-        self._method_not_allowed()
-
-    def do_HEAD(self):
-        self._method_not_allowed()
-
-    def do_PUT(self):
-        self._method_not_allowed()
-
-    def do_PATCH(self):
-        self._method_not_allowed()
-
-    def do_DELETE(self):
-        self._method_not_allowed()
-
-    def do_TRACE(self):
-        self._method_not_allowed()
-
-    def _method_not_allowed(self):
-        if self._request_allowed():
-            self._json(405, {'error': 'Method not allowed.'})
-
-    def log_message(self, _format_string, *_args):
-        return
+    def _app_get(self, parsed):
+        if parsed.path == '/ready':
+            operations = self.server.operational_status()
+            try:
+                ready = trained_probability(0, 0, 1, 1200) is not None
+                with auth._db() as connection:
+                    connection.execute('SELECT 1 FROM users LIMIT 1').fetchone()
+                ready = ready and self.server.predictor.game_count > 0 and operations['status'] == 'ok'
+            except Exception:
+                ready = False
+            self._json(200 if ready else 503, {**operations, 'status': 'ok' if ready else 'unavailable'})
+        elif parsed.path in PAGE_ROUTES:
+            if not self._user():
+                self._redirect('/login')
+            else:
+                query = parse_qs(parsed.query)
+                sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
+                if sport != 'nhl' or competition not in (None, 'nhl', 'auto'):
+                    # Old links to removed sports (or mistyped ones) open the NHL page (NHL-only since 2026-12-16).
+                    self._redirect('/' if sport != 'nhl' else parsed.path)
+                    return True
+                self._send_bytes(200, render_page(parsed.path).encode('utf-8'), 'text/html; charset=utf-8')
+        elif parsed.path == '/api/backtest':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            self._json(200, backtest_summary())
+        elif parsed.path == '/api/goals':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if any(len(values) != 1 for values in query.values()):
+                raise ValueError('Duplicate score request parameter.')
+            sport, competition = query.get('sport', ['nhl'])[0], query.get('competition', [None])[0]
+            _, competition = selection(sport, competition)  # only 'nhl' is accepted
+            action = query.get('action', ['status'])[0]
+            allowed = {'status': set(), 'performance': set(), 'board': {'date'}}
+            if action == 'performance' and 'date' in query:
+                allowed['performance'] = {'date'}
+            if action not in allowed or set(query) - {'sport', 'competition', 'action'} != allowed[action]:
+                raise ValueError('Invalid score request parameters.')
+            if sport == 'nhl' and self.server.fixed_pair.enabled:
+                day = query.get('date', [str(current_game_day())])[0]
+                date.fromisoformat(day)
+                from nhl_five_hour import progress as frozen_progress
+                games, stale = self.server.predictor.fixtures_with_freshness(day)
+                import nhl_goal_tolerance
+                fixed = self.server.fixed_pair.progress(day)
+                if fixed:
+                    fixed['within_one'] = nhl_goal_tolerance.progress(self.server.goals, fixed['release'])
+                    import nhl_goal_rule
+                    fixed['user_rule'] = nhl_goal_rule.performance(self.server.goals, fixed['release'], day)
+                result = {'fixed_pair': fixed, 'games': games,
+                          'feed_stale': stale, 'five_hour_trial': frozen_progress(self.server.goals),
+                          'refresh_seconds': 15}
+            elif action == 'status':
+                result = self.server.goals.status(sport, competition)
+            elif action == 'performance':
+                result = self.server.goals.performance(sport, competition, query.get('date', [None])[0])
+                import score_tolerance
+                result['within_tolerance'] = score_tolerance.progress(self.server.goals.ledger, sport, competition)
+            elif action == 'board':
+                result = self.server.goals.board(sport, competition, query['date'][0])
+            self._json(200, result)
+        elif parsed.path == '/api/model-info':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            bundle, digest = verified_model_bundle(self.server.predictor.model_path)
+            comparison = bundle.get('comparison') or {}
+            self._json(200, {'name': 'NHL', 'source': 'Official NHL API',
+                'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
+                'completed_games': self.server.predictor.game_count,
+                'input_collection': self.server.input_status,
+                'goal_probability_validation': self.server.goals.probability_status,
+                'selected_goal_model': self.server.fixed_pair.progress() if self.server.fixed_pair.enabled else None,
+                'starter_validation': self.server.goals.starter_status,
+                'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
+                'data_quality': self.server.predictor.data_quality_status,
+                'learning': {**self.server.learning_status, 'history': learning_history(),
+                             'catchup': (self.server.catchup.history(5)
+                                         if getattr(self.server, 'catchup', None) else [])},
+                'live_record': (lambda board: board.get('total') if isinstance(board, dict) else None)(self.server.prediction_scores()),
+                'model': {'name': bundle['model_name'], 'version': digest,
+                    'trained_games': bundle.get('training_games') or (int(bundle['scaler'].n_samples_seen_) if bundle.get('scaler') else None),
+                    'trained_through': bundle.get('trained_through'), 'target': 'Regular-season home-team win, including overtime and shootouts',
+                    'features': bundle['feat_cols'], 'comparison': bundle.get('comparison'), 'report': {'test_accuracy': bundle['test_metrics']['accuracy'],
+                        'test_log_loss': bundle['test_metrics']['log_loss'], 'test_season': bundle['test_season'],
+                        'test_games': comparison.get('test_games'),
+                        'baseline_accuracy': comparison.get('baseline_test', {}).get('accuracy'),
+                        'note': 'Historical evaluation of the selected configuration; not prospective accuracy.'}}})
+        elif parsed.path == '/api/status':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            predictor = self.server.predictor
+            self._json(200, {
+                'data_cutoff': predictor.data_cutoff.isoformat(),
+                'refreshed_at': predictor.refreshed_at,
+                'data_source': 'Official NHL API',
+                'game_day': current_game_day().isoformat(),
+                'game_day_timezone': 'America/New_York',
+                'team_count': len(predictor.active_teams),
+                'teams': predictor.active_teams,
+                'archive_seasons': predictor.archive_seasons(),
+            })
+        elif parsed.path == '/api/schedule':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if set(query) != {'date'} or len(query['date']) != 1:
+                raise ValueError('Exactly one date parameter is required.')
+            self._json(200, {'games': self.server.predictor.fixtures(query['date'][0])})
+        elif parsed.path in ('/api/live', '/api/estimates'):
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if set(query) != {'date'} or len(query['date']) != 1:
+                raise ValueError('Exactly one date parameter is required.')
+            game_date = date.fromisoformat(query['date'][0])
+            today = current_game_day()
+            earliest = (date.fromisoformat(auth.PERFORMANCE_START_DATE) if parsed.path == '/api/estimates'
+                        else today - timedelta(days=30))
+            if game_date > today or game_date < earliest:
+                raise ValueError(f'Choose a game day from {earliest} through {today}.')
+            forecasts_ready, forecast_message = True, ''
+            if parsed.path == '/api/estimates' and game_date == today:
+                try:
+                    forecast_message = self.server.require_forecast_ready(game_date.isoformat())
+                except (RuntimeError, ValueError) as exc:
+                    forecast_message = f'Learning check delayed. Using the last verified model: {exc}'
+            games = (self.server.predictor.live_predictions(game_date, forecasts_ready)
+                     if parsed.path == '/api/estimates' else self.server.predictor.fixtures(game_date, live=True))
+            predictor = self.server.predictor
+            feed_entries = ([getattr(predictor, '_live_cache', {}).get((game_date.isoformat(), forecasts_ready)),
+                             getattr(predictor, '_scores_cache', {}).get(game_date.isoformat())]
+                            if parsed.path == '/api/estimates' else
+                            [getattr(predictor, '_fixture_cache', {}).get((game_date.isoformat(), True))])
+            age = max((time.monotonic() - entry[0] for entry in feed_entries if entry), default=0)
+            self._json(200, {
+                'games': games,
+                'forecast_message': forecast_message,
+                **({'coverage': predictor.prediction_coverage(game_date, games)}
+                   if parsed.path == '/api/estimates' else {}),
+                'data_cutoff': self.server.predictor.data_cutoff.isoformat(),
+                'refreshed_at': self.server.predictor.refreshed_at,
+                'polled_at': datetime.now(timezone.utc).isoformat(),
+                'refresh_seconds': LIVE_CACHE_SECONDS,
+                'data_age_seconds': round(age, 1),
+                'feed_stale': age >= LIVE_CACHE_SECONDS,
+                **({'prediction_scores': self.server.prediction_scores()}
+                   if parsed.path == '/api/estimates' else {}),
+            })
+        elif parsed.path == '/api/predictions':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            self._json(200, self.server.prediction_scores())
+        elif parsed.path == '/api/archive':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if set(query) != {'season'} or len(query['season']) != 1:
+                raise ValueError('Exactly one NHL archive season is required.')
+            self._json(200, recorded_predictions(self.server.predictor.game_archive(query['season'][0])))
+        elif parsed.path == '/api/history':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if set(query) != {'team'} or len(query['team']) != 1:
+                raise ValueError('Exactly one team parameter is required.')
+            self._json(200, recorded_predictions(self.server.predictor.team_history(query['team'][0])))
+        elif parsed.path == '/api/nhl/standings':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            if parsed.query:
+                raise ValueError('Standings take no parameters.')
+            if getattr(self.server, 'nhl_standings', None) is None:
+                from nhl_game_centre import Standings
+                self.server.nhl_standings = Standings()
+            self._json(200, self.server.nhl_standings.get(current_game_day().isoformat()))
+        elif parsed.path == '/api/nhl/game-centre':
+            if not self._user():
+                self._json(401, {'error': 'Sign in to continue.'})
+                return True
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            if set(query) != {'game'} or len(query['game']) != 1:
+                raise ValueError('Exactly one game parameter is required.')
+            if getattr(self.server, 'game_centre', None) is None:
+                from nhl_game_centre import GameCentre
+                self.server.game_centre = GameCentre()
+            self._json(200, self.server.game_centre.get(query['game'][0]))
+        else:
+            return False
+        return True
 
 
 def configured_predictor(data_dir=None, model_path=None):
