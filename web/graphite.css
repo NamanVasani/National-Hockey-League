@@ -431,3 +431,58 @@ html[data-theme] .login-shell>.auth-card .auth-top b { color:var(--muted); }
   html[data-theme] .login-page .login-story { height:300px; }
   html[data-theme] .login-shell>.auth-card { padding:24px 20px; border-top:1px solid var(--line); }
 }
+
+/* ---------- Fixes after first screenshot pass ---------- */
+html[data-theme] .sidebar nav a>span { width:auto; font-size:16px; line-height:1.3; }
+html[data-theme] .club-search input { min-height:44px; padding:0; border:0; background:transparent; box-shadow:none; }
+html[data-theme] .live-games { grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr)); }
+html[data-theme] .live-game summary { color:var(--muted); font-weight:500; }
+html[data-theme] .ledger-result,html[data-theme] .history-result { display:inline-block; white-space:nowrap; line-height:1.5; }
+.ie-gauge-text { position:relative; margin-top:-62px; }
+.ie-gauge .ie-legend { margin-top:10px; }
+/* Performance: wireframe order — strip, accuracy, model on track, daily + record, then three cards */
+html[data-theme] body[data-page="performance"] main { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:20px; align-items:start; }
+html[data-theme] body[data-page="performance"] main>* { grid-column:1/-1; }
+html[data-theme] body[data-page="performance"] #performance { display:contents; }
+html[data-theme] body[data-page="performance"] #performance>article { grid-column:1/-1; order:2; margin:0 0 22px; }
+html[data-theme] body[data-page="performance"] #reliability-card { order:3; }
+html[data-theme] body[data-page="performance"] main>.panel:not(.backtest) { order:4; margin:0 0 22px; }
+html[data-theme] body[data-page="performance"] #performance>#confident-card,html[data-theme] body[data-page="performance"] #performance>article:nth-child(2),html[data-theme] body[data-page="performance"] main>.backtest { grid-column:auto; order:5; margin:0; align-self:stretch; }
+@media (max-width:900px) {
+  html[data-theme] body[data-page="performance"] main { grid-template-columns:minmax(0,1fr); }
+  html[data-theme] body[data-page="performance"] main>.backtest,html[data-theme] body[data-page="performance"] #performance>article { margin-bottom:16px; }
+  html[data-theme] .scoreboard { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:8px; padding:12px 0; }
+  html[data-theme] .score-team,html[data-theme] .score-team.home { display:flex; align-items:center; gap:8px; min-width:0; }
+  html[data-theme] .score-team.home { flex-direction:row-reverse; text-align:right; }
+  html[data-theme] .score-team b { flex:1 1 auto; min-width:0; font-size:16px; }
+  html[data-theme] .score-team strong { font-size:26px; }
+  html[data-theme] .live-game .team-shield { width:34px; height:34px; }
+}
+html[data-theme] .result-grid { grid-template-columns:190px minmax(0,1fr); }
+html[data-theme] .probability-ring>div { position:relative; z-index:1; }
+/* Schedule rows (wireframe: time column, one line of teams, detail line, link on the right) */
+html[data-theme] .game-card { grid-template-columns:100px minmax(0,1fr); align-items:center; }
+html[data-theme] .game-time { border-right:0; }
+html[data-theme] .game-content { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; align-items:center; }
+html[data-theme] .game-content .game-teams { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; grid-column:1; }
+html[data-theme] .game-teams>div,html[data-theme] .game-teams>div:last-child { text-align:left; }
+html[data-theme] .game-teams .team-code,html[data-theme] .game-teams>div:last-child .team-code { flex-direction:row; gap:8px; padding:0; background:none; }
+html[data-theme] .game-teams .team-shield,html[data-theme] .game-teams img.team-shield { width:30px; height:30px; }
+html[data-theme] .game-teams strong { font-size:17px; font-weight:600; }
+html[data-theme] .game-teams small { display:none; }
+html[data-theme] .game-teams>b { font-size:16px; font-weight:400; }
+html[data-theme] .game-content .fixture-detail { grid-column:1; margin-top:4px; }
+html[data-theme] .game-content .module-inline-link { grid-column:2; grid-row:1 / span 2; }
+@media (max-width:900px) {
+  html[data-theme] .game-card { grid-template-columns:72px minmax(0,1fr); gap:10px; }
+  html[data-theme] .game-content { grid-template-columns:minmax(0,1fr); }
+  html[data-theme] .game-content .module-inline-link { grid-column:1; grid-row:auto; }
+  html[data-theme] .result-grid { grid-template-columns:minmax(0,1fr); }
+}
+html[data-theme] td.ledger-result,html[data-theme] td.history-result { display:table-cell; padding:12px; border-radius:0; background:transparent; }
+html[data-theme] td.ledger-result.true,html[data-theme] td.history-result.w { color:var(--good); background:transparent; }
+html[data-theme] td.ledger-result.false,html[data-theme] td.history-result.l { color:var(--bad); background:transparent; }
+html[data-theme] td.ledger-result.pending,html[data-theme] td.ledger-result.not_scored,html[data-theme] td.history-result.otl { color:var(--muted); background:transparent; }
+html[data-theme] th { white-space:nowrap; }
+html[data-theme] .login-shell>.auth-card .social-login a { text-decoration:none; }
+@media (max-width:900px) { html[data-theme] .login-page .scene-intro { display:none; } }
