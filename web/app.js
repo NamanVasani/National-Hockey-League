@@ -266,8 +266,9 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     paintTeams($('#prediction-result'), result.away, result.home);
     const winnerColor = TEAM_COLORS[result.winner];
     if (winnerColor) $('#prediction-result').style.setProperty('--winner-color', winnerColor);
-    $('#probability-ring').querySelector('svg')?.remove();
-    $('#probability-ring').prepend(ringSVG(winnerProbability));
+    const ringHost = $('#probability-ring'), oldRing = ringHost.querySelector('svg');
+    if (oldRing && typeof oldRing.remove === 'function') oldRing.remove();
+    (ringHost.prepend || ringHost.append).call(ringHost, ringSVG(winnerProbability));
     $('#away-label').textContent = `${result.away} · Away`;
     $('#home-label').textContent = `${result.home} · Home`;
     $('#away-value').textContent = percent(result.away_probability);
@@ -391,7 +392,7 @@ function liveGameCard(game, index) {
   awayMeter.style.width = percent(game.away_probability);
   meter.setAttribute('role', 'img');
   meter.setAttribute('aria-label', `${game.away} ${percent(game.away_probability)}, ${game.home} ${percent(game.home_probability)}`);
-  meter.dataset.tip = `${game.away_name} ${percent(game.away_probability)} · ${game.home_name} ${percent(game.home_probability)}`;
+  meter.setAttribute('data-tip', `${game.away_name} ${percent(game.away_probability)} · ${game.home_name} ${percent(game.home_probability)}`);
   meter.append(awayMeter);
   probability.append(values, meter);
   const picks = node('div', 'prediction-calls');
@@ -1067,8 +1068,8 @@ function renderReliability(reliability) {
   range.setAttribute('role', 'img');
   range.setAttribute('aria-label', `Accuracy ${percent(overall.accuracy)}, 95% range ${percent(overall.low)} to ${percent(overall.high)}, expected ${percent(overall.expected)}`);
   const band = node('i'); band.style.left = percent(overall.low); band.style.width = percent(overall.high - overall.low);
-  const dot = node('b'); dot.style.left = percent(overall.accuracy); dot.dataset.tip = `Recorded accuracy ${percent(overall.accuracy)}`;
-  const expected = node('em'); expected.style.left = percent(overall.expected); expected.dataset.tip = `Expected if probabilities are honest: ${percent(overall.expected)}`;
+  const dot = node('b'); dot.style.left = percent(overall.accuracy); dot.setAttribute('data-tip', `Recorded accuracy ${percent(overall.accuracy)}`);
+  const expected = node('em'); expected.style.left = percent(overall.expected); expected.setAttribute('data-tip', `Expected if probabilities are honest: ${percent(overall.expected)}`);
   range.append(band, expected, dot);
   const scale = node('div', 'ie-range-scale');
   scale.append(node('span', '', '0%'), node('span', '', '50%'), node('span', '', '100%'));
@@ -1080,7 +1081,7 @@ function renderReliability(reliability) {
     const fill = node('i');
     fill.style.width = percent(bin.accuracy || 0);
     bar.append(fill);
-    row.dataset.tip = `${bin.scored} picks`;
+    row.setAttribute('data-tip', `${bin.scored} picks`);
     row.append(node('span', '', `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'} said`), bar, node('b', '', percent(bin.accuracy)));
     binList.append(row);
   }

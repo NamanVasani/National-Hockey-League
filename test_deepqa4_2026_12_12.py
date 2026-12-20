@@ -54,7 +54,7 @@ class GuessablePasswords(unittest.TestCase):
 
 class ReadableText(unittest.TestCase):
     def test_no_css_text_below_16px_or_forced_all_caps(self):
-        for name in ('app.css', 'sports.css'):
+        for name in ('app.css', 'sports.css', 'graphite.css'):
             css = (WEB / name).read_text()
             for value, unit in re.findall(r'font-size:\s*(\d*\.?\d+)(px|rem|em)\b', css):
                 size = float(value) * (16 if unit != 'px' else 1)
@@ -62,7 +62,7 @@ class ReadableText(unittest.TestCase):
             self.assertNotIn('uppercase', css.replace(' ', ''), name)
 
     def test_no_wide_letter_spacing(self):
-        for name in ('app.css', 'sports.css'):
+        for name in ('app.css', 'sports.css', 'graphite.css'):
             for value, unit in re.findall(r'letter-spacing:\s*(-?\d*\.?\d+)(px|em)', (WEB / name).read_text()):
                 em = float(value) / 16 if unit == 'px' else float(value)
                 self.assertLessEqual(em, 0.02, f'{name}: letter-spacing {value}{unit}')
