@@ -520,3 +520,4 @@ html[data-theme] .live-game .score-divider { align-self:center; }
   .date-strip button { flex:1 1 0; min-width:0; padding:4px 2px; }
   html[data-theme] th { white-space:normal; }
 }
+html[data-theme] .live-game .score-divider { display:block; }
