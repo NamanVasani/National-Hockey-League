@@ -546,7 +546,7 @@ html[data-theme] #fixed-summary .goal-more article { display:grid; gap:6px; padd
 html[data-theme] #fixed-summary .goal-more .success-rule,html[data-theme] #fixed-summary .goal-more .within-one { margin-top:12px; }
 html[data-theme] #fixed-summary .goal-more strong { font-size:22px; }
 /* Capture missed: never predicted, so smaller and quieter, listed after the real picks. */
-html[data-theme] #fixed-games .goal-capture-missed { opacity:.62; background:transparent; border-style:dashed; box-shadow:none; }
+html[data-theme] #fixed-games .goal-capture-missed { align-self:start; opacity:.62; background:transparent; border-style:dashed; box-shadow:none; }
 html[data-theme] #fixed-games .goal-capture-missed .scoreboard { display:none; }
 html[data-theme] #fixed-games .goal-capture-missed:hover { transform:none; box-shadow:none; }
 
@@ -582,3 +582,6 @@ html[data-theme] .standings-table td.st-team { white-space:nowrap; }
   html[data-theme] .standings-table td.st-team[data-short]::after { content:attr(data-short); font-size:16px; }
   html[data-theme] .standings-block .history-table-wrap { overflow-x:visible; }
 }
+/* "Tested on past games" box had a fixed dark background, unreadable in light theme. */
+html[data-theme] .backtest { background:var(--surface); color:var(--text); border-color:var(--line); }
+html[data-theme] .backtest-next { background:var(--accent-soft); color:var(--text); }
