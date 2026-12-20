@@ -17,7 +17,8 @@
   "goals/exact/*.json",
   "goals/exact/features/*",
   "goals/exact/shifts/*",
-  "goals/nhl/*"
+  "goals/nhl/*",
+  "nhl_web_stats/*"
  ],
  "exclude": [
   "*/releases/*",
