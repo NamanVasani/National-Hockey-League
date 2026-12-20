@@ -164,7 +164,7 @@ class WebStatsFallback(unittest.TestCase):
             result = nhl_starter_model.collect([20262027], root)
             self.assertEqual(result['failed'], [])
             cached = json.loads((Path(root) / 'seasons' / '20262027.json').read_text())
-        self.assertIn('api-web.nhle.com', cached['source'])
+        self.assertIn('api-web.nhle.com', cached['payload']['rebuilt_from'])
         askarov = next(row for row in cached['payload']['data'] if row['playerId'] == 8482137)
         self.assertEqual((askarov['goalieFullName'], askarov['timeOnIce'], askarov['savePct']),
                          ('Yaroslav Askarov', 3900, 0.90909))

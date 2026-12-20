@@ -82,8 +82,35 @@ def current_season(today=None):
 
 
 def fetch_json(url, timeout=30):
-    payload = _fetch_json_once(url, timeout)
+    try:
+        payload = _fetch_json_once(url, timeout)
+    except RuntimeError as error:
+        rebuilt = _rebuilt_season_report(url, error, timeout)
+        if rebuilt is None:
+            raise
+        return rebuilt
     return _complete_capped_report(url, payload, timeout)
+
+
+def _rebuilt_season_report(url, error, timeout):
+    """A whole-season per-game statistics request (start=0, limit=-1, seasonId=... and gameTypeId=2) that the
+    statistics API rejected with HTTP 400 is answered with the same rows rebuilt from api-web.nhle.com.
+    Callers such as nhl_starter_model (whose source is fingerprinted by pinned models) stay unchanged."""
+    if not _is_rejected_filter(error):
+        return None
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    match = re.fullmatch(r'seasonId=(\d{8}) and gameTypeId=2', query.get('cayenneExp', ''))
+    path = parts.path.split('/stats/rest/en/', 1)[-1]
+    if (parts.hostname != 'api.nhle.com' or match is None or query.get('isGame') != 'true'
+            or query.get('isAggregate', 'false') != 'false' or query.get('start', '0') != '0'
+            or query.get('limit') != '-1'):
+        return None
+    import nhl_web_stats
+    if path not in nhl_web_stats.REPORT_ROWS:
+        return None
+    rows = nhl_web_stats.report(path, validate_season(match.group(1)), timeout)
+    return {'data': rows, 'total': len(rows), 'rebuilt_from': nhl_web_stats.SOURCE}
 
 
 def _complete_capped_report(url, payload, timeout):
