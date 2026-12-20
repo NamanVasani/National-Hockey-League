@@ -601,3 +601,6 @@ html[data-theme] .backtest-next { background:var(--accent-soft); color:var(--tex
 html[data-theme] .archive-game-head { color:var(--muted); border-bottom-color:var(--line); }
 html[data-theme] .auth-card .auth-message,html[data-theme] .verification-shell .auth-message { color:var(--bad)!important; }
 html[data-theme="light"] .state-tag.upcoming { color:#7A5418; }
+/* Audit 21 Dec: the "NHL game ↗" link sat ~20px below the status chip. Line it up (dashboard left as-is). */
+html[data-theme] body:not([data-page="dashboard"]) .live-game-top { align-items:center; }
+html[data-theme] body:not([data-page="dashboard"]) .live-game-top .module-inline-link { margin-top:0; }

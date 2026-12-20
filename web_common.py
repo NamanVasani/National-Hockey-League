@@ -223,6 +223,15 @@ class CommonHandler(BaseHTTPRequestHandler):
         body = json.dumps(payload, allow_nan=False, separators=(',', ':')).encode('utf-8')
         self._send_bytes(status, body, 'application/json; charset=utf-8', headers)
 
+    def _not_found(self, path=None):
+        """Browsers get a styled 404 page; /api/ callers and scripts keep the JSON error (audit 21 Dec)."""
+        path = urlparse(self.path).path if path is None else path
+        accept = self.headers.get('Accept', '') if self.headers else ''
+        if not path.startswith('/api/') and 'text/html' in accept:
+            self._send_bytes(404, (WEB_DIR / 'not-found.html').read_bytes(), 'text/html; charset=utf-8')
+        else:
+            self._json(404, {'error': 'Not found.'})
+
     def _asset(self, filename, content_type):
         self._send_bytes(200, (WEB_DIR / filename).read_bytes(), content_type)
 
@@ -346,7 +355,7 @@ class CommonHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         try:
             if not self._app_get(parsed) and not self._common_get(parsed):
-                self._json(404, {'error': 'Not found.'})
+                self._not_found(parsed.path)
         except (RuntimeError, ValueError) as exc:
             self._json(400, {'error': friendly_feed_error(exc)})
 

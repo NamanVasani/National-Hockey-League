@@ -895,14 +895,14 @@ async function loadArchiveSeason(season, silent = false) {
     $('#archive-games').scrollTop = scrollPosition;
     const summary = $('#archive-summary');
     summary.replaceChildren(...[
-      ['Matches played', archive.total_games], ['Completed', archive.completed_games], ['Goals scored', archive.total_goals],
+      ['Matches so far', archive.total_games], ['Completed', archive.completed_games], ['Goals scored', archive.total_goals],
     ].map(([label, value]) => {
       const item = node('div');
       item.append(node('strong', '', String(value)), node('span', '', label));
       return item;
     }));
     summary.hidden = false;
-    setMessage(message, archive.season_label + ' · all ' + archive.total_games + ' played matches · newest game days first');
+    setMessage(message, archive.season_label + ' · ' + archive.total_games + ' matches so far (' + archive.completed_games + ' completed) · newest game days first');
     message.classList.add('archive-status');
     if (!archive.games.length) $('#archive-games').append(node('p', 'archive-empty', 'No played matches have been recorded for this season yet.'));
     archiveRefreshAt = Date.now();
