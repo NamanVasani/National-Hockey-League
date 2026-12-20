@@ -1127,11 +1127,11 @@ function renderPerformanceStrip(days, overall) {
     item.append(node('span', '', label), node('strong', '', value), node('small', '', note));
     return item;
   };
-  const cells = [cell('Settled picks', String(total), 'pending games excluded'),
-    cell('Picks that came true', String(successes), 'saved before each game')];
+  const cells = [cell('Settled picks', String(total), 'this season · pending games excluded'),
+    cell('Picks that came true', String(successes), total ? `${percent(successes / total)} of ${total} settled picks` : 'saved before each game')];
   if (overall) {
-    cells.push(cell('Expected for honest odds', percent(overall.expected), `95% range ${percent(overall.low)}–${percent(overall.high)}`),
-      cell('Always pick home', percent(overall.home_baseline), 'the simple baseline'));
+    cells.push(cell('Expected for honest odds', percent(overall.expected), `this season · 95% range ${percent(overall.low)}–${percent(overall.high)}`),
+      cell('Always pick home', percent(overall.home_baseline), 'same games this season'));
   }
   strip.replaceChildren(...cells);
   strip.hidden = false;

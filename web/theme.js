@@ -97,6 +97,7 @@
 
   /* ---------- Count-up numbers ---------- */
   var COUNT = '.daily-score strong, .chart-number, .history-stats strong, .archive-summary strong, .perf-strip strong, .ie-strip strong, #winner-probability, .model-stats strong, .goal-count-strip strong';
+  var seen = {};
   function ease(t) { return 1 - Math.pow(1 - t, 3); }
   function countUp(el) {
     var node = el.firstChild;
@@ -104,7 +105,11 @@
     var text = node.data;
     if (el.__ieFinal === text) return;
     el.__ieFinal = text;
-    if (reduce) return;
+    // Audit 21 Dec: numbers were caught mid-animation (36 settled picks next to 130 correct; 1.39% for 3 of 20).
+    // Animate a number only once per page view, never in a hidden tab, and always snap to the true value.
+    var key = (el.id || el.className || el.tagName) + '|' + text;
+    if (reduce || document.hidden || seen[key]) return;
+    seen[key] = true;
     var m = text.match(/-?[\d,]*\.?\d+/);
     if (!m) return;
     var raw = m[0], target = parseFloat(raw.replace(/,/g, ''));
@@ -122,6 +127,7 @@
     }
     node.data = fmt(0);
     requestAnimationFrame(step);
+    setTimeout(function () { if (node.parentNode === el && el.__ieFinal === text) node.data = text; }, dur + 150);
   }
   function scanCounts() { var els = document.querySelectorAll(COUNT); for (var i = 0; i < els.length; i++) countUp(els[i]); }
 
