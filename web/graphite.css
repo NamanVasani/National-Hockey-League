@@ -487,3 +487,36 @@ html[data-theme] th { white-space:nowrap; }
 html[data-theme] body[data-page="performance"] main>.backtest .backtest-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 html[data-theme] .login-shell>.auth-card .social-login a { text-decoration:none; }
 @media (max-width:900px) { html[data-theme] .login-page .scene-intro { display:none; } }
+
+/* ---------- Review fixes (readable names, no letter-splitting, full-height sidebar) ---------- */
+html[data-theme] body { overflow-wrap:break-word; word-break:normal; }
+/* Sidebar column colour runs the full page height, also below the fixed sidebar on long pages */
+html[data-theme] body:not(.login-page),html[data-theme] body.admin-page { background:linear-gradient(to right,var(--surface) calc(var(--sidebar-width) - 1px),var(--line) calc(var(--sidebar-width) - 1px),var(--line) var(--sidebar-width),var(--bg) var(--sidebar-width)); }
+html[data-theme] .sidebar { min-height:100vh; min-height:100svh; }
+/* Game cards: 3 columns, team names wrap instead of being cut */
+html[data-theme] .live-games { grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); }
+html[data-theme] .score-team b { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:normal; word-break:normal; line-height:1.25; }
+html[data-theme] .score-team { min-width:0; }
+/* Tested on past games: 2x2 tiles, words never split */
+html[data-theme] .backtest-grid { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+html[data-theme] .backtest-grid *,html[data-theme] .perf-strip *,html[data-theme] .daily-score *,html[data-theme] .history-stats * { overflow-wrap:normal; word-break:normal; }
+@media (max-width:900px) {
+  html[data-theme] .score-team,html[data-theme] .score-team.home { display:grid; grid-template-columns:34px minmax(0,1fr) auto; }
+  html[data-theme] .score-team.home { grid-template-columns:auto minmax(0,1fr) 34px; }
+  html[data-theme] .score-team>* { grid-row:1; }
+  html[data-theme] .score-team.away .team-shield { grid-column:1; } html[data-theme] .score-team.away b { grid-column:2; } html[data-theme] .score-team.away strong { grid-column:3; }
+  html[data-theme] .score-team.home strong { grid-column:1; } html[data-theme] .score-team.home b { grid-column:2; } html[data-theme] .score-team.home .team-shield { grid-column:3; }
+  html[data-theme] .scoreboard { grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr); }
+}
+/* Teams stacked (logo, name, score) so long names wrap cleanly and both sides stay symmetric */
+html[data-theme] .live-game .scoreboard { grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr); align-items:start; }
+html[data-theme] .live-game .score-team,html[data-theme] .live-game .score-team.home { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px; text-align:center; min-width:0; }
+html[data-theme] .live-game .score-team.home { flex-direction:column; }
+html[data-theme] .live-game .score-team .team-shield { order:1; } html[data-theme] .live-game .score-team b { order:2; flex:none; width:100%; } html[data-theme] .live-game .score-team strong { order:3; }
+html[data-theme] .live-game .score-divider { align-self:center; }
+.date-strip { flex:1 1 100%; width:100%; min-width:0; }
+@media (max-width:900px) {
+  .date-strip { flex-wrap:nowrap; }
+  .date-strip button { flex:1 1 0; min-width:0; padding:4px 2px; }
+  html[data-theme] th { white-space:normal; }
+}
