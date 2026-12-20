@@ -479,6 +479,15 @@ html[data-theme] .game-content .module-inline-link { grid-column:2; grid-row:1 /
   html[data-theme] .game-content .module-inline-link { grid-column:1; grid-row:auto; }
   html[data-theme] .result-grid { grid-template-columns:minmax(0,1fr); }
 }
+/* Audit 21 Dec: on phones the 72px time column cut "06:30" under the logos and "vs" drifted.
+   Put date + time on one line above the teams, and stack the teams in one left-aligned column. */
+@media (max-width:600px) {
+  html[data-theme] .game-card { grid-template-columns:minmax(0,1fr); gap:8px; }
+  html[data-theme] .game-time { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; }
+  html[data-theme] .game-time strong { white-space:nowrap; }
+  html[data-theme] .game-content .game-teams { flex-direction:column; align-items:flex-start; }
+  html[data-theme] .game-teams>b { padding-left:38px; }
+}
 html[data-theme] td.ledger-result,html[data-theme] td.history-result { display:table-cell; padding:12px; border-radius:0; background:transparent; }
 html[data-theme] td.ledger-result.true,html[data-theme] td.history-result.w { color:var(--good); background:transparent; }
 html[data-theme] td.ledger-result.false,html[data-theme] td.history-result.l { color:var(--bad); background:transparent; }
@@ -585,3 +594,10 @@ html[data-theme] .standings-table td.st-team { white-space:nowrap; }
 /* "Tested on past games" box had a fixed dark background, unreadable in light theme. */
 html[data-theme] .backtest { background:var(--surface); color:var(--text); border-color:var(--line); }
 html[data-theme] .backtest-next { background:var(--accent-soft); color:var(--text); }
+/* Audit 21 Dec: light-theme contrast fixes.
+   - "Regular season" label in archive cards inherited a near-white colour from app.css.
+   - Verify-email / reset warnings used the dark-theme pink (contrast 1.96 on cream).
+   - "Upcoming" chip text was 4.36:1 on its pill; darker gold reaches 5.6:1. */
+html[data-theme] .archive-game-head { color:var(--muted); border-bottom-color:var(--line); }
+html[data-theme] .auth-card .auth-message,html[data-theme] .verification-shell .auth-message { color:var(--bad)!important; }
+html[data-theme="light"] .state-tag.upcoming { color:#7A5418; }

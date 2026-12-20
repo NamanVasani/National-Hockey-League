@@ -56,7 +56,7 @@
         row.append(make('td', new Date(e.date + 'T12:00:00Z').toLocaleDateString([], {month: 'short', day: 'numeric', year: 'numeric'})), make('td', `${e.away} @ ${e.home}`),
           make('td', `${e.away} ${e.predicted[1]} – ${e.predicted[0]} ${e.home}`),
           make('td', `${e.away} ${e.actual[1]} – ${e.actual[0]} ${e.home}`),
-          make('td', e.exact ? 'Exact score' : e.winner_right ? `Winner right · ${e.goals_off} goals off` : `Winner wrong · ${e.goals_off} goals off`));
+          make('td', e.exact ? 'Exact score' : `${e.winner_right ? 'Winner right' : 'Winner wrong'} · ${e.goals_off} ${Number(e.goals_off) === 1 ? 'goal' : 'goals'} off`));
         body.append(row);
       }
       table.append(thead, body);
