@@ -127,8 +127,8 @@ html[data-theme] .at-symbol span { color:var(--muted); background:transparent; b
 .date-strip button small { color:var(--muted); font-size:16px; font-weight:500; }
 .date-strip button:hover:not(:disabled) { background:var(--soft); transform:translateY(-1px); }
 .date-strip button.is-today { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
-.date-strip button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
-.date-strip button[aria-pressed="true"] small { color:var(--on-accent); }
+html[data-theme] .date-strip button[aria-pressed="true"],html[data-theme] .date-strip button[aria-pressed="true"]:hover { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+html[data-theme] .date-strip button[aria-pressed="true"] small { color:var(--on-accent); }
 .date-strip button:disabled { opacity:.45; cursor:not-allowed; }
 
 /* ---------- Game cards (live, predictions, goal board) ---------- */
@@ -521,3 +521,12 @@ html[data-theme] .live-game .score-divider { align-self:center; }
   html[data-theme] th { white-space:normal; }
 }
 html[data-theme] .live-game .score-divider { display:block; }
+
+/* Goal page date chips: follow the theme (sports.css hard-codes dark colours via #fixed-model). */
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button { background:transparent; color:var(--text); border:1px solid var(--line); min-height:54px; padding:4px 2px; }
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button small { color:var(--muted); }
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button:hover:not(:disabled) { background:var(--soft); }
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button.is-today { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"],
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"]:hover { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"] small { color:var(--on-accent); }
