@@ -484,5 +484,6 @@ html[data-theme] td.ledger-result.true,html[data-theme] td.history-result.w { co
 html[data-theme] td.ledger-result.false,html[data-theme] td.history-result.l { color:var(--bad); background:transparent; }
 html[data-theme] td.ledger-result.pending,html[data-theme] td.ledger-result.not_scored,html[data-theme] td.history-result.otl { color:var(--muted); background:transparent; }
 html[data-theme] th { white-space:nowrap; }
+html[data-theme] body[data-page="performance"] main>.backtest .backtest-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 html[data-theme] .login-shell>.auth-card .social-login a { text-decoration:none; }
 @media (max-width:900px) { html[data-theme] .login-page .scene-intro { display:none; } }
