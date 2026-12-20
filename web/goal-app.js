@@ -339,7 +339,7 @@
         const data = await api('status');
         text('#goal-model-note', !data.report ? 'A score model is not available for this competition yet.' : data.unit === 'sets'
           ? 'Forecasts show completed sets. Rally points are unavailable in this feed.'
-          : `Forecasts require at least ${data.minimum_samples || 30} prior matches per participant and use up to ${data.window || 35}. Live matches update every 15 seconds; provider updates may lag.`
+          : `Forecasts require at least ${data.minimum_samples || 30} prior matches per participant and use up to ${data.window || 35}. Live matches update automatically; provider updates may lag.`
             + (sport === 'nhl' ? ' Goal counts are whole-number estimates; there is no three-goal limit.' : ''));
       } catch (error) { text('#goal-model-note', error.message); }
     }

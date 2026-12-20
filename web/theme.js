@@ -1,0 +1,184 @@
+/* IceEdge Graphite Ice: light/dark switch (remembered; default follows the system), phone menu,
+   week date strip, count-up numbers and tooltips. Loaded in <head> so the theme is set before first paint. */
+(function () {
+  'use strict';
+  var KEY = 'iceedge-theme';
+  var root = document.documentElement;
+  var system = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function saved() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : null; } catch (e) { return null; } }
+  function apply(theme) {
+    root.setAttribute('data-theme', theme);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#F8F4EC' : '#1C1F24');
+    var button = document.getElementById('theme-toggle');
+    if (button) {
+      var next = theme === 'light' ? 'dark' : 'light';
+      button.setAttribute('aria-label', 'Switch to ' + next + ' mode');
+      button.setAttribute('title', 'Switch to ' + next + ' mode');
+    }
+  }
+  apply(saved() || (system && system.matches ? 'light' : 'dark'));
+  if (system && system.addEventListener) system.addEventListener('change', function (e) { if (!saved()) apply(e.matches ? 'light' : 'dark'); });
+
+  function $(s, el) { return (el || document).querySelector(s); }
+
+  /* ---------- Phone menu ---------- */
+  function setupMenu() {
+    var button = $('#menu-toggle'), sidebar = $('#sidebar');
+    if (!button || !sidebar) return;
+    var backdrop = document.createElement('div');
+    backdrop.className = 'nav-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(backdrop);
+    function set(open) {
+      document.body.classList.toggle('nav-open', open);
+      button.setAttribute('aria-expanded', String(open));
+      button.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      if (open) { var first = sidebar.querySelector('a'); if (first) first.focus(); }
+    }
+    button.addEventListener('click', function () { set(!document.body.classList.contains('nav-open')); });
+    backdrop.addEventListener('click', function () { set(false); button.focus(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { set(false); button.focus(); } });
+    sidebar.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) set(false); });
+  }
+
+  /* ---------- Week date strip (today highlighted) ---------- */
+  function etToday() {
+    try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); }
+    catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function setupStrip(input, choose) {
+    var strip = document.createElement('div');
+    strip.className = 'date-strip';
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Pick a day this week');
+    var anchor = input.closest('section, article') && input.closest('section, article').querySelector('.fixture-navigation');
+    if (anchor) anchor.after(strip); else (input.closest('label') || input).after(strip);
+    var shown = '';
+    function render() {
+      var value = input.value || etToday();
+      var today = etToday(), key = value + '|' + input.min + '|' + input.max + '|' + today;
+      if (key === shown) return;
+      shown = key;
+      var start = addDays(value, -new Date(value + 'T12:00:00Z').getUTCDay());
+      strip.replaceChildren();
+      for (var i = 0; i < 7; i++) {
+        var day = addDays(start, i), date = new Date(day + 'T12:00:00Z');
+        var b = document.createElement('button');
+        b.type = 'button';
+        var small = document.createElement('small');
+        small.textContent = date.toLocaleDateString([], {weekday: 'short', timeZone: 'UTC'});
+        b.append(small, document.createTextNode(String(date.getUTCDate())));
+        b.setAttribute('aria-label', date.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC'}) + (day === today ? ' (today)' : ''));
+        b.setAttribute('aria-pressed', String(day === value));
+        if (day === today) b.classList.add('is-today');
+        if ((input.min && day < input.min) || (input.max && day > input.max)) b.disabled = true;
+        b.dataset.day = day;
+        strip.append(b);
+      }
+    }
+    strip.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || b.disabled) return;
+      input.value = b.dataset.day; choose(input); render();
+    });
+    render();
+    setInterval(render, 600);
+  }
+  function setupStrips() {
+    var schedule = $('#schedule-date');
+    if (schedule) setupStrip(schedule, function () { var f = $('#schedule-form'); if (f && f.requestSubmit) f.requestSubmit(); });
+    ['#goal-date', '#fixed-date'].forEach(function (sel) {
+      var input = $(sel);
+      if (input && input.type === 'date') setupStrip(input, function (el) { el.dispatchEvent(new Event('change', {bubbles: true})); });
+    });
+  }
+
+  /* ---------- Count-up numbers ---------- */
+  var COUNT = '.daily-score strong, .chart-number, .history-stats strong, .archive-summary strong, .perf-strip strong, .ie-strip strong, #winner-probability, .model-stats strong, .goal-count-strip strong';
+  function ease(t) { return 1 - Math.pow(1 - t, 3); }
+  function countUp(el) {
+    var node = el.firstChild;
+    if (!node || node.nodeType !== 3) return;
+    var text = node.data;
+    if (el.__ieFinal === text) return;
+    el.__ieFinal = text;
+    if (reduce) return;
+    var m = text.match(/-?[\d,]*\.?\d+/);
+    if (!m) return;
+    var raw = m[0], target = parseFloat(raw.replace(/,/g, ''));
+    if (!isFinite(target) || target === 0) return;
+    var dec = (raw.split('.')[1] || '').length, comma = raw.indexOf(',') >= 0;
+    var pre = text.slice(0, m.index), post = text.slice(m.index + raw.length);
+    function fmt(v) { var s = v.toFixed(dec); if (comma) { var p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); s = p.join('.'); } return pre + s + post; }
+    var dur = 900 + Math.min(600, Math.abs(target) * 2), t0 = null;
+    function step(ts) {
+      if (node.parentNode !== el || el.__ieFinal !== text) return; // the app replaced it: stop
+      if (t0 === null) t0 = ts;
+      var u = Math.min(1, (ts - t0) / dur);
+      node.data = u < 1 ? fmt(target * ease(u)) : text;
+      if (u < 1) requestAnimationFrame(step);
+    }
+    node.data = fmt(0);
+    requestAnimationFrame(step);
+  }
+  function scanCounts() { var els = document.querySelectorAll(COUNT); for (var i = 0; i < els.length; i++) countUp(els[i]); }
+
+  /* ---------- Tooltips (chart points, form pills, info marks) ---------- */
+  function setupTips() {
+    var tip = document.createElement('div');
+    tip.className = 'ie-tipbox';
+    tip.setAttribute('role', 'tooltip');
+    tip.id = 'ie-tip';
+    document.body.appendChild(tip);
+    var current = null;
+    function textFor(el) {
+      if (el.dataset.tip) return el.dataset.tip;
+      var t = el.querySelector && el.querySelector(':scope > title');
+      return t ? t.textContent : '';
+    }
+    function show(el) {
+      var text = textFor(el); if (!text) return;
+      current = el; tip.textContent = text;
+      var r = el.getBoundingClientRect();
+      tip.style.left = '0px'; tip.style.top = '0px'; tip.classList.add('show');
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2 + window.scrollX));
+      var top = r.top + window.scrollY - h - 10;
+      if (top < window.scrollY + 4) top = r.bottom + window.scrollY + 10;
+      tip.style.left = left + 'px'; tip.style.top = top + 'px';
+    }
+    function hide() { current = null; tip.classList.remove('show'); }
+    function target(e) { return e.target.closest && e.target.closest('main [data-tip], main svg [title], main svg circle, main svg rect, main svg line'); }
+    document.addEventListener('mouseover', function (e) { var el = target(e); if (el && el !== current) show(el); else if (!el && current) hide(); });
+    document.addEventListener('focusin', function (e) { var el = target(e); if (el) show(el); });
+    document.addEventListener('focusout', hide);
+    window.addEventListener('scroll', hide, {passive: true});
+    // Form pills: turn the native title into the styled tooltip.
+    new MutationObserver(function () {
+      var pills = document.querySelectorAll('.form-chart span[title]');
+      for (var i = 0; i < pills.length; i++) { pills[i].dataset.tip = pills[i].title; pills[i].removeAttribute('title'); pills[i].tabIndex = 0; }
+    }).observe(document.documentElement, {childList: true, subtree: true});
+  }
+
+  function ready() {
+    var button = $('#theme-toggle');
+    apply(root.getAttribute('data-theme'));
+    if (button) button.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      try { localStorage.setItem(KEY, next); } catch (e) { /* private mode: still switch for this page */ }
+      apply(next);
+    });
+    setupMenu();
+    setupStrips();
+    setupTips();
+    scanCounts();
+    var pending = false;
+    new MutationObserver(function () {
+      if (pending) return; pending = true;
+      requestAnimationFrame(function () { pending = false; scanCounts(); });
+    }).observe(document.body, {childList: true, subtree: true});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+})();

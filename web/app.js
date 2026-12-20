@@ -10,6 +10,69 @@ function setText(selector, text) {
   const element = $(selector);
   if (element) element.textContent = text;
 }
+// Honest freshness line. Online (Render) the page reads a copy published about every 30 minutes,
+// so it reports the age of that copy instead of a fixed "every 15s" (fixed 20 Dec).
+function updatedText(payload) {
+  const age = Number(payload.data_age_seconds);
+  if (Number.isFinite(age) && age >= 90) {
+    const captured = new Date(Date.parse(payload.polled_at) - age * 1000);
+    return `Data from ${captured.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})} · refreshes about every 30 minutes`;
+  }
+  return `Updated ${new Date(payload.polled_at).toLocaleTimeString()}`;
+}
+
+// Team colours for win bars and rings (primary club colours; light ones kept readable on both themes).
+const TEAM_COLORS = {ANA: '#F47A38', BOS: '#FFB81C', BUF: '#2E5BBA', CGY: '#C8102E', CAR: '#CE1126', CHI: '#CF0A2C',
+  COL: '#8A2D4F', CBJ: '#2B4A8C', DAL: '#00845A', DET: '#CE1126', EDM: '#FF4C00', FLA: '#C8102E', LAK: '#8F969A',
+  MIN: '#2E7D57', MTL: '#AF1E2D', NSH: '#FFB81C', NJD: '#CE1126', NYI: '#2D6CC0', NYR: '#2A5BD7', OTT: '#C52032',
+  PHI: '#F74902', PIT: '#FCB514', SJS: '#00848E', SEA: '#68A2B9', STL: '#2D5BC4', TBL: '#2B57A8', TOR: '#2B5FB8',
+  UTA: '#6CACE4', VAN: '#1F6FB2', VGK: '#B4975A', WSH: '#C8102E', WPG: '#3C5C8F'};
+function paintTeams(element, away, home) {
+  const awayColor = TEAM_COLORS[away], homeColor = TEAM_COLORS[home];
+  if (awayColor) element.style.setProperty('--away-color', awayColor);
+  // Two clubs with the same colour: keep the home side neutral so the split stays readable.
+  if (homeColor && homeColor !== awayColor) element.style.setProperty('--home-color', homeColor);
+  else element.style.removeProperty('--home-color');
+}
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgNode(tag, attributes) {
+  const item = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attributes || {})) item.setAttribute(key, String(value));
+  return item;
+}
+// A ring that fills only to its value (58% = 58% of the circle), sweeping in with easing.
+function ringSVG(fraction, stroke = 10) {
+  const radius = 50 - stroke / 2, length = 2 * Math.PI * radius;
+  const value = Math.max(0, Math.min(1, Number(fraction) || 0)) * length;
+  const svg = svgNode('svg', {viewBox: '0 0 100 100', 'aria-hidden': 'true'});
+  svg.append(svgNode('circle', {cx: 50, cy: 50, r: radius, fill: 'none', 'stroke-width': stroke, class: 'track-arc'}));
+  const arc = svgNode('circle', {cx: 50, cy: 50, r: radius, fill: 'none', 'stroke-width': stroke, 'stroke-linecap': 'round',
+    'stroke-dasharray': `${value} ${length}`, class: 'value-arc ie-arc'});
+  arc.style.setProperty('--L', String(value));
+  svg.append(arc);
+  return svg;
+}
+// Half-circle accuracy gauge with the "always pick home" marker.
+function gaugeSVG(fraction, homeBaseline) {
+  const length = Math.PI * 90, value = Math.max(0, Math.min(1, fraction)) * length;
+  const svg = svgNode('svg', {viewBox: '0 0 200 112', role: 'img', 'aria-label': `Accuracy ${percent(fraction)}` + (homeBaseline ? `; always picking home scores ${percent(homeBaseline)}` : '')});
+  svg.append(svgNode('path', {d: 'M10 100 A90 90 0 0 1 190 100', fill: 'none', 'stroke-width': 16, 'stroke-linecap': 'round', class: 'track-arc'}));
+  const arc = svgNode('path', {d: 'M10 100 A90 90 0 0 1 190 100', fill: 'none', 'stroke-width': 16, 'stroke-linecap': 'round',
+    'stroke-dasharray': `${value} ${length}`, class: 'value-arc ie-arc'});
+  arc.style.setProperty('--L', String(value));
+  svg.append(arc);
+  if (typeof homeBaseline === 'number') {
+    const angle = Math.PI * (1 - homeBaseline);
+    const point = (r) => [100 + r * Math.cos(angle), 100 - r * Math.sin(angle)];
+    const [x1, y1] = point(76), [x2, y2] = point(104);
+    const mark = svgNode('line', {x1, y1, x2, y2, 'stroke-width': 3, 'stroke-linecap': 'round', class: 'home-mark'});
+    const title = svgNode('title');
+    title.textContent = `Always pick home: ${percent(homeBaseline)}`;
+    mark.append(title);
+    svg.append(mark);
+  }
+  return svg;
+}
 function nhlGameDay(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York',
     year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(now);
@@ -200,6 +263,12 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     $('#winner-name').textContent = result.winner_name;
     $('#winner-probability').textContent = percent(winnerProbability);
     $('#probability-ring').style.setProperty('--probability', percent(winnerProbability));
+    paintTeams($('#prediction-result'), result.away, result.home);
+    const winnerColor = TEAM_COLORS[result.winner];
+    if (winnerColor) $('#prediction-result').style.setProperty('--winner-color', winnerColor);
+    const ringHost = $('#probability-ring'), oldRing = ringHost.querySelector('svg');
+    if (oldRing && typeof oldRing.remove === 'function') oldRing.remove();
+    (ringHost.prepend || ringHost.append).call(ringHost, ringSVG(winnerProbability));
     $('#away-label').textContent = `${result.away} · Away`;
     $('#home-label').textContent = `${result.home} · Home`;
     $('#away-value').textContent = percent(result.away_probability);
@@ -274,6 +343,7 @@ function liveState(game) {
 function liveGameCard(game, index) {
   const card = node('article', `live-game ${game.state === 'LIVE' || game.state === 'CRIT' ? 'is-live' : ''}`);
   card.style.setProperty('--card-index', String(index));
+  paintTeams(card, game.away, game.home);
   const oldScore = previousScores.get(game.game_id);
   const score = `${game.away_score}-${game.home_score}`;
   if (oldScore && oldScore !== score) card.classList.add('goal-flash');
@@ -320,6 +390,9 @@ function liveGameCard(game, index) {
   const meter = node('div', 'live-meter');
   const awayMeter = node('i', 'away-meter');
   awayMeter.style.width = percent(game.away_probability);
+  meter.setAttribute('role', 'img');
+  meter.setAttribute('aria-label', `${game.away} ${percent(game.away_probability)}, ${game.home} ${percent(game.home_probability)}`);
+  meter.setAttribute('data-tip', `${game.away_name} ${percent(game.away_probability)} · ${game.home_name} ${percent(game.home_probability)}`);
   meter.append(awayMeter);
   probability.append(values, meter);
   const picks = node('div', 'prediction-calls');
@@ -527,7 +600,8 @@ async function loadPredictionScore(gameDate, request, scores) {
   $('#failure-points').textContent = String(today.failure_points);
   $('#pending-points').textContent = String(today.pending);
   $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
-  renderAccuracyChart(payload.days);
+  renderAccuracyChart(payload.days, payload.reliability?.overall?.home_baseline);
+  renderPerformanceStrip(payload.days, payload.reliability?.overall);
   renderConfidentPicks(payload.confident);
   renderReliability(payload.reliability);
   $('#daily-score-date').textContent = new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {
@@ -597,7 +671,7 @@ async function loadLive(gameDate, silent = false) {
       payload.feed_stale ? `Live feed delayed · showing data from ${Math.round(payload.data_age_seconds)} seconds ago.` : '', payload.forecast_message || (page === 'performance'
       ? `NHL game day ${gameDate} · Eastern time. Accuracy uses settled pregame picks only; live games stay pending.`
       : payload.games.length ? '' : 'No regular-season games on this day’s board.')].filter(Boolean).join(' '));
-    setText('#live-updated', `Updated ${new Date(payload.polled_at).toLocaleTimeString()} · every ${payload.refresh_seconds}s`);
+    setText('#live-updated', updatedText(payload));
   } catch (error) {
     if (request !== liveRequest) return;
     setMessage(message, error.message);
@@ -936,8 +1010,17 @@ function renderConfidentPicks(confident) {
   const share = Math.round(confident.threshold * 100);
   const value = node('div', 'chart-number', confident.accuracy === null ? '—' : percent(confident.accuracy));
   value.append(node('small', '', confident.scored ? `${confident.success_points} / ${confident.scored} correct` : 'No settled confident picks'));
+  const ringRow = node('div', 'ie-ring-row');
+  if (confident.accuracy !== null) {
+    const ring = node('div', 'ie-ring');
+    const label = node('div');
+    label.append(node('strong', '', percent(confident.accuracy)), node('small', '', `${confident.success_points} / ${confident.scored}`));
+    ring.append(ringSVG(confident.accuracy), label);
+    ringRow.append(ring);
+    value.classList.add('visually-hidden');
+  }
   card.replaceChildren(
-    node('div', 'chart-heading', ''), value,
+    node('div', 'chart-heading', ''), value, ringRow,
     node('p', 'chart-caption', `Settled picks where the model gave the picked team ${share}% or more before the game. Part of the overall record above, not a separate model.`));
   if (typeof confident.coverage === 'number' && confident.settled) {
     // Honest coverage: how many of all settled picks reach the confident threshold.
@@ -981,18 +1064,78 @@ function renderReliability(reliability) {
   const plot = node('div', 'chart-plot');
   plot.append(svg);
   const bins = reliability.bins.map((bin) => `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'} said → ${percent(bin.accuracy)} hit (${bin.scored} picks)`).join(' · ');
-  card.replaceChildren(node('div', 'chart-heading', ''), value, plot,
+  const range = node('div', 'ie-range');
+  range.setAttribute('role', 'img');
+  range.setAttribute('aria-label', `Accuracy ${percent(overall.accuracy)}, 95% range ${percent(overall.low)} to ${percent(overall.high)}, expected ${percent(overall.expected)}`);
+  const band = node('i'); band.style.left = percent(overall.low); band.style.width = percent(overall.high - overall.low);
+  const dot = node('b'); dot.style.left = percent(overall.accuracy); dot.setAttribute('data-tip', `Recorded accuracy ${percent(overall.accuracy)}`);
+  const expected = node('em'); expected.style.left = percent(overall.expected); expected.setAttribute('data-tip', `Expected if probabilities are honest: ${percent(overall.expected)}`);
+  range.append(band, expected, dot);
+  const scale = node('div', 'ie-range-scale');
+  scale.append(node('span', '', '0%'), node('span', '', '50%'), node('span', '', '100%'));
+  const binList = node('div', 'ie-bins');
+  binList.append(node('h4', '', 'How often picks came true at each confidence level'));
+  for (const bin of reliability.bins) {
+    const row = node('div', 'ie-bin');
+    const bar = node('div', 'ie-bar');
+    const fill = node('i');
+    fill.style.width = percent(bin.accuracy || 0);
+    bar.append(fill);
+    row.setAttribute('data-tip', `${bin.scored} picks`);
+    row.append(node('span', '', `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'} said`), bar, node('b', '', percent(bin.accuracy)));
+    binList.append(row);
+  }
+  card.replaceChildren(node('div', 'chart-heading', ''), value, range, scale, binList, plot,
     node('p', 'chart-caption', `Weekly accuracy (blue) with its 95% range (shaded). Yellow dashes: what honest probabilities should score. Grey: always pick home (${percent(overall.home_baseline)}). How often picks came true at each confidence level: ${bins}.`));
   card.firstChild.append(node('h3', '', 'Is the model on track?'));
 }
 
-function renderAccuracyChart(days) {
+function renderPerformanceStrip(days, overall) {
+  const strip = $('#perf-strip');
+  if (!strip) return;
+  const scored = days.filter((day) => day.accuracy !== null && day.success_points + day.failure_points > 0);
+  const successes = scored.reduce((sum, day) => sum + day.success_points, 0);
+  const total = scored.reduce((sum, day) => sum + day.success_points + day.failure_points, 0);
+  const cell = (label, value, note) => {
+    const item = node('div');
+    item.append(node('span', '', label), node('strong', '', value), node('small', '', note));
+    return item;
+  };
+  const cells = [cell('Settled picks', String(total), 'pending games excluded'),
+    cell('Picks that came true', String(successes), 'saved before each game')];
+  if (overall) {
+    cells.push(cell('Expected for honest odds', percent(overall.expected), `95% range ${percent(overall.low)}–${percent(overall.high)}`),
+      cell('Always pick home', percent(overall.home_baseline), 'the simple baseline'));
+  }
+  strip.replaceChildren(...cells);
+  strip.hidden = false;
+}
+
+function renderAccuracyChart(days, homeBaseline) {
   const scored = days.filter((day) => day.accuracy !== null &&
     day.success_points + day.failure_points > 0);
   const successes = scored.reduce((sum, day) => sum + day.success_points, 0);
   const total = scored.reduce((sum, day) => sum + day.success_points + day.failure_points, 0);
   $('#trend-value').textContent = total ? percent(successes / total) : '—';
   $('#trend-value').append(node('small', '', total ? `${successes} / ${total} correct` : 'No settled picks'));
+  const gaugeHost = $('#accuracy-gauge');
+  if (gaugeHost) {
+    if (total) {
+      const text = node('div', 'ie-gauge-text');
+      text.append(node('strong', '', percent(successes / total)), node('small', '', `${successes} / ${total} correct`));
+      gaugeHost.replaceChildren(gaugeSVG(successes / total, homeBaseline), text);
+      if (typeof homeBaseline === 'number') {
+        const legend = node('p', 'ie-legend');
+        legend.append(node('i'), node('span', '', `Always pick home: ${percent(homeBaseline)}`));
+        gaugeHost.append(legend);
+      }
+      gaugeHost.hidden = false;
+      $('#trend-value').classList.add('visually-hidden');
+    } else {
+      gaugeHost.hidden = true;
+      $('#trend-value').classList.remove('visually-hidden');
+    }
+  }
   const recent = scored.sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
   if (!recent.length) {
     $('#accuracy-chart').replaceChildren(node('p', 'empty-state', 'A trend appears after picks are settled.'));

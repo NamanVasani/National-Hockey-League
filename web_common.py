@@ -386,6 +386,12 @@ class CommonHandler(BaseHTTPRequestHandler):
             self._asset('goal-app.js', 'text/javascript; charset=utf-8')
         elif parsed.path == '/app.css':
             self._asset('app.css', 'text/css; charset=utf-8')
+        elif parsed.path == '/graphite.css':
+            self._asset('graphite.css', 'text/css; charset=utf-8')
+        elif parsed.path == '/theme.js':
+            self._asset('theme.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/ibm-plex-sans.woff2':
+            self._send_bytes(200, (WEB_DIR / 'ibm-plex-sans.woff2').read_bytes(), 'font/woff2', cache='public, max-age=604800')
         elif parsed.path == '/app.js':
             self._asset('app.js', 'text/javascript; charset=utf-8')
         elif parsed.path == '/login.js':
