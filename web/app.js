@@ -23,7 +23,7 @@ function ageText(seconds) {
 }
 function updatedText(payload) {
   const age = Number(payload.data_age_seconds);
-  if (Number.isFinite(age) && age >= 90) {
+  if (Number.isFinite(age) && (age >= 90 || payload.feed_stale)) {
     return `${payload.feed_stale ? 'Live feed delayed · ' : ''}Data from ${ageText(age)} · refreshes about every 30 minutes`;
   }
   return `Updated ${new Date(payload.polled_at).toLocaleTimeString()}`;
