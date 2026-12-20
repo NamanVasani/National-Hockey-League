@@ -290,7 +290,9 @@ async function checkBundledLiveScores() {
   await loading;
   assert.equal(requests.length, 1, 'A live poll must not fetch scores separately when bundled');
   assert.equal(controls['#daily-accuracy'].textContent, '56.3%');
-  assert.match(controls['#live-message'].textContent, /Live feed delayed.*22 seconds ago/);
+  // One freshness line (audit 21 Dec): the delay and plain age live in #live-updated, not the message.
+  assert.match(controls['#live-updated'].textContent, /Live feed delayed · Data from just now/);
+  assert.doesNotMatch(controls['#live-message'].textContent, /seconds ago/);
 }
 
 async function checkSignInForm() {

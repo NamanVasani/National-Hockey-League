@@ -12,11 +12,19 @@ function setText(selector, text) {
 }
 // Honest freshness line. Online (Render) the page reads a copy published about every 30 minutes,
 // so it reports the age of that copy instead of a fixed "every 15s" (fixed 20 Dec).
+// Plain "13 min ago" wording instead of raw seconds (audit 21 Dec).
+function ageText(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds)));
+  if (s < 60) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} ${h === 1 ? 'hour' : 'hours'} ago` : `${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? 'day' : 'days'} ago`;
+}
 function updatedText(payload) {
   const age = Number(payload.data_age_seconds);
-  if (Number.isFinite(age) && age >= 90) {
-    const captured = new Date(Date.parse(payload.polled_at) - age * 1000);
-    return `Data from ${captured.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})} · refreshes about every 30 minutes`;
+  if (Number.isFinite(age) && (age >= 90 || payload.feed_stale)) {
+    return `${payload.feed_stale ? 'Live feed delayed · ' : ''}Data from ${ageText(age)} · refreshes about every 30 minutes`;
   }
   return `Updated ${new Date(payload.polled_at).toLocaleTimeString()}`;
 }
@@ -656,7 +664,8 @@ async function loadLive(gameDate, silent = false) {
     const payload = await api(`${endpoint}?date=${encodeURIComponent(gameDate)}`);
     if (request !== liveRequest) return;
     setText('#hero-cutoff', payload.data_cutoff);
-    $('#refresh-status').textContent = formatRefresh(payload.refreshed_at);
+    // One freshness line per page (audit 21 Dec): the feed age sits in #live-updated; the footer names the model update.
+    $('#refresh-status').textContent = formatRefresh(payload.refreshed_at).replace('Data refreshed', 'Model updated');
     const host = $('#live-games') || $('#prediction-games');
     if (host) host.replaceChildren(...payload.games.map(liveGameCard));
     renderDayScores(payload.games, gameDate);
@@ -671,7 +680,7 @@ async function loadLive(gameDate, silent = false) {
       + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
       + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
     setMessage(message, [coverageMessage, `Model data through ${payload.data_cutoff}.`,
-      payload.feed_stale ? `Live feed delayed · showing data from ${Math.round(payload.data_age_seconds)} seconds ago.` : '', payload.forecast_message || (page === 'performance'
+      payload.forecast_message || (page === 'performance'
       ? `NHL game day ${gameDate} · Eastern time. Accuracy uses settled pregame picks only; live games stay pending.`
       : payload.games.length ? '' : 'No regular-season games on this day’s board.')].filter(Boolean).join(' '));
     setText('#live-updated', updatedText(payload));
@@ -886,14 +895,14 @@ async function loadArchiveSeason(season, silent = false) {
     $('#archive-games').scrollTop = scrollPosition;
     const summary = $('#archive-summary');
     summary.replaceChildren(...[
-      ['Matches played', archive.total_games], ['Completed', archive.completed_games], ['Goals scored', archive.total_goals],
+      ['Matches so far', archive.total_games], ['Completed', archive.completed_games], ['Goals scored', archive.total_goals],
     ].map(([label, value]) => {
       const item = node('div');
       item.append(node('strong', '', String(value)), node('span', '', label));
       return item;
     }));
     summary.hidden = false;
-    setMessage(message, archive.season_label + ' · all ' + archive.total_games + ' played matches · newest game days first');
+    setMessage(message, archive.season_label + ' · ' + archive.total_games + ' matches so far (' + archive.completed_games + ' completed) · newest game days first');
     message.classList.add('archive-status');
     if (!archive.games.length) $('#archive-games').append(node('p', 'archive-empty', 'No played matches have been recorded for this season yet.'));
     archiveRefreshAt = Date.now();
@@ -1127,11 +1136,11 @@ function renderPerformanceStrip(days, overall) {
     item.append(node('span', '', label), node('strong', '', value), node('small', '', note));
     return item;
   };
-  const cells = [cell('Settled picks', String(total), 'pending games excluded'),
-    cell('Picks that came true', String(successes), 'saved before each game')];
+  const cells = [cell('Settled picks', String(total), 'this season · pending games excluded'),
+    cell('Picks that came true', String(successes), total ? `${percent(successes / total)} of ${total} settled picks` : 'saved before each game')];
   if (overall) {
-    cells.push(cell('Expected for honest odds', percent(overall.expected), `95% range ${percent(overall.low)}–${percent(overall.high)}`),
-      cell('Always pick home', percent(overall.home_baseline), 'the simple baseline'));
+    cells.push(cell('Expected for honest odds', percent(overall.expected), `this season · 95% range ${percent(overall.low)}–${percent(overall.high)}`),
+      cell('Always pick home', percent(overall.home_baseline), 'same games this season'));
   }
   strip.replaceChildren(...cells);
   strip.hidden = false;
