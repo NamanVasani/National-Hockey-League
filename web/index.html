@@ -230,19 +230,20 @@
     <!-- page:teams -->
     <section class="panel" id="team-history" aria-labelledby="history-title">
       <div class="section-head"><div><p class="section-kicker">Your club, in focus</p><h2 id="history-title">Team records & standings</h2></div><a class="module-inline-link" href="/archive">All season matches ↗</a></div>
-      <article class="analytics-card"><div class="chart-heading"><h3>Recent club form</h3><a href="/teams">↗</a></div><div class="chart-number" id="form-value">—</div><div class="form-chart" id="club-form"></div><p class="chart-caption" id="form-caption">Choose a club in team records</p></article>
+      <article class="analytics-card club-form-card"><div class="chart-heading"><h3>Recent club form</h3><a href="/teams">↗</a></div><div class="chart-number" id="form-value">—</div><div class="form-chart" id="club-form"></div><p class="chart-caption" id="form-caption">Choose a club in team records</p></article>
       <form id="history-form" class="history-form">
         <label><span>Choose club</span><select id="history-team" required aria-label="History team"></select></label>
         <button type="submit">Load full record <b>↻</b></button>
       </form>
       <div id="history-message" class="message" role="status" aria-live="polite"></div>
       <div id="history-stats" class="history-stats" hidden></div>
-      <div class="history-table-wrap" role="region" aria-label="Completed games" tabindex="0">
-        <table>
-          <thead><tr><th>Date</th><th>Season</th><th>Venue</th><th>Opponent</th><th>Score</th><th>Result</th><th>Saved pregame prediction</th><th>Prediction result</th></tr></thead>
+      <div id="history-wrap" class="history-table-wrap history-games-wrap history-collapsed" role="region" aria-label="Completed games" tabindex="0">
+        <table class="history-games-table">
+          <thead><tr><th>Date</th><th>Venue</th><th>Opponent</th><th>Score</th><th>Result</th><th>Saved pregame prediction</th><th>Prediction result</th></tr></thead>
           <tbody id="history-games"></tbody>
         </table>
       </div>
+      <button type="button" id="history-more" class="secondary-button history-more" aria-controls="history-wrap" aria-expanded="false" hidden>Show all games</button>
       <div id="standings" class="standings-block" hidden aria-label="Season table"></div>
     </section>
     <!-- /page -->

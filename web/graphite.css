@@ -530,3 +530,55 @@ html[data-theme] #fixed-model~.goal-performance-controls .date-strip button.is-t
 html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"],
 html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"]:hover { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 html[data-theme] #fixed-model~.goal-performance-controls .date-strip button[aria-pressed="true"] small { color:var(--on-accent); }
+
+/* ---------- Front-end review 20 Dec: goal headline, team records, phone tables ---------- */
+/* Goal prediction: one headline number, the rest under "More details". */
+html[data-theme] #fixed-summary.goal-count-strip { display:block; }
+html[data-theme] #fixed-summary .goal-headline { display:grid; gap:6px; padding:18px 20px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); }
+html[data-theme] #fixed-summary .goal-headline span { color:var(--muted); font-size:16px; }
+html[data-theme] #fixed-summary .goal-headline strong { font-size:40px; line-height:1.1; color:var(--text); }
+html[data-theme] #fixed-summary .goal-headline small { color:var(--text); font-size:17px; line-height:1.5; }
+html[data-theme] #fixed-summary .goal-more { margin-top:12px; border:1px solid var(--line); border-radius:var(--radius); padding:0 16px; }
+html[data-theme] #fixed-summary .goal-more>summary { cursor:pointer; padding:12px 0; font-size:16px; font-weight:600; color:var(--accent); }
+html[data-theme] #fixed-summary .goal-more[open] { padding-bottom:16px; }
+html[data-theme] #fixed-summary .goal-more-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+html[data-theme] #fixed-summary .goal-more article { display:grid; gap:6px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--radius); }
+html[data-theme] #fixed-summary .goal-more .success-rule,html[data-theme] #fixed-summary .goal-more .within-one { margin-top:12px; }
+html[data-theme] #fixed-summary .goal-more strong { font-size:22px; }
+/* Capture missed: never predicted, so smaller and quieter, listed after the real picks. */
+html[data-theme] #fixed-games .goal-capture-missed { opacity:.62; background:transparent; border-style:dashed; box-shadow:none; }
+html[data-theme] #fixed-games .goal-capture-missed .scoreboard { display:none; }
+html[data-theme] #fixed-games .goal-capture-missed:hover { transform:none; box-shadow:none; }
+
+/* Team records: full-width form card, rows shown in full, dates on one line. */
+html[data-theme] body[data-page="teams"] .club-form-card { max-width:none; }
+html[data-theme] .history-games-wrap { max-height:none; overflow-y:visible; }
+html[data-theme] .history-games-wrap.history-collapsed tbody tr:nth-child(n+6) { display:none; }
+html[data-theme] .history-games-table td.history-date,html[data-theme] .history-games-table th:first-child { white-space:nowrap; }
+html[data-theme] .history-more { margin-top:12px; min-height:46px; padding:0 18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--soft); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+html[data-theme] .history-more:hover { border-color:var(--accent); }
+html[data-theme] .history-more[hidden] { display:none; }
+html[data-theme] .standings-block th { position:static; }
+html[data-theme] .standings-block h3 { margin:28px 0 8px; }
+html[data-theme] .standings-table td.st-team { white-space:nowrap; }
+
+@media (max-width:600px) {
+  /* Games as compact labelled cards. */
+  html[data-theme] .history-games-wrap table { min-width:0; width:100%; }
+  html[data-theme] .history-games-wrap thead { display:none; }
+  html[data-theme] .history-games-wrap tbody,html[data-theme] .history-games-wrap td { display:block; }
+  html[data-theme] .history-games-wrap tr { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  html[data-theme] .history-games-wrap.history-collapsed tbody tr:nth-child(n+6) { display:none; }
+  html[data-theme] .history-games-wrap td,html[data-theme] .history-games-wrap td.ledger-result,html[data-theme] .history-games-wrap td.history-result { display:block; padding:2px 0; border:0; text-align:left; white-space:normal; }
+  html[data-theme] .history-games-wrap td::before { content:attr(data-label); display:block; color:var(--muted); font-size:16px; font-weight:500; }
+  html[data-theme] .history-games-wrap td.history-opponent,html[data-theme] .history-games-wrap td.history-pick { grid-column:1/-1; }
+  /* Standings: Team (short), GP, Pts, Last 10 only. */
+  html[data-theme] .standings-table { min-width:0 !important; width:100%; }
+  html[data-theme] .standings-table .st-w,html[data-theme] .standings-table .st-l,html[data-theme] .standings-table .st-otl,
+  html[data-theme] .standings-table .st-pct,html[data-theme] .standings-table .st-gf,html[data-theme] .standings-table .st-ga,
+  html[data-theme] .standings-table .st-diff,html[data-theme] .standings-table .st-streak { display:none; }
+  html[data-theme] .standings-table th,html[data-theme] .standings-table td { padding:10px 8px; }
+  html[data-theme] .standings-table td.st-team[data-short] { font-size:0; }
+  html[data-theme] .standings-table td.st-team[data-short]::after { content:attr(data-short); font-size:16px; }
+  html[data-theme] .standings-block .history-table-wrap { overflow-x:visible; }
+}

@@ -534,14 +534,17 @@ async function loadOfficialStandings() {
       const wrap = node('div', 'history-table-wrap');
       const table = node('table', 'standings-table');
       const head = node('tr');
-      head.append(...[[division.name, ''], ['GP', 'Games played'], ['W', 'Wins'], ['L', 'Losses'], ['OTL', 'Overtime losses'], ['Pts', 'Points'], ['P%', 'Share of possible points won'], ['GF', 'Goals for'], ['GA', 'Goals against'], ['Goal diff', 'Goals for minus goals against'], ['Last 10', 'Record in the last 10 games'], ['Streak', 'Current run of wins or losses']].map(([label, help]) => { const cell = node('th', '', label); if (help) cell.title = help; return cell; }));
+      // Column keys let phones keep only Team, GP, Pts and Last 10 without sideways scrolling.
+      const keys = ['team', 'gp', 'w', 'l', 'otl', 'pts', 'pct', 'gf', 'ga', 'diff', 'l10', 'streak'];
+      head.append(...[[division.name, ''], ['GP', 'Games played'], ['W', 'Wins'], ['L', 'Losses'], ['OTL', 'Overtime losses'], ['Pts', 'Points'], ['P%', 'Share of possible points won'], ['GF', 'Goals for'], ['GA', 'Goals against'], ['Goal diff', 'Goals for minus goals against'], ['Last 10', 'Record in the last 10 games'], ['Streak', 'Current run of wins or losses']].map(([label, help], index) => { const cell = node('th', `st-${keys[index]}`, label); if (help) cell.title = help; return cell; }));
       table.append(head);
       for (const team of division.teams) {
         const row = node('tr', team.abbrev === selected ? 'standings-selected' : '');
         const values = [`${team.division_rank ?? ''}. ${team.name}`, team.played, team.wins, team.losses, team.ot_losses, team.points,
           team.point_pct === null ? '—' : team.point_pct.toFixed(3), team.goals_for, team.goals_against,
           team.goal_diff > 0 ? `+${team.goal_diff}` : team.goal_diff, team.last10 || '—', team.streak || '—'];
-        row.append(...values.map(value => node('td', '', String(value ?? '—'))));
+        row.append(...values.map((value, index) => node('td', `st-${keys[index]}`, String(value ?? '—'))));
+        row.children?.[0]?.setAttribute?.('data-short', `${team.division_rank ?? ''}. ${team.abbrev || team.name}`);
         table.append(row);
       }
       wrap.append(table);
@@ -710,6 +713,24 @@ async function loadSchedule(gameDate, silent = false) {
   }
 }
 
+// Team records: show the latest few games first, with a button that opens the full list (no inner scroll box).
+const HISTORY_PREVIEW_ROWS = 5;
+function setHistoryExpanded(expanded, total) {
+  const wrap = $('#history-wrap');
+  const button = $('#history-more');
+  if (wrap) wrap.classList.toggle('history-collapsed', !expanded);
+  if (!button) return;
+  button.hidden = !(total > HISTORY_PREVIEW_ROWS);
+  button.textContent = expanded ? 'Show fewer games' : `Show all ${total} games`;
+  button.setAttribute('aria-expanded', String(expanded));
+  button.dataset && (button.dataset.total = String(total));
+}
+$('#history-more')?.addEventListener('click', () => {
+  const wrap = $('#history-wrap');
+  const expanded = !(wrap && !wrap.classList.contains?.('history-collapsed'));
+  setHistoryExpanded(expanded, Number($('#history-more').dataset?.total || 0));
+});
+
 async function loadTeamHistory(team) {
   const request = ++historyRequest;
   const message = $('#history-message');
@@ -718,6 +739,7 @@ async function loadTeamHistory(team) {
   setLoading(message, 'Loading official standings and completed games…');
   stats.hidden = true;
   games.replaceChildren();
+  setHistoryExpanded(false, 0);
   setText('#form-value', '—');
   setText('#form-caption', 'Loading selected club…');
   $('#club-form').replaceChildren();
@@ -741,17 +763,21 @@ async function loadTeamHistory(team) {
     stats.hidden = false;
     games.replaceChildren(...history.games.map((game) => {
       const row = node('tr');
-      row.append(
-        node('td', '', new Date(`${game.game_date}T12:00:00Z`).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'})),
-        node('td', '', `${String(game.season).slice(0, 4)}–${String(game.season).slice(6)}`),
-        node('td', '', game.home_away), node('td', '', `${game.opponent_name} · ${game.opponent}`),
-        node('td', '', `${game.team_score} — ${game.opponent_score}`),
-        node('td', `history-result ${game.result.toLowerCase()}`, game.result),
-        node('td', '', savedPickText(game)),
-        node('td', `ledger-result ${game.pregame_result || 'not_scored'}`, savedPickResult(game)),
-      );
+      // Each cell carries its column name so phones can show the row as a small labelled card.
+      const cells = [
+        ['Date', node('td', 'history-date', new Date(`${game.game_date}T12:00:00Z`).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'}))],
+        ['Venue', node('td', 'history-venue', game.home_away)],
+        ['Opponent', node('td', 'history-opponent', `${game.opponent_name} · ${game.opponent}`)],
+        ['Score', node('td', 'history-score', `${game.team_score} — ${game.opponent_score}`)],
+        ['Result', node('td', `history-result ${game.result.toLowerCase()}`, game.result)],
+        ['Saved pregame prediction', node('td', 'history-pick', savedPickText(game))],
+        ['Prediction result', node('td', `ledger-result ${game.pregame_result || 'not_scored'}`, savedPickResult(game))],
+      ];
+      for (const [label, cell] of cells) cell.setAttribute('data-label', label);
+      row.append(...cells.map(([, cell]) => cell));
       return row;
     }));
+    setHistoryExpanded(false, history.games.length);
     setMessage(message, `${history.team_name} · ${history.total_games} previous regular-season games available`);
   } catch (error) {
     if (request !== historyRequest) return;

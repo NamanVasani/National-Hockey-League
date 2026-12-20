@@ -147,16 +147,27 @@
     const s=fixed.summary,summary=$('#fixed-summary');summary.replaceChildren();
     // The strip counts every day for this model, not just the chosen day (sweep 16 Dec): say so.
     if(!$('#fixed-summary-scope')){const scope=make('p','Totals for every day since this model started (not only the day picked above)','goal-fixture-meta');scope.id='fixed-summary-scope';summary.before?.(scope);}
+    // One clear headline: the success rate, labelled with its own math (successful ÷ settled, both from this summary).
+    // Every other figure is unchanged and sits under "More details" (front-end review, 20 Dec).
+    const head=make('article',undefined,'goal-headline');
+    head.append(make('span','Success rate so far'),make('strong',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'),
+      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches predicted successfully (exact score, or one team exact and the other within 1 goal)'
+        : 'No finished matches yet. The rate appears after the first predicted game ends.'));
+    summary.append(head);
+    const more=make('details',undefined,'goal-more');
+    const moreLabel=make('summary','More details');
+    const grid=make('div',undefined,'goal-more-grid');
     for(const [title,value] of [['Matches tested',s.settled],['Successful predictions',s.successful],
       ['Failed predictions',s.missed||0],['Success rate',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'],
       ['Awaiting results',s.captured||0],['Missed captures',s.missed_deadline||0]]) {
-      const box=make('article');box.append(make('span',title),make('strong',String(value)));summary.append(box);
+      const box=make('article');box.append(make('span',title),make('strong',String(value)));grid.append(box);
     }
+    more.append(moreLabel,grid);
     // Two honest measures exist for the same matches; say which one this is (deep QA 4).
     const rule=make('article',undefined,'success-rule');
     rule.append(make('span','How “Successful” is counted here'),
-      make('small','Strict model check: the exact score, or one team exact and the other within 1 goal. The Goal performance page uses your broader rule (winner right plus one exact or both within ±1), so its percentage is higher.'));
-    summary.append(rule);
+      make('small','Strict model check: the exact score, or one team exact and the other within 1 goal. The Goal performance page uses your broader rule (winner right plus one exact or both within ±1), so its percentage is higher. “Matches tested” counts finished matches only; “Missed captures” were never predicted and are not counted.'));
+    more.append(rule);
     const w=fixed.within_one;
     if(w&&w.matches) {
       const pct=v=>v===null?'—':(v*100).toFixed(2)+'%';
@@ -164,9 +175,13 @@
       box.append(make('span','Separate measure · each team’s goals within ±1'),
         make('strong',pct(w.team_rate)),
         make('small',w.team_within_one+' of '+w.team_scores+' team scores · both teams within ±1 in '+w.both_within_one+' of '+w.matches+' matches. Does not change the success rate above.'));
-      summary.append(box);
+      more.append(box);
     }
-    $('#fixed-games').replaceChildren(...fixed.records.map(card));
+    summary.append(more);
+    // Real picks first; games whose capture was missed go last and look quieter.
+    const quiet=new Set(['missed_deadline','inference_failure']);
+    const ordered=[...fixed.records.filter(r=>!quiet.has(r.result)),...fixed.records.filter(r=>quiet.has(r.result))];
+    $('#fixed-games').replaceChildren(...ordered.map(row=>{const item=card(row);if(quiet.has(row.result))item.className+=' goal-capture-missed';return item;}));
     if(!fixed.records.length) $('#fixed-games').append(make('p','No saved fixtures for this day.','sport-empty'));
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale ? 'Feed delayed' : '');
     text('#refresh-status',payload.feed_stale||fixed.error?'Feed delayed':'Feed checked '+new Date().toLocaleTimeString());
