@@ -18,7 +18,8 @@ from threadpoolctl import threadpool_limits
 from goal_features import MIN_SAMPLES, score_day, score_features, final_scores
 from goal_performance import score_quality
 from research_goal_prediction import candidates, fit_predict, scorecard, choose
-from update_data import PROJECT_DIR, API_BASE, atomic_json, current_season, fetch_json, validate_season
+from update_data import (PROJECT_DIR, API_BASE, _is_rejected_filter, atomic_json, current_season, fetch_json,
+                         validate_season)
 
 ROOT = PROJECT_DIR / 'data/goals/starters'
 SIDE_FEATURES = ['save_above_league_35', 'save_above_league_10', 'log_shots_35',
@@ -67,7 +68,17 @@ def collect(seasons, root=ROOT, refresh=False):
             if cached is None or refresh:
                 url = API_BASE+'/goalie/summary?'+urlencode({'isAggregate': 'false', 'isGame': 'true',
                     'start': 0, 'limit': -1, 'cayenneExp': f'seasonId={season} and gameTypeId=2'})
-                payload = fetch_json(url, timeout=20); validate_stats(payload, season)
+                try:
+                    payload = fetch_json(url, timeout=20)
+                except RuntimeError as error:
+                    # Statistics API rejects per-game queries (HTTP 400) since Dec 2026: rebuild the same
+                    # rows from the official per-game feeds on api-web.nhle.com.
+                    if not _is_rejected_filter(error):
+                        raise
+                    import nhl_web_stats
+                    rows = nhl_web_stats.report('goalie/summary', season, timeout=20)
+                    payload, url = {'data': rows, 'total': len(rows)}, nhl_web_stats.SOURCE
+                validate_stats(payload, season)
                 cached = {'fetched_at': datetime.now(timezone.utc).isoformat(), 'source': url, 'payload': payload}
                 atomic_json(cached, path)
             _, withheld = validate_stats(cached['payload'], season)

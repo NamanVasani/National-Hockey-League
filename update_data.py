@@ -157,8 +157,21 @@ def regular_season_rows(games):
 
 
 def fetch_report(path, season, timeout=30):
+    """One per-game regular-season report. The statistics API is tried first; when it rejects the query
+    (HTTP 400, as it has for every season since Dec 2026) the same rows are rebuilt from the official
+    per-game feeds on api-web.nhle.com (see nhl_web_stats)."""
     if path not in REPORTS.values():
         raise ValueError('Unknown NHL statistics report')
+    try:
+        return _fetch_report_stats(path, season, timeout)
+    except RuntimeError as error:
+        if not _is_rejected_filter(error):
+            raise
+    import nhl_web_stats
+    return nhl_web_stats.report(path, validate_season(season), timeout)
+
+
+def _fetch_report_stats(path, season, timeout=30):
     # Since 2026-11-20 the statistics API caps every response at 100 rows (limit=-1 no longer returns all rows),
     # so read stable, sorted pages until the reported total is reached.
     key = 'playerId' if path.startswith('goalie/') else 'teamId'
