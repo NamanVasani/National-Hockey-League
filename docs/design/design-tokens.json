@@ -1,0 +1,8 @@
+{
+  "light": {"name": "Sand & Navy", "bg": "#F8F4EC", "surface": "#FFFDF8", "soft": "#F0E9DC", "line": "#E2D8C6", "text": "#1C2838", "muted": "#58606B", "accent": "#26466E", "accent2": "#8E6420", "good": "#2F6F4E", "bad": "#A63D32", "onAccent": "#FFFFFF"},
+  "dark":  {"name": "Graphite Ice", "bg": "#1C1F24", "surface": "#25292F", "soft": "#2E333A", "line": "#3B414A", "text": "#EDF0F3", "muted": "#B3BAC4", "accent": "#9FD4FF", "accent2": "#E6C17A", "good": "#93D9AE", "bad": "#F2A1A1", "onAccent": "#111820"},
+  "font": {"family": "IBM Plex Sans", "fallback": "Inter, system-ui, sans-serif", "numbers": "tabular-nums"},
+  "radius": 8,
+  "spacingScale": [4, 8, 12, 16, 24, 32, 48],
+  "layoutToUse": "dark-graphite-ice (data desk) for BOTH themes; only colours change"
+}

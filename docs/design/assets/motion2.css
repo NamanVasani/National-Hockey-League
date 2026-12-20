@@ -1,0 +1,23 @@
+/* IceEdge wireframe micro-motion. Natural easing, nothing constant-speed. */
+.ie-num{font-variant-numeric:tabular-nums lining-nums}
+.ie-arc{animation:ie-sweep 1.4s cubic-bezier(.22,.9,.24,1) both}
+@keyframes ie-sweep{from{stroke-dashoffset:var(--L)}to{stroke-dashoffset:0}}
+.ie-grow-x{transform-origin:left center;animation:ie-gx 1.1s cubic-bezier(.2,.85,.25,1) both}
+.ie-grow-y{transform-origin:center bottom;animation:ie-gy 1s cubic-bezier(.2,.85,.25,1) both}
+@keyframes ie-gx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ie-gy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.ie-draw{stroke-dasharray:var(--P);animation:ie-draw 1.6s cubic-bezier(.3,.7,.2,1) both}
+@keyframes ie-draw{from{stroke-dashoffset:var(--P)}to{stroke-dashoffset:0}}
+.ie-rise{animation:ie-rise .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ie-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ie-lift{transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease}
+.ie-lift:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.18)}
+.ie-pulse{position:relative}
+.ie-pulse::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:currentColor;opacity:.35;animation:ie-pulse 2.4s cubic-bezier(.3,0,.3,1) infinite}
+@keyframes ie-pulse{0%{transform:scale(.6);opacity:.45}70%{transform:scale(1.9);opacity:0}100%{opacity:0}}
+.ie-tip{position:relative}
+.ie-tip>.ie-tipbox{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translate(-50%,4px);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .3s cubic-bezier(.2,.8,.2,1);z-index:5}
+.ie-tip:hover>.ie-tipbox,.ie-tip:focus-within>.ie-tipbox,.ie-tip.ie-open>.ie-tipbox{opacity:1;transform:translate(-50%,0)}
+.ie-skel{background:linear-gradient(90deg,rgba(128,128,128,.14) 0%,rgba(128,128,128,.28) 45%,rgba(128,128,128,.14) 90%);background-size:220% 100%;animation:ie-shim 1.8s ease-in-out infinite}
+@keyframes ie-shim{from{background-position:120% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion: reduce){.ie-arc,.ie-grow-x,.ie-grow-y,.ie-draw,.ie-rise,.ie-skel,.ie-pulse::after{animation:none!important}.ie-lift{transition:none}}
