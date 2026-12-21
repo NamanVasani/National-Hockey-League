@@ -97,6 +97,10 @@ const localMode = Boolean(IceD) && ['live', 'predictions', 'schedule', 'performa
 // "Model data" cut-off is an NHL (New York) date; its evening games end on the next India date.
 const cutoffDay = (cutoff) => (IceD && cutoff ? IceD.dayLabel(IceD.dayOf(Date.parse(cutoff + 'T19:00:00-05:00')) || cutoff) : cutoff);
 const cutoffWords = (cutoff) => (!cutoff ? '' : IceD ? `Model data includes games up to ${cutoffDay(cutoff)} (${IceD.zoneWords}).` : `Model data through ${cutoff}.`);
+// Server notes may carry NHL ISO dates (e.g. "verified model through 2026-12-19"): show them as India dates.
+const niceNote = (text) => (!IceD || !text ? text || '' : String(text)
+  .replace(/through (\d{4}-\d{2}-\d{2})/g, (_, d) => `with games up to ${cutoffDay(d)} (${IceD.zoneWords})`)
+  .replace(/\b(\d{4}-\d{2}-\d{2})\b/g, (_, d) => IceD.dayLabel(d)));
 const dayWords = (day, opts) => (IceD ? IceD.dayLabel(day, opts) : day);
 // Performance rows: per-game results regrouped by the viewer's date of puck drop (falls back to NHL dates).
 const localScoreDays = (payload) => (IceD && localMode && Array.isArray(payload.games)
@@ -760,7 +764,7 @@ async function loadLive(gameDate, silent = false) {
       + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
       + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
     setMessage(message, [coverageMessage, cutoffWords(payload.data_cutoff),
-      payload.forecast_message || (page === 'performance'
+      niceNote(payload.forecast_message) || (page === 'performance'
       ? `${localMode ? dayWords(gameDate, {weekday: 'long', day: 'numeric', month: 'short'}) + ' · games that start on this date in ' + IceD.zoneWords : 'NHL game day ' + gameDate + ' · Eastern time'}. Accuracy uses settled pregame picks only; live games stay pending.`
       : payload.games.length ? '' : `No NHL games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`)].filter(Boolean).join(' '));
     setText('#live-updated', updatedText(payload));
