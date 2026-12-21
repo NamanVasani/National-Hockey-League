@@ -86,7 +86,7 @@
       const box=make('article');const value=make('strong','0');value.id=id;box.append(make('span',label),value);score.append(box);
     }
     const history=make('div',undefined,'score-history');history.id='goal-rule-history';
-    const histNote=make('p','Day buttons below total each NHL game date (US date). Tapping one opens the matching day in your time.','goal-fixture-meta');
+    const histNote=make('p',D?'Day buttons below total the games that start on each date in '+D.zoneWords+'. Tap one to open that day.':'Day buttons below total each NHL game date.','goal-fixture-meta');
     const rule=make('p','','message');rule.id='goal-rule-text';
     panel.append(head,score,histNote,history,rule);
     const ledger=make('div',undefined,'prediction-ledger-wrap');
@@ -112,7 +112,7 @@
       part('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#69c1ff','stroke-width':2,'stroke-linejoin':'round'});}
     pts.forEach(([cx,cy],i)=>{const dot=part('circle',{cx,cy,r:3,fill:'#f4f6fb',stroke:'#69c1ff','stroke-width':1.5});
       const tip=document.createElementNS(ns,'title');tip.textContent=scored[i].date+': '+pct(scored[i].accuracy);dot.append(tip);});
-    const day=v=>new Date(v+'T12:00:00Z').toLocaleDateString([],{month:'short',day:'numeric'});
+    const day=v=>dayLabel(v);
     const labels=make('div','','chart-labels');labels.append(make('span',day(scored[0].date)),make('span',day(scored.at(-1).date)));
     host.replaceChildren(svg,labels);
   }
@@ -123,6 +123,9 @@
     $('#goal-rule-overall').append(make('small',settled?' '+o.success_points+' / '+settled+' correct (winner rule)':' No settled predictions'));
     if($('#goal-rule-strict')) $('#goal-rule-strict').textContent=strict
       ? 'Stricter rule ('+STRICT_WORDS+'): '+ratio(strict.successful||0,strict.settled||0)+'. Both numbers are right; they judge the same matches by different rules.' : '';
+    // India dates (all pages, 21 Dec): regroup the per-game results by the viewer's date of puck drop.
+    if(D&&Array.isArray(rule.games)) rule={...rule,days:D.regroup(rule.games,r=>({true:'success_points',false:'failure_points',pending:'pending',not_predicted:'not_predicted'})[r],
+      {success_points:0,failure_points:0,pending:0,not_predicted:0})};
     chart(rule.days);
     $('#goal-rule-missing').textContent=String(o.not_predicted);
     $('#goal-rule-missing-note').textContent='Games where no goal prediction was saved before the deadline (the computer was off or asleep). They are not counted as correct or wrong.';
@@ -137,11 +140,11 @@
     $('#goal-rule-date').textContent=dayLabel(day,{weekday:'long',year:'numeric',month:'short',day:'numeric'})+(today.not_predicted?' · '+today.not_predicted+' not predicted':'');
     $('#goal-rule-text').textContent='Correct means: '+rule.rule+' Games without a saved prediction are shown separately and never count as correct.';
     $('#goal-rule-history').replaceChildren(...rule.days.map(d=>{
-      // An NHL date's evening games (about 7 pm New York) fall on this local day.
-      const target=D?D.dayOf(Date.parse(d.date+'T19:00:00-05:00')):d.date;
+      // Days are already local when regrouped; older payloads without per-game lines use the 7 pm New York rule.
+      const target=!D||rule.games?d.date:D.dayOf(Date.parse(d.date+'T19:00:00-05:00'));
       const item=make('button',undefined,'score-day');item.type='button';item.classList.toggle('selected',target===day);item.setAttribute('aria-pressed',String(target===day));
       item.addEventListener('click',()=>{$('#fixed-date').value=target;load();});
-      item.append(make('span','NHL '+dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
+      item.append(make('span',(D&&rule.games?'':'NHL ')+dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
         make('small',d.accuracy===null?(d.pending?d.pending+' pending':d.not_predicted+' not predicted'):pct(d.accuracy)+' accuracy'+(d.not_predicted?' · '+d.not_predicted+' not predicted':'')));
       return item;}));
     const verdict={true:'True',false:'False',pending:'Pending',not_predicted:'Not predicted'};
@@ -268,5 +271,8 @@
     const value=new Date(($('#fixed-date').value||today())+'T12:00:00Z');value.setUTCDate(value.getUTCDate()+offset);
     $('#fixed-date').value=offset ? value.toISOString().slice(0,10):today();load();
   });
-  load();setInterval(()=>{if(!document.hidden)load();},15000);
+  // Midnight rollover (India dates, 21 Dec): if the picker still shows the old "today", move it to the new today.
+  let shownToday=today();
+  load();setInterval(()=>{const now=today();if(now!==shownToday){if($('#fixed-date').value===shownToday)$('#fixed-date').value=now;shownToday=now;}
+    if(!document.hidden)load();},15000);
 })();

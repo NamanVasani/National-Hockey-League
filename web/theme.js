@@ -65,9 +65,28 @@
     }
     function dateTime(value) { var d = new Date(value); return valid(d) ? date(d) + ' · ' + time(d) : 'Date unavailable'; }
     function dayLabel(day, opts) { return new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', Object.assign({timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short'}, opts || {})); }
+    // Regroup per-game results (stored by NHL date) into the viewer's own dates of puck drop. A game without a
+    // saved start time is placed at 7 pm New York on its NHL date (the usual start). Totals never change.
+    function regroup(games, fieldOf, blank) {
+      var days = {};
+      (games || []).forEach(function (g) {
+        var day = g.start_time_utc ? dayOf(g.start_time_utc) : dayOf(Date.parse(g.date + 'T19:00:00-05:00'));
+        if (!day) day = g.date;
+        var entry = days[day] || (days[day] = Object.assign({date: day, nhl_dates: []}, blank));
+        if (entry.nhl_dates.indexOf(g.date) < 0) entry.nhl_dates.push(g.date);
+        var field = fieldOf(g.result);
+        if (field && field in entry) entry[field] += 1;
+      });
+      return Object.keys(days).sort().reverse().map(function (k) {
+        var e = days[k], scored = e.success_points + e.failure_points;
+        e.scored = scored; e.accuracy = scored ? e.success_points / scored : null; e.nhl_dates.sort();
+        return e;
+      });
+    }
+    function niceDay(day, opts) { return /^\d{4}-\d{2}-\d{2}/.test(String(day || '')) ? dayLabel(String(day).slice(0, 10), opts) : String(day || ''); }
     var zoneWords = india ? 'India time' : (tz.split('/').pop().replace(/_/g, ' ') + ' time');
     return {tz: tz, india: india, zoneWords: zoneWords, pickerLabel: 'Your date (' + zoneWords + ')',
-      dayOf: dayOf, nhlDayOf: nhlDayOf, today: today, nhlDays: nhlDays, time: time, date: date, dateTime: dateTime, dayLabel: dayLabel};
+      dayOf: dayOf, nhlDayOf: nhlDayOf, today: today, nhlDays: nhlDays, time: time, date: date, dateTime: dateTime, dayLabel: dayLabel, regroup: regroup, niceDay: niceDay};
   })();
   window.IceDates = IceDates;
 
@@ -133,19 +152,15 @@
     render();
     setInterval(render, 600);
   }
-  // Plain-words picker labels: these pickers now mean the viewer's own date. Performance keeps NHL game days.
+  // Plain-words picker labels: these pickers now mean the viewer's own date. Performance too (India dates, 21 Dec).
   function setupPickerLabels() {
     var page = document.body.dataset.page;
     var ids = ['#schedule-date', '#fixed-date', '#goal-date'];
-    if (page === 'live' || page === 'predictions') ids.push('#live-date');
+    if (page === 'live' || page === 'predictions' || page === 'performance') ids.push('#live-date');
     ids.forEach(function (sel) {
       var input = $(sel), label = input && input.closest('label'), span = label && label.querySelector('span');
       if (span) span.textContent = IceDates.pickerLabel;
     });
-    if (page === 'performance') {
-      var perf = $('#live-date'), pl = perf && perf.closest('label'), ps = pl && pl.querySelector('span');
-      if (ps) ps.textContent = 'NHL game day (US date)';
-    }
   }
   function setupStrips() {
     setupPickerLabels();
