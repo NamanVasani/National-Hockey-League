@@ -1,9 +1,9 @@
 'use strict';
-// "Tested on past games": held-out backtest results for the goal model (Goal predictions page) and the
+// "Tested on past games": held-out backtest results for the goal model (Goal performance page) and the
 // winner model (Performance page). Shown even when today's picks are not captured yet.
 (() => {
   const page = document.body.dataset.page;
-  if (page !== 'goal-prediction' && page !== 'performance') return;
+  if (page !== 'goal-performance' && page !== 'performance') return;
   const make = (tag, value, className) => {
     const item = document.createElement(tag);
     if (value !== undefined) item.textContent = value;
@@ -94,9 +94,10 @@
       if (response.status === 401) return;
       data = await response.json();
     } catch (error) { data = {}; }
-    if (page === 'goal-prediction') {
-      const anchor = document.querySelector('.goal-center') || document.querySelector('main section');
-      anchor?.after(goalSection(data.goal));
+    if (page === 'goal-performance') {
+      const sections = document.querySelectorAll('main section');
+      const anchor = sections[sections.length - 1];
+      if (anchor) anchor.after(goalSection(data.goal)); else document.querySelector('main')?.append(goalSection(data.goal));
     } else {
       const anchor = document.querySelector('#performance');
       anchor?.after(winSection(data.win));

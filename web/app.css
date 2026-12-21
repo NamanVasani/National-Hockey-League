@@ -593,3 +593,6 @@ body[data-page="teams"] .form-chart { padding-bottom:0; }
 .backtest table{width:100%;border-collapse:collapse;font-size:16px}.backtest th,.backtest td{text-align:left;padding:8px;border-top:1px solid var(--line)}
 .backtest-next{padding:12px 14px;border-radius:8px;background:#69c1ff1a}
 @media (max-width:700px){.backtest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.backtest table{display:block;overflow-x:auto}.backtest th,.backtest td{white-space:nowrap}}
+
+/* India dates (21 Dec): plain line under the NHL game-day box. */
+.field-hint { display: block; margin-top: 6px; font-size: 16px; line-height: 1.4; color: var(--muted, inherit); }

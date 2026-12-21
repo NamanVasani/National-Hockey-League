@@ -789,6 +789,21 @@ def reliability_summary(settled, window_days=7):
     return {'window_days': window_days, 'windows': weekly, 'bins': bins, 'overall': stats(rows)}
 
 
+def _game_start_times():
+    """Puck-drop time per game from the saved pregame inputs (read only; display grouping by local date)."""
+    starts = {}
+    try:
+        with _db() as connection:
+            for table in ('reference_predictions', 'pregame_inputs'):
+                for row in connection.execute(
+                        f'SELECT game_id, MIN(start_time_utc) FROM {table} GROUP BY game_id').fetchall():
+                    if row[1]:
+                        starts.setdefault(int(row[0]), str(row[1]))
+    except Exception:  # missing table or backend difference: the page falls back to the NHL date
+        return {}
+    return starts
+
+
 def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
     """Count one success or failure point for each honestly scored pregame pick."""
     rows = [row for row in prediction_history(limit)
@@ -797,22 +812,27 @@ def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
         rows = [row for row in rows if row['game_date'] <= str(through_date)]
     if model_sha256 is not None:
         rows = [row for row in rows if row['model_sha256'] == model_sha256]
-    days = {}
+    days, games = {}, []
+    starts = _game_start_times() if rows else {}
     for row in rows:
         day = days.setdefault(row['game_date'], {
             'date': row['game_date'], 'success_points': 0, 'failure_points': 0,
             'pending': 0, 'not_scored': 0,
         })
         if row['actual_winner'] and row['captured_state'] != 'FUT':
-            day['not_scored'] += 1
+            field = 'not_scored'
         elif row['correct'] == 1:
-            day['success_points'] += 1
+            field = 'success_points'
         elif row['correct'] == 0:
-            day['failure_points'] += 1
+            field = 'failure_points'
         elif row['actual_winner']:
-            day['not_scored'] += 1
+            field = 'not_scored'
         else:
-            day['pending'] += 1
+            field = 'pending'
+        day[field] += 1
+        # Display only (India dates, 21 Dec): one line per game so the page can regroup the same counts by the
+        # viewer's own date of puck drop. Stored rows, keys and results are unchanged.
+        games.append({'date': row['game_date'], 'start_time_utc': starts.get(row['game_id']), 'result': field})
     for day in days.values():
         scored = day['success_points'] + day['failure_points']
         day['scored'] = scored
@@ -830,6 +850,7 @@ def prediction_scoreboard(limit=None, through_date=None, model_sha256=None):
     return {
         'reliability': reliability_summary(settled),
         'days': ordered,
+        'games': games,
         'total': {
             'success_points': success, 'failure_points': failure,
             'scored': success + failure,

@@ -27,11 +27,17 @@ def classify(row):
 
 
 def summarize(rows, day=None):
-    days, records = {}, []
+    days, records, games = {}, [], []
     for row in rows:
         result = classify(row)
         if result is None:
             continue
+        # Display only (India dates, 21 Dec): one line per game so the page can regroup by the viewer's date.
+        try:
+            start = json.loads(row['fixture']).get('start_time_utc')
+        except (TypeError, ValueError):
+            start = None
+        games.append({'date': row['game_date'], 'start_time_utc': start, 'result': result})
         entry = days.setdefault(row['game_date'], {'date': row['game_date'], 'success_points': 0, 'failure_points': 0,
                                                     'pending': 0, 'not_predicted': 0})
         entry[{'true': 'success_points', 'false': 'failure_points'}.get(result, result)] += 1
@@ -54,7 +60,7 @@ def summarize(rows, day=None):
                         'pending': sum(entry['pending'] for entry in ordered),
                         'not_predicted': sum(entry['not_predicted'] for entry in ordered),
                         'accuracy': success / (success + failure) if success + failure else None},
-            'days': ordered, 'records': sorted(records, key=lambda item: (item['start_time_utc'], item['game_id']))}
+            'days': ordered, 'games': games, 'records': sorted(records, key=lambda item: (item['start_time_utc'], item['game_id']))}
 
 
 def performance(service, release, day=None):
