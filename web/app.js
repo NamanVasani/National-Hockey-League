@@ -341,7 +341,7 @@ function teamBadge(code) {
   const badge = node('img', 'team-shield');
   badge.src = `/logos/${encodeURIComponent(code)}.svg`;
   badge.alt = code;
-  badge.loading = 'lazy';
+  badge.decoding = 'async';
   badge.addEventListener('error', () => badge.replaceWith(node('span', 'team-shield', code)), {once: true});
   return badge;
 }
@@ -761,7 +761,7 @@ async function loadLive(gameDate, silent = false) {
       + (retrying.length ? ' Upcoming picks retrying: ' + retrying.join(', ') + '.' : '')
       + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
       + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
-    setMessage(message, [coverageMessage, cutoffWords(payload.data_cutoff),
+    setMessage(message, [coverageMessage, /games up to/.test(niceNote(payload.forecast_message) || '') ? '' : cutoffWords(payload.data_cutoff),
       niceNote(payload.forecast_message) || (page === 'performance'
       ? `${localMode ? dayWords(gameDate, {weekday: 'long', day: 'numeric', month: 'short'}) + ' · games that start on this date in ' + IceD.zoneWords : 'NHL game day ' + gameDate + ' · Eastern time'}. Accuracy uses settled pregame picks only; live games stay pending.`
       : payload.games.length ? '' : `No NHL games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`)].filter(Boolean).join(' '));

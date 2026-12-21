@@ -607,3 +607,23 @@ html[data-theme] body:not([data-page="dashboard"]) .live-game-top .module-inline
 
 /* Login page: cancel the sidebar offset that pushed the sign-in card off screen on laptops. */
 html[data-theme] .login-page .login-shell { margin:0 auto; width:100%; max-width:1440px; box-sizing:border-box; }
+
+/* FE review 21 Dec: performance layout. The model-on-track card was stranded in one third
+   of the row after the side cards were removed; give it the full row with a two-column
+   inside (numbers left, weekly chart right). The overall-accuracy trend now fills its row. */
+html[data-theme] body[data-page="performance"] #performance>#reliability-card { grid-column:1/-1; order:3; margin:0 0 22px; }
+@media (min-width:901px) {
+  #reliability-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:48px; align-content:start; }
+  #reliability-card>.chart-heading { grid-column:1/-1; }
+  #reliability-card>.chart-number,#reliability-card>.ie-range,#reliability-card>.ie-range-scale,#reliability-card>.ie-bins { grid-column:1; }
+  #reliability-card>.chart-plot { grid-column:2; grid-row:2 / span 4; height:auto; min-height:220px; align-self:stretch; }
+  #reliability-card>.chart-caption { grid-column:1/-1; }
+}
+.ie-gauge-row>.chart-plot { flex:1 1 320px; min-width:0; height:150px; }
+/* Live and match cards: long names wrap to two lines, keep both scores on one line */
+html[data-theme] .live-game .score-team b { min-height:2.5em; display:flex; align-items:center; justify-content:center; }
+html[data-theme] .live-game-top .game-start { flex-basis:100%; font-size:16px; color:var(--muted); }
+/* The page title already names the module; hide the repeated card title visually (kept for screen readers). */
+body[data-page="live"] #live-center .live-center-head>div:first-child,
+body[data-page="predictions"] .section-head:has(#prediction-title)>div:first-child { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+body[data-page="predictions"] .section-head:has(#prediction-title) { justify-content:flex-end; }
