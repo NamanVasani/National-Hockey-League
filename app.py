@@ -205,7 +205,7 @@ def render_page(path, sport='nhl', competition=None):
         html = re.sub(r'<script src="/app\.js[^"\s]*" defer></script>',
                       '<script src="/goal-app.js?v=19" defer></script>', html)
         html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
-        html = html.replace('<span>Match day</span>', '<span>NHL game day · New York</span>')
+        html = html.replace('<span>Match day</span>', '<span>Your date</span>')  # theme.js adds the zone, e.g. India time
     if fixed_goals:
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
     if key in ('goal-prediction', 'performance'):

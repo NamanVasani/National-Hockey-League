@@ -109,6 +109,7 @@ def check_postgres_store_and_slim_server(url):
     assert web_snapshots.size_report()['database_bytes'] > 0
 
     application, service = render_web.create_application(8171)
+    service.live_scores = render_web.LiveScores(opener=lambda url: {'games': []})  # no network in tests
     assert _request(application, '/health')['status'].startswith('200')
     assert _request(application, '/')['status'].startswith('303')  # signed out -> /login
     assert _request(application, '/api/status')['status'].startswith('401')
@@ -143,7 +144,34 @@ def check_postgres_store_and_slim_server(url):
     service.server_close()
 
 
+def check_live_scores_overlay():
+    """Fresh NHL scores fill only display fields of open games; finals, picks and failures keep the copy."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'deploy'))
+    import render_web
+    calls = []
+    feed = {'games': [{'id': 1, 'gameState': 'LIVE', 'awayTeam': {'score': 2}, 'homeTeam': {'score': 1},
+                       'periodDescriptor': {'number': 2, 'periodType': 'REG'}, 'clock': {'timeRemaining': '05:10'}},
+                      {'id': 2, 'gameState': 'OFF', 'awayTeam': {'score': 9}, 'homeTeam': {'score': 9}}]}
+    scores = render_web.LiveScores(opener=lambda url: calls.append(url) or feed)
+    games, checked = scores.get('2026-12-21')
+    scores.get('2026-12-21')
+    assert len(calls) == 1 and calls[0].endswith('/v1/score/2026-12-21')  # cached for 60 s
+    payload = {'games': [{'game_id': 1, 'state': 'FUT', 'away_score': 0, 'home_score': 0, 'pregame_winner': 'TOR',
+                          'pregame_result': 'pending'},
+                         {'game_id': 2, 'state': 'OFF', 'away_score': 3, 'home_score': 2, 'pregame_result': 'true'}]}
+    assert scores.overlay(payload, games, checked)
+    live, final = payload['games']
+    assert (live['state'], live['away_score'], live['home_score'], live['clock']) == ('LIVE', 2, 1, '05:10')
+    assert live['pregame_winner'] == 'TOR' and live['pregame_result'] == 'pending'
+    assert final == {'game_id': 2, 'state': 'OFF', 'away_score': 3, 'home_score': 2, 'pregame_result': 'true'}
+    broken = render_web.LiveScores(opener=lambda url: (_ for _ in ()).throw(TimeoutError()))
+    assert broken.get('2026-12-21')[0] is None
+    untouched = {'games': [{'game_id': 1, 'state': 'FUT'}]}
+    assert not broken.overlay(untouched, None, checked) and untouched == {'games': [{'game_id': 1, 'state': 'FUT'}]}
+
+
 def main():
+    check_live_scores_overlay()
     check_slim_server_is_light()
     check_one_pass()
     check_state_round_trip()

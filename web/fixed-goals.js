@@ -10,8 +10,12 @@
   const label = {scheduled:'Waiting for five-hour capture',captured:'Saved · waiting for the result',
     exact:'Successful · both exact',near_correct:'Successful · near-correct',missed:'Failed',
     excluded:'Excluded',missed_deadline:'Capture missed',stale_feed:'Feed delayed',inference_failure:'Capture error'};
-  const local = value => new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
-  const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  // India dates (21 Dec): the picker, "today" and every card use the viewer's own date and clock (IceDates in
+  // theme.js). Stored boards stay keyed by the NHL (New York) date; a local day reads the one or two NHL dates
+  // whose games start on it and keeps only those games. Without IceDates (old cached theme.js) nothing changes.
+  const D = typeof window!=='undefined' && window.IceDates || null;
+  const local = value => D ? D.dateTime(value) : new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+  const today = () => D ? D.today() : new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const text = (id,value) => {if($(id)) $(id).textContent=value;};
   const clock = () => text('#utc-clock','Your time · '+new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}));
   clock();setInterval(clock,1000);
@@ -52,15 +56,20 @@
   // Goal performance page: the same layout as the winner "Prediction performance" page, judged by the user's rule.
   const isPerformance = document.body.dataset.page==='goal-performance';
   const pct = v => v===null||v===undefined ? '—' : (v*100).toFixed(1)+'%';
-  const dayLabel = (d, opts) => new Date(d+'T12:00:00Z').toLocaleDateString([], opts||{month:'short',day:'numeric'});
+  const dayLabel = (d, opts) => D ? D.dayLabel(d, opts) : new Date(d+'T12:00:00Z').toLocaleDateString([], opts||{month:'short',day:'numeric'});
+  const ratio = (wins, total) => total ? wins+' of '+total+' = '+(wins/total*100).toFixed(1)+'%' : 'no finished matches yet';
+  const STRICT_WORDS = 'the exact score, or one team exact and the other within 1 goal';
+  const WINNER_WORDS = 'the predicted winner wins, and one score is exact or both are within ±1 goal';
   function buildPerformanceLayout() {
     const center=document.querySelector('.goal-center'); if(!center||$('#goal-rule-panel')) return;
     const grid=make('section',undefined,'analytics-grid');grid.id='goal-rule-cards';
     const overall=make('article',undefined,'analytics-card');
-    const h1=make('div',undefined,'chart-heading');h1.append(make('h3','Overall recorded accuracy'),make('span','ⓘ'));
+    const h1=make('div',undefined,'chart-heading');h1.append(make('h3','Winner rule · all recorded days'),make('span','ⓘ'));
     const v1=make('div','—','chart-number');v1.id='goal-rule-overall';
     const c1=make('div',undefined,'chart-plot');c1.id='goal-rule-chart';
-    overall.append(h1,v1,c1,make('p','Settled goal predictions across recorded days · pending games excluded','chart-caption'));
+    const cap1=make('p','Counts a match as correct when '+WINNER_WORDS+'. Pending games excluded.','chart-caption');
+    const strict1=make('p','','chart-caption');strict1.id='goal-rule-strict';
+    overall.append(h1,v1,c1,cap1,strict1);
     const missed=make('article',undefined,'analytics-card');
     const h2=make('div',undefined,'chart-heading');h2.append(make('h3','Games without a saved prediction'),make('span','!'));
     const v2=make('div','—','chart-number');v2.id='goal-rule-missing';
@@ -70,15 +79,16 @@
     center.before(grid);
     const panel=make('div',undefined,'daily-score-wrap');panel.id='goal-rule-panel';
     const head=make('div',undefined,'ledger-head');const hl=make('div');
-    hl.append(make('p','Daily performance','section-kicker'),make('h3','Goal prediction score'));
+    hl.append(make('p','Daily performance · winner rule','section-kicker'),make('h3','Goal prediction score'));
     const date=make('p','','');date.id='goal-rule-date';head.append(hl,date);
     const score=make('div',undefined,'daily-score');
     for(const [label,id] of [['Success points','goal-rule-success'],['Failure points','goal-rule-failure'],['Pending','goal-rule-pending'],['Accuracy','goal-rule-accuracy']]){
       const box=make('article');const value=make('strong','0');value.id=id;box.append(make('span',label),value);score.append(box);
     }
     const history=make('div',undefined,'score-history');history.id='goal-rule-history';
+    const histNote=make('p','Day buttons below total each NHL game date (US date). Tapping one opens the matching day in your time.','goal-fixture-meta');
     const rule=make('p','','message');rule.id='goal-rule-text';
-    panel.append(head,score,history,rule);
+    panel.append(head,score,histNote,history,rule);
     const ledger=make('div',undefined,'prediction-ledger-wrap');
     const lh=make('div',undefined,'ledger-head');const lt=make('div');
     lt.append(make('p','Every pick, saved before the game','section-kicker'),make('h3','Goal prediction record'));
@@ -106,23 +116,32 @@
     const labels=make('div','','chart-labels');labels.append(make('span',day(scored[0].date)),make('span',day(scored.at(-1).date)));
     host.replaceChildren(svg,labels);
   }
-  function renderRule(rule, day) {
+  function renderRule(rule, day, strict, localRecords) {
     buildPerformanceLayout();
     const o=rule.overall,settled=o.success_points+o.failure_points;
     $('#goal-rule-overall').textContent=settled?pct(o.accuracy):'—';
-    $('#goal-rule-overall').append(make('small',settled?' '+o.success_points+' / '+settled+' correct':' No settled predictions'));
+    $('#goal-rule-overall').append(make('small',settled?' '+o.success_points+' / '+settled+' correct (winner rule)':' No settled predictions'));
+    if($('#goal-rule-strict')) $('#goal-rule-strict').textContent=strict
+      ? 'Stricter rule ('+STRICT_WORDS+'): '+ratio(strict.successful||0,strict.settled||0)+'. Both numbers are right; they judge the same matches by different rules.' : '';
     chart(rule.days);
     $('#goal-rule-missing').textContent=String(o.not_predicted);
     $('#goal-rule-missing-note').textContent='Games where no goal prediction was saved before the deadline (the computer was off or asleep). They are not counted as correct or wrong.';
-    const today=rule.days.find(d=>d.date===day)||{success_points:0,failure_points:0,pending:0,not_predicted:0,accuracy:null};
+    let today=rule.days.find(d=>d.date===day)||{success_points:0,failure_points:0,pending:0,not_predicted:0,accuracy:null};
+    if(localRecords){  // the picked day is a local (India) day: count its own games
+      const n=r=>localRecords.filter(x=>x.result===r).length,sp=n('true'),fp=n('false');
+      today={success_points:sp,failure_points:fp,pending:n('pending'),not_predicted:n('not_predicted'),accuracy:sp+fp?sp/(sp+fp):null};
+      rule={...rule,records:localRecords};
+    }
     $('#goal-rule-success').textContent=String(today.success_points);$('#goal-rule-failure').textContent=String(today.failure_points);
     $('#goal-rule-pending').textContent=String(today.pending);$('#goal-rule-accuracy').textContent=today.accuracy===null?'—':pct(today.accuracy);
     $('#goal-rule-date').textContent=dayLabel(day,{weekday:'long',year:'numeric',month:'short',day:'numeric'})+(today.not_predicted?' · '+today.not_predicted+' not predicted':'');
     $('#goal-rule-text').textContent='Correct means: '+rule.rule+' Games without a saved prediction are shown separately and never count as correct.';
     $('#goal-rule-history').replaceChildren(...rule.days.map(d=>{
-      const item=make('button',undefined,'score-day');item.type='button';item.classList.toggle('selected',d.date===day);item.setAttribute('aria-pressed',String(d.date===day));
-      item.addEventListener('click',()=>{$('#fixed-date').value=d.date;load();});
-      item.append(make('span',dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
+      // An NHL date's evening games (about 7 pm New York) fall on this local day.
+      const target=D?D.dayOf(Date.parse(d.date+'T19:00:00-05:00')):d.date;
+      const item=make('button',undefined,'score-day');item.type='button';item.classList.toggle('selected',target===day);item.setAttribute('aria-pressed',String(target===day));
+      item.addEventListener('click',()=>{$('#fixed-date').value=target;load();});
+      item.append(make('span','NHL '+dayLabel(d.date)),make('strong',d.success_points+' success · '+d.failure_points+' failure'),
         make('small',d.accuracy===null?(d.pending?d.pending+' pending':d.not_predicted+' not predicted'):pct(d.accuracy)+' accuracy'+(d.not_predicted?' · '+d.not_predicted+' not predicted':'')));
       return item;}));
     const verdict={true:'True',false:'False',pending:'Pending',not_predicted:'Not predicted'};
@@ -137,11 +156,11 @@
       else if(r.result==='not_predicted') current.append(make('strong',new Date(r.start_time_utc)>new Date()?'Not scored':'Played · not scored'),make('small','No saved prediction to check · '+local(r.start_time_utc)));
       else current.append(make('strong',new Date(r.start_time_utc)>new Date()?'Awaiting puck drop':'Awaiting final'),make('small',local(r.start_time_utc)));
       row.append(match,pick,current,make('td',verdict[r.result],'ledger-result '+css[r.result]));return row;}));
-    if(!rule.records.length){const row=make('tr');const cell=make('td','No NHL games on this day.');cell.colSpan=4;row.append(cell);$('#goal-rule-ledger').append(row);}
+    if(!rule.records.length){const row=make('tr');const cell=make('td','No NHL games on this day'+(D?' ('+D.zoneWords+').':'.'));cell.colSpan=4;row.append(cell);$('#goal-rule-ledger').append(row);}
   }
   function render(payload) {
     const fixed=payload.fixed_pair;
-    if(isPerformance && fixed?.user_rule) renderRule(fixed.user_rule, $('#fixed-date').value);
+    if(isPerformance && fixed?.user_rule) renderRule(fixed.user_rule, $('#fixed-date').value, fixed.summary, payload.local_rule_records);
     if(!fixed) throw new Error('Selected model unavailable');
     $('#fixed-model').textContent='Based on each team’s recent attack and defence · Experimental';
     const s=fixed.summary,summary=$('#fixed-summary');summary.replaceChildren();
@@ -149,11 +168,21 @@
     if(!$('#fixed-summary-scope')){const scope=make('p','Totals for every day since this model started (not only the day picked above)','goal-fixture-meta');scope.id='fixed-summary-scope';summary.before?.(scope);}
     // One clear headline: the success rate, labelled with its own math (successful ÷ settled, both from this summary).
     // Every other figure is unchanged and sits under "More details" (front-end review, 20 Dec).
+    // Two numbers, two rules (21 Dec): each figure names its own rule in plain words so neither looks like a bug.
     const head=make('article',undefined,'goal-headline');
-    head.append(make('span','Success rate so far'),make('strong',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'),
-      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches predicted successfully (exact score, or one team exact and the other within 1 goal)'
+    head.append(make('span','Strict rule · success rate so far'),make('strong',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'),
+      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches. Counts only '+STRICT_WORDS+'.'
         : 'No finished matches yet. The rate appears after the first predicted game ends.'));
     summary.append(head);
+    const ur=fixed.user_rule?.overall;
+    if(ur){
+      const settledUr=ur.success_points+ur.failure_points;
+      const head2=make('article',undefined,'goal-headline');
+      head2.append(make('span','Winner rule · success rate so far'),make('strong',settledUr ? (ur.success_points/settledUr*100).toFixed(2)+'%' : '—'),
+        make('small',settledUr ? ur.success_points+' of '+settledUr+' finished matches. Counts when '+WINNER_WORDS+'.'
+          : 'No finished matches yet.'));
+      summary.append(head2,make('p','Both numbers are right. They judge the same saved predictions by different rules, so the winner rule is higher.','goal-fixture-meta goal-two-rules'));
+    }
     const more=make('details',undefined,'goal-more');
     const moreLabel=make('summary','More details');
     const grid=make('div',undefined,'goal-more-grid');
@@ -181,8 +210,9 @@
     // Real picks first; games whose capture was missed go last and look quieter.
     const quiet=new Set(['missed_deadline','inference_failure']);
     const ordered=[...fixed.records.filter(r=>!quiet.has(r.result)),...fixed.records.filter(r=>quiet.has(r.result))];
+    if(D) ordered.sort((a,b)=>String(a.start_time_utc).localeCompare(String(b.start_time_utc))||0);
     $('#fixed-games').replaceChildren(...ordered.map(row=>{const item=card(row);if(quiet.has(row.result))item.className+=' goal-capture-missed';return item;}));
-    if(!fixed.records.length) $('#fixed-games').append(make('p','No saved fixtures for this day.','sport-empty'));
+    if(!fixed.records.length) $('#fixed-games').append(make('p','No NHL games on this day'+(D?' ('+D.zoneWords+')':'')+'.','sport-empty'));
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale ? 'Feed delayed' : '');
     text('#refresh-status',payload.feed_stale||fixed.error?'Feed delayed':'Feed checked '+new Date().toLocaleTimeString());
     const old=payload.five_hour_trial,host=$('#fixed-history');host.replaceChildren();
@@ -203,12 +233,31 @@
     const current=++request;
     if(shownDay!==$('#fixed-date').value){$('#fixed-games').replaceChildren();$('#fixed-summary').replaceChildren();$('#fixed-status').textContent='Loading…';}
     try {
-      const response=await fetch('/api/goals?'+new URLSearchParams({sport:'nhl',competition:'nhl',
-        action:document.body.dataset.page==='goal-performance'?'performance':'board',date:$('#fixed-date').value}));
-      if(response.status===401) {window.location.assign('/login');return;}
-      const payload=await response.json();
-      if(current!==request)return;
-      if(!response.ok)throw new Error(payload.error||'Prediction feed unavailable');
+      const day=$('#fixed-date').value;
+      const one=async nhlDay=>{
+        const response=await fetch('/api/goals?'+new URLSearchParams({sport:'nhl',competition:'nhl',
+          action:document.body.dataset.page==='goal-performance'?'performance':'board',date:nhlDay}));
+        if(response.status===401) {window.location.assign('/login');return null;}
+        const payload=await response.json();
+        if(!response.ok)throw new Error(payload.error||'Prediction feed unavailable');
+        return payload;
+      };
+      let payload;
+      if(!D) payload=await one(day);
+      else {
+        const nhl=D.nhlDays(day),settled=await Promise.allSettled(nhl.map(one));
+        if(settled.some(r=>r.status==='fulfilled'&&r.value===null)) return;
+        const ok=settled.map((r,i)=>r.status==='fulfilled'&&r.value?.fixed_pair?[nhl[i],r.value]:null).filter(Boolean);
+        if(!ok.length){const bad=settled.find(r=>r.status==='rejected');throw bad?bad.reason:new Error('Prediction feed unavailable');}
+        const mine=(rows)=>{const seen=new Set();return rows.filter(r=>{const k=r.game_id||r.away+r.home+r.start_time_utc;
+          if(D.dayOf(r.start_time_utc)!==day||seen.has(k))return false;seen.add(k);return true;});};
+        const base=(ok.find(([n])=>n===day)||ok.at(-1))[1];
+        const records=mine(ok.flatMap(([,p])=>p.fixed_pair.records||[]));
+        const ruleRecords=mine(ok.flatMap(([,p])=>p.fixed_pair.user_rule?.records||[]));
+        payload={...base,feed_stale:ok.some(([,p])=>p.feed_stale),local_rule_records:base.fixed_pair.user_rule?ruleRecords:undefined,
+          fixed_pair:{...base.fixed_pair,records,error:ok.map(([,p])=>p.fixed_pair.error).find(Boolean)||null}};
+      }
+      if(current!==request||!payload)return;
       render(payload);
       shownDay=$('#fixed-date').value;
     } catch(error) {if(current===request){$('#fixed-status').textContent=error.message;text('#refresh-status','Feed unavailable');}}
