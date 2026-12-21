@@ -652,7 +652,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
   renderAccuracyChart(days, payload.reliability?.overall?.home_baseline);
   renderPerformanceStrip(days, payload.reliability?.overall);
-  renderConfidentPicks(payload.confident);
+  // Confident picks card removed from Performance (owner request, 21 Dec 2026).
   renderReliability(payload.reliability);
   $('#daily-score-date').textContent = IceD ? IceD.dayLabel(today.date, {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric'})
     + (localMode ? ` · ${IceD.zoneWords}` : '') : new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {
@@ -728,10 +728,8 @@ async function loadLive(gameDate, silent = false) {
     setLoading(message, 'Opening the official NHL live feed…');
     ($('#live-games') || $('#prediction-games'))?.replaceChildren();
     $('#prediction-ledger-body')?.replaceChildren();
-    for (const id of ['success-points', 'failure-points', 'pending-points', 'daily-accuracy', 'goals-value']) setText('#' + id, '—');
+    for (const id of ['success-points', 'failure-points', 'pending-points', 'daily-accuracy']) setText('#' + id, '—');
     setText('#daily-score-date', localMode ? `${dayWords(gameDate)} · ${IceD.zoneWords}` : `NHL game day ${gameDate}`);
-    setText('#goals-caption', localMode ? `${dayWords(gameDate)} · ${IceD.zoneWords}` : `NHL game day ${gameDate}`);
-    $('#goals-chart')?.replaceChildren(node('p', 'empty-state', 'Loading match scores…'));
     setText('#live-updated', 'Connecting…');
   }
   try {
@@ -1285,28 +1283,6 @@ function renderAccuracyChart(days, homeBaseline) {
 
 function renderDayScores(games, day) {
   $('#dashboard-date').textContent = new Date(`${day}T12:00:00Z`).toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
-  if ($('#goals-value')) {
-  const goals = games.reduce((sum, game) => sum + Number(game.home_score || 0) + Number(game.away_score || 0), 0);
-  $('#goals-value').textContent = String(goals);
-  $('#goals-value').append(node('small', '', `${games.length} matches`));
-  $('#goals-caption').textContent = games.some((game) => game.home_score !== null && game.home_score !== undefined) ? 'Each pair of bars is one game: blue = away team goals, grey = home team goals. Point at a bar to see the team.' : 'Bars appear when today’s games start.';
-  if (games.length) {
-    const svg = chartSVG('Match goals: ' + games.map((game) => `${game.away} ${game.away_score}–${game.home_score} ${game.home}`).join(', '));
-    const maximum = Math.max(1, ...games.flatMap((game) => [game.away_score || 0, game.home_score || 0]));
-    const slot = 264 / games.length;
-    const width = Math.min(15, slot * 0.28);
-    games.forEach((game, index) => {
-      const center = 8 + slot * (index + .5);
-      for (const [score, offset, color, club] of [[game.away_score || 0, -width, '#69c1ff', game.away], [game.home_score || 0, 2, '#b2c1d5', game.home]]) {
-        const height = score / maximum * 65;
-        svgPart(svg, 'rect', {x: center + offset, y: 80 - height, width: width - 1, height, rx: 1.5, fill: color}, `${club}: ${score} goals`);
-      }
-    });
-    $('#goals-chart').replaceChildren(svg);
-  } else {
-    $('#goals-chart').replaceChildren(node('p', 'empty-state', 'No games scheduled for this date.'));
-  }
-  }
   const updates = games.filter((game) => game.latest_goal).map((game) =>
     node('p', '', `${game.away} @ ${game.home} · ${game.latest_goal.team} goal · ${game.latest_goal.scorer || 'Scorer pending'} · P${game.latest_goal.period} ${game.latest_goal.time}`));
   $('#match-notifications').replaceChildren(node('p', '', `Game day · ${dayWords(day)}`), ...updates.slice(0, 5));

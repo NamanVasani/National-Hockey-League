@@ -3,7 +3,7 @@
 // winner model (Performance page). Shown even when today's picks are not captured yet.
 (() => {
   const page = document.body.dataset.page;
-  if (page !== 'goal-performance' && page !== 'performance') return;
+  if (page !== 'goal-performance') return;
   const make = (tag, value, className) => {
     const item = document.createElement(tag);
     if (value !== undefined) item.textContent = value;
