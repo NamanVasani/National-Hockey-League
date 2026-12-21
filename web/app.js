@@ -96,10 +96,12 @@ const IceD = (typeof window !== 'undefined' && window.IceDates) || null;
 const localMode = Boolean(IceD) && ['live', 'predictions', 'schedule'].includes(page);
 const viewToday = () => (localMode ? IceD.today() : nhlGameDay());
 let viewDay = viewToday();
+// Latest local day that still holds games of today's NHL date (in India: tonight's games fall on tomorrow's date).
+const liveMaxDay = () => (localMode ? [viewToday(), IceD.dayOf(Date.parse(nhlGameDay() + 'T23:30:00-05:00'))].sort().at(-1) : nhlGameDay());
 let liveDate = viewDay;
 const requestedDay = new URLSearchParams(window.location.search).get('day');
 let liveDayPinned = false;
-if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay <= viewDay &&
+if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay <= liveMaxDay() &&
     requestedDay >= earliestLiveDay) {
   liveDate = requestedDay;
   liveDayPinned = true;
@@ -128,7 +130,7 @@ for (const input of [$('#game-date'), $('#schedule-date')].filter(Boolean)) {
 }
 if ($('#live-date')) {
   $('#live-date').value = liveDate;
-  $('#live-date').max = localMode ? viewDay : nhlToday;
+  $('#live-date').max = liveMaxDay();
   $('#live-date').min = earliestLiveDay;
 }
 
@@ -1017,6 +1019,7 @@ function refreshLive() {
   if (newNhl !== nhlToday) {
     const oldNhl = nhlToday;
     nhlToday = newNhl;
+    if ($('#live-date')) $('#live-date').max = liveMaxDay();
     const game = $('#game-date');
     if (game) { game.min = newNhl; game.max = newNhl; if (game.value === oldNhl) game.value = newNhl; }
   }
@@ -1026,7 +1029,7 @@ function refreshLive() {
     viewDay = newDay;
     const schedule = $('#schedule-date');
     if (schedule && schedule.value === oldDay) schedule.value = newDay;
-    if ($('#live-date')) $('#live-date').max = newDay;
+    if ($('#live-date')) $('#live-date').max = liveMaxDay();
     if (!liveDayPinned && liveDate === oldDay) {
       liveDate = newDay;
       if ($('#live-date')) $('#live-date').value = newDay;

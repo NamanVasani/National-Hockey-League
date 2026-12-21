@@ -12,7 +12,7 @@
   };
   const pct = v => (v === null || v === undefined) ? '—' : (Math.round(v * 1000) / 10).toFixed(1) + '%';
   const season = s => String(s).slice(0, 4) + '-' + String(s).slice(6, 8);
-  const local = v => new Date(v).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
+  const local = v => window.IceDates ? window.IceDates.dateTime(v) : new Date(v).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'});
   const box = (title, value) => { const a = make('article'); a.append(make('span', title), make('strong', value)); return a; };
 
   async function nextCapture(section) {

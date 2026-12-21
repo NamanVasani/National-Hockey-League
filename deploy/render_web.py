@@ -17,6 +17,7 @@ import threading
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
+from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -59,6 +60,64 @@ class SnapshotCache:
         return value
 
 
+class LiveScores:
+    """Fresh scores for display only (21 Dec): the published copy is up to ~35 min old, so for today's and
+    yesterday's NHL dates the server asks the free public NHL score feed itself (60 s cache, 4 s timeout).
+    It only fills score/state/period/clock of games that are not final in the copy; predictions, picks,
+    results and anything recorded are never touched. Any failure falls back to the published copy."""
+    URL = 'https://api-web.nhle.com/v1/score/{day}'
+
+    def __init__(self, seconds=60, timeout=4, opener=None):
+        self.seconds, self.timeout, self.items, self.lock = seconds, timeout, {}, threading.Lock()
+        self.opener = opener or self._open
+
+    def _open(self, url):
+        with urlopen(Request(url, headers={'User-Agent': 'IceEdge/1.0'}), timeout=self.timeout) as response:
+            return json.loads(response.read(2_000_000))
+
+    def get(self, day):
+        now = time.monotonic()
+        with self.lock:
+            hit = self.items.get(day)
+            if hit and now - hit[0] < self.seconds:
+                return hit[1], hit[2]
+        try:
+            games = {}
+            for game in self.opener(self.URL.format(day=day)).get('games', []):
+                clock, period = game.get('clock') or {}, game.get('periodDescriptor') or {}
+                games[int(game['id'])] = {
+                    'state': game['gameState'], 'away_score': int((game.get('awayTeam') or {}).get('score') or 0),
+                    'home_score': int((game.get('homeTeam') or {}).get('score') or 0),
+                    'period': period.get('number'), 'period_type': period.get('periodType'),
+                    'clock': str(clock.get('timeRemaining') or ''), 'in_intermission': bool(clock.get('inIntermission'))}
+        except Exception as exc:  # network, timeout, bad JSON: keep the published copy
+            logging.getLogger(__name__).warning('Live score check skipped: %s', type(exc).__name__)
+            games = None
+        checked = datetime.now(timezone.utc)
+        with self.lock:
+            if len(self.items) > 8:
+                self.items.clear()
+            self.items[day] = (now, games, checked)
+        return games, checked
+
+    @staticmethod
+    def overlay(payload, games, checked):
+        """Copy fresh display fields onto games that are still open in the published copy."""
+        if not games:
+            return False
+        changed = False
+        for game in payload.get('games') or []:
+            fresh = games.get(game.get('game_id'))
+            if not fresh or game.get('state') in ('OFF', 'FINAL') or fresh['state'] in ('FUT', 'PRE') and game.get('state') not in ('FUT', 'PRE'):
+                continue
+            state = 'OFF' if fresh['state'] in ('OFF', 'FINAL') else fresh['state']
+            game.update({key: fresh[key] for key in ('away_score', 'home_score', 'period', 'period_type', 'clock')})
+            game['state'] = state
+            changed = True
+        payload['scores_checked_at'] = checked.isoformat()
+        return changed
+
+
 class SlimServer(AccountServerMixin, ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -66,6 +125,7 @@ class SlimServer(AccountServerMixin, ThreadingHTTPServer):
     def __init__(self, address, handler, bind_and_activate=True):
         self.init_accounts()
         self.snapshots = SnapshotCache()
+        self.live_scores = LiveScores()
         super().__init__(address, handler, bind_and_activate=bind_and_activate)
 
     def server_close(self):
@@ -104,13 +164,19 @@ class SlimHandler(CommonHandler):
             raise ValueError(NOT_READY)
         return json.loads(hit[2])
 
-    @staticmethod
-    def _live_fields(body, captured_at):
+    def _live_fields(self, body, captured_at, game_date=None):
         # The full app reports how old its live feed is; online that is the age of the last published copy.
         payload = json.loads(body)
         age = max(0.0, (datetime.now(timezone.utc) - datetime.fromisoformat(captured_at)).total_seconds())
         payload.update(polled_at=datetime.now(timezone.utc).isoformat(), data_age_seconds=round(age, 1),
                        feed_stale=age >= LIVE_CACHE_SECONDS)
+        live = getattr(self.server, 'live_scores', None)
+        if live and game_date is not None and current_game_day() - game_date <= timedelta(days=1):
+            games, checked = live.get(game_date.isoformat())
+            if games is not None:
+                live.overlay(payload, games, checked)
+                fresh = max(0.0, (datetime.now(timezone.utc) - checked).total_seconds())
+                payload.update(data_age_seconds=round(fresh, 1), feed_stale=False)
         return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode('utf-8')
 
     def _one(self, parsed, name):
@@ -183,7 +249,7 @@ class SlimHandler(CommonHandler):
             if game_date > today or game_date < earliest:
                 raise ValueError(f'Choose a game day from {earliest} through {today}.')
             self._send_snapshot(web_snapshots.key_for(path, urlencode({'date': game_date.isoformat()})),
-                                rewrite=self._live_fields)
+                                rewrite=lambda body, captured: self._live_fields(body, captured, game_date))
         else:
             name = {'/api/schedule': 'date', '/api/archive': 'season', '/api/history': 'team',
                     '/api/nhl/game-centre': 'game'}[path]
