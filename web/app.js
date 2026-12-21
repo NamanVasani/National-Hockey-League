@@ -341,7 +341,7 @@ function teamBadge(code) {
   const badge = node('img', 'team-shield');
   badge.src = `/logos/${encodeURIComponent(code)}.svg`;
   badge.alt = code;
-  badge.loading = 'lazy';
+  badge.decoding = 'async';
   badge.addEventListener('error', () => badge.replaceWith(node('span', 'team-shield', code)), {once: true});
   return badge;
 }
@@ -396,7 +396,7 @@ function liveGameCard(game, index) {
 
   const status = liveState(game);
   const top = node('div', 'live-game-top');
-  top.append(node('span', `state-tag ${status.label.toLowerCase()}`, status.label), node('strong', '', status.detail));
+  top.append(node('span', `state-tag ${status.label.toLowerCase()}`, status.label), node('strong', '', localMode && status.label === 'Upcoming' && game.start_time_utc ? '' : status.detail));
   const source = node('a', 'module-inline-link', 'NHL game ↗');
   source.href = `https://www.nhl.com/gamecenter/${Number(game.game_id)}`;
   source.target = '_blank';
@@ -572,7 +572,7 @@ async function loadOfficialStandings() {
   try {
     const data = await api('/api/nhl/standings');
     if (!data.divisions.length) return;
-    const heading = node('h3', '', `Official NHL standings · ${data.date} `);
+    const heading = node('h3', '', `Official NHL standings · ${dayWords(data.date, {day: 'numeric', month: 'short', year: 'numeric'})} `);
     heading.append(node('span', 'improved-tag', 'improved'));
     const parts = [heading];
     const selected = $('#history-team')?.value;
@@ -761,7 +761,7 @@ async function loadLive(gameDate, silent = false) {
       + (retrying.length ? ' Upcoming picks retrying: ' + retrying.join(', ') + '.' : '')
       + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
       + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
-    setMessage(message, [coverageMessage, cutoffWords(payload.data_cutoff),
+    setMessage(message, [coverageMessage, /games up to/.test(niceNote(payload.forecast_message) || '') ? '' : cutoffWords(payload.data_cutoff),
       niceNote(payload.forecast_message) || (page === 'performance'
       ? `${localMode ? dayWords(gameDate, {weekday: 'long', day: 'numeric', month: 'short'}) + ' · games that start on this date in ' + IceD.zoneWords : 'NHL game day ' + gameDate + ' · Eastern time'}. Accuracy uses settled pregame picks only; live games stay pending.`
       : payload.games.length ? '' : `No NHL games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`)].filter(Boolean).join(' '));

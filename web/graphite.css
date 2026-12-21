@@ -48,7 +48,7 @@ html[data-theme] .site-header { height:var(--header-height); margin-left:var(--s
 html[data-theme] .site-header>.brand { display:none; }
 html[data-theme] .header-tagline { color:var(--muted); font-size:16px; }
 html[data-theme] .header-actions { margin-left:auto; gap:14px; }
-html[data-theme] .club-search { width:clamp(200px,22vw,320px); min-height:46px; padding:0 14px; gap:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--soft); color:var(--muted); }
+html[data-theme] .club-search { width:clamp(220px,22vw,320px); min-height:46px; padding:0 14px; gap:8px; border:1px solid var(--line); border-radius:var(--radius); background:var(--soft); color:var(--muted); }
 html[data-theme] .club-search input { color:var(--text); }
 html[data-theme] .club-search input::placeholder { color:var(--muted); opacity:1; }
 html[data-theme] .club-search button { color:var(--muted); }
@@ -607,3 +607,36 @@ html[data-theme] body:not([data-page="dashboard"]) .live-game-top .module-inline
 
 /* Login page: cancel the sidebar offset that pushed the sign-in card off screen on laptops. */
 html[data-theme] .login-page .login-shell { margin:0 auto; width:100%; max-width:1440px; box-sizing:border-box; }
+
+/* FE review 21 Dec: performance layout. The model-on-track card was stranded in one third
+   of the row after the side cards were removed; give it the full row with a two-column
+   inside (numbers left, weekly chart right). The overall-accuracy trend now fills its row. */
+html[data-theme] body[data-page="performance"] #performance>#reliability-card { grid-column:1/-1; order:3; margin:0 0 22px; }
+@media (min-width:901px) {
+  #reliability-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:48px; align-content:start; }
+  #reliability-card>.chart-heading { grid-column:1/-1; }
+  #reliability-card>.chart-number,#reliability-card>.ie-range,#reliability-card>.ie-range-scale,#reliability-card>.ie-bins { grid-column:1; }
+  #reliability-card>.chart-plot { grid-column:2; grid-row:2 / span 4; height:auto; min-height:220px; align-self:stretch; }
+  #reliability-card>.chart-caption { grid-column:1/-1; }
+}
+/* Live and match cards: long names wrap to two lines, keep both scores on one line */
+html[data-theme] .live-game .score-team b { min-height:2.5em; display:flex; align-items:center; justify-content:center; }
+html[data-theme] .live-game-top .game-start { flex-basis:100%; font-size:16px; color:var(--muted); }
+/* The page title already names the module; hide the repeated card title visually (kept for screen readers). */
+body[data-page="live"] #live-center .live-center-head>div:first-child { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+/* FE review: the games table was cut off between 600 and 1100 px; use the labelled-card layout there too, and tighten standings cells. */
+@media (max-width:1100px) {
+  /* Games as compact labelled cards. */
+  html[data-theme] .history-games-wrap table { min-width:0; width:100%; }
+  html[data-theme] .history-games-wrap thead { display:none; }
+  html[data-theme] .history-games-wrap tbody,html[data-theme] .history-games-wrap td { display:block; }
+  html[data-theme] .history-games-wrap tr { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  html[data-theme] .history-games-wrap.history-collapsed tbody tr:nth-child(n+6) { display:none; }
+  html[data-theme] .history-games-wrap td,html[data-theme] .history-games-wrap td.ledger-result,html[data-theme] .history-games-wrap td.history-result { display:block; padding:2px 0; border:0; text-align:left; white-space:normal; }
+  html[data-theme] .history-games-wrap td::before { content:attr(data-label); display:block; color:var(--muted); font-size:16px; font-weight:500; }
+  html[data-theme] .history-games-wrap td.history-opponent,html[data-theme] .history-games-wrap td.history-pick { grid-column:1/-1; }
+  html[data-theme] .history-games-wrap tr { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:600px) { html[data-theme] .history-games-wrap tr { grid-template-columns:1fr 1fr; } }
+@media (max-width:1320px) { html[data-theme] .standings-table th,html[data-theme] .standings-table td { padding-left:6px; padding-right:6px; } }
