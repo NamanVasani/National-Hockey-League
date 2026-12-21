@@ -572,7 +572,7 @@ async function loadOfficialStandings() {
   try {
     const data = await api('/api/nhl/standings');
     if (!data.divisions.length) return;
-    const heading = node('h3', '', `Official NHL standings · ${data.date} `);
+    const heading = node('h3', '', `Official NHL standings · ${dayWords(data.date, {day: 'numeric', month: 'short', year: 'numeric'})} `);
     heading.append(node('span', 'improved-tag', 'improved'));
     const parts = [heading];
     const selected = $('#history-team')?.value;
