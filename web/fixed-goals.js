@@ -98,7 +98,7 @@
     for(const label of ['Match','Goal prediction','Current / final','True / false']) tr.append(make('th',label));
     thead.append(tr);const body=make('tbody');body.id='goal-rule-ledger';table.append(thead,body);region.append(table);ledger.append(lh,region);
     $('#fixed-status').after(panel,ledger);
-    $('#fixed-summary').hidden=true;$('#fixed-games').hidden=true;
+    $('#fixed-games').hidden=true;  // success-rate boxes stay visible here (moved from Goal prediction, 21 Dec)
   }
   function chart(days) {
     const scored=days.filter(d=>d.accuracy!==null).sort((a,b)=>a.date.localeCompare(b.date)).slice(-7);
@@ -174,7 +174,7 @@
     // Two numbers, two rules (21 Dec): each figure names its own rule in plain words so neither looks like a bug.
     const head=make('article',undefined,'goal-headline');
     head.append(make('span','Strict rule · success rate so far'),make('strong',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'),
-      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches. Counts only '+STRICT_WORDS+'.'
+      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches · '+(s.success_rate*100).toFixed(2)+'%. Counts only '+STRICT_WORDS+'.'
         : 'No finished matches yet. The rate appears after the first predicted game ends.'));
     summary.append(head);
     const ur=fixed.user_rule?.overall;
@@ -182,7 +182,7 @@
       const settledUr=ur.success_points+ur.failure_points;
       const head2=make('article',undefined,'goal-headline');
       head2.append(make('span','Winner rule · success rate so far'),make('strong',settledUr ? (ur.success_points/settledUr*100).toFixed(2)+'%' : '—'),
-        make('small',settledUr ? ur.success_points+' of '+settledUr+' finished matches. Counts when '+WINNER_WORDS+'.'
+        make('small',settledUr ? ur.success_points+' of '+settledUr+' finished matches · '+(ur.success_points/settledUr*100).toFixed(2)+'%. Counts when '+WINNER_WORDS+'.'
           : 'No finished matches yet.'));
       summary.append(head2,make('p','Both numbers are right. They judge the same saved predictions by different rules, so the winner rule is higher.','goal-fixture-meta goal-two-rules'));
     }
@@ -210,6 +210,8 @@
       more.append(box);
     }
     summary.append(more);
+    // Goal prediction page shows only the day picker and match cards; both success rates live on Goal performance.
+    summary.hidden=!isPerformance;if($('#fixed-summary-scope'))$('#fixed-summary-scope').hidden=!isPerformance;
     // Real picks first; games whose capture was missed go last and look quieter.
     const quiet=new Set(['missed_deadline','inference_failure']);
     const ordered=[...fixed.records.filter(r=>!quiet.has(r.result)),...fixed.records.filter(r=>quiet.has(r.result))];
