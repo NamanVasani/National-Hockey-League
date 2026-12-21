@@ -88,10 +88,18 @@ function nhlGameDay(now = new Date()) {
   return `${value('year')}-${value('month')}-${value('day')}`;
 }
 let nhlToday = nhlGameDay();
-let liveDate = nhlToday;
+// India dates (21 Dec): Live, Match predictions and Schedule pick and group days by the viewer's own date
+// (theme.js IceDates; India time for India). The server still answers per NHL (New York) date, so a local day
+// reads the one or two NHL dates whose games start on it and keeps only those games. Performance stays on
+// NHL game days because its daily scores are stored that way.
+const IceD = (typeof window !== 'undefined' && window.IceDates) || null;
+const localMode = Boolean(IceD) && ['live', 'predictions', 'schedule'].includes(page);
+const viewToday = () => (localMode ? IceD.today() : nhlGameDay());
+let viewDay = viewToday();
+let liveDate = viewDay;
 const requestedDay = new URLSearchParams(window.location.search).get('day');
 let liveDayPinned = false;
-if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay <= nhlToday &&
+if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay <= viewDay &&
     requestedDay >= earliestLiveDay) {
   liveDate = requestedDay;
   liveDayPinned = true;
@@ -114,13 +122,13 @@ const selectedSeason = requestedSeason && /^\d{4}$/.test(requestedSeason)
   ? Number(requestedSeason) * 10000 + Number(requestedSeason) + 1 : Number(requestedSeason);
 
 for (const input of [$('#game-date'), $('#schedule-date')].filter(Boolean)) {
-  input.value = nhlToday;
+  input.value = input === $('#schedule-date') ? viewDay : nhlToday;
   input.min = input === $('#schedule-date') ? '2025-07-01' : nhlToday;
   input.max = input === $('#schedule-date') ? futureLimit : nhlToday;
 }
 if ($('#live-date')) {
   $('#live-date').value = liveDate;
-  $('#live-date').max = nhlToday;
+  $('#live-date').max = localMode ? viewDay : nhlToday;
   $('#live-date').min = earliestLiveDay;
 }
 
@@ -316,8 +324,8 @@ function gameCard(game, index) {
   const start = new Date(game.start_time_utc);
   const time = node('div', 'game-time');
   time.append(
-    node('span', '', start.toLocaleDateString([], {month: 'short', day: 'numeric'})),
-    node('strong', '', start.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})),
+    node('span', '', IceD ? IceD.date(start) : start.toLocaleDateString([], {month: 'short', day: 'numeric'})),
+    node('strong', '', IceD ? IceD.time(start) : start.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})),
   );
 
   const content = node('div', 'game-content');
@@ -341,7 +349,7 @@ function gameCard(game, index) {
 function liveState(game) {
   if (game.state === 'CANCELLED') return {label:'Cancelled',detail:''};
   if (game.time_confirmed === false && game.state !== 'OFF') return {label:'Delayed',detail:'Schedule unconfirmed'};
-  if (['FUT', 'PRE'].includes(game.state)) return {label: 'Upcoming', detail: new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
+  if (['FUT', 'PRE'].includes(game.state)) return {label: 'Upcoming', detail: IceD ? IceD.time(game.start_time_utc) : new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
   if (game.state === 'OFF') return {label: 'Final', detail: ['OT','SO'].includes(game.period_type) ? game.period_type : ''};
   if (!['LIVE','CRIT'].includes(game.state)) return {label:'Delayed',detail:'Status unavailable'};
   const period = ['OT','SO'].includes(game.period_type) ? game.period_type : game.period ? `P${game.period}` : 'Period unavailable';
@@ -365,6 +373,7 @@ function liveGameCard(game, index) {
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
   top.append(source);
+  if (localMode && game.start_time_utc) top.append(node('small', 'game-start', `Starts ${IceD.dateTime(game.start_time_utc)}`));
 
   const board = node('div', 'scoreboard');
   const upcoming = ['FUT', 'PRE'].includes(game.state);
@@ -585,7 +594,7 @@ function renderPredictionLedger(games) {
       const winner = game.home_score > game.away_score ? game.home_name : game.away_name;
       current.append(node('strong', '', `${game.away_score} — ${game.home_score}`), node('small', '', `Winner · ${winner}`));
     } else if (game.state === 'FUT') {
-      current.append(node('strong', '', 'Awaiting puck drop'), node('small', '', new Date(game.start_time_utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+      current.append(node('strong', '', 'Awaiting puck drop'), node('small', '', IceD ? IceD.dateTime(game.start_time_utc) : new Date(game.start_time_utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
     } else {
       current.append(node('strong', '', `${game.away_score} — ${game.home_score}`));
       if (game.winner_name) current.append(node('small', '', `Live pick · ${game.winner_name}`));
@@ -640,6 +649,41 @@ async function loadPredictionScore(gameDate, request, scores) {
   }));
 }
 
+// One local (viewer) day = the games from its one or two NHL dates that start on that local day.
+async function localDayGames(path, day) {
+  const days = IceD.nhlDays(day).filter((nhlDay) => path === '/api/schedule' || nhlDay <= nhlToday);
+  if (!days.length) return {payloads: [], games: []};
+  const settled = await Promise.allSettled(days.map((nhlDay) => api(`${path}?date=${encodeURIComponent(nhlDay)}`)));
+  const payloads = settled.filter((item) => item.status === 'fulfilled').map((item) => item.value);
+  if (!payloads.length) throw settled.find((item) => item.status === 'rejected').reason;
+  const seen = new Set();
+  const games = payloads.flatMap((payload) => payload.games || []).filter((game) => {
+    const key = game.game_id || `${game.away}-${game.home}-${game.start_time_utc}`;
+    if (IceD.dayOf(game.start_time_utc) !== day || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).sort((a, b) => String(a.start_time_utc).localeCompare(String(b.start_time_utc)));
+  return {payloads, games};
+}
+
+function mergeLocalPayload(payloads, games) {
+  const base = {...payloads.at(-1), games};
+  base.data_age_seconds = Math.max(...payloads.map((payload) => Number(payload.data_age_seconds) || 0));
+  base.feed_stale = payloads.some((payload) => payload.feed_stale);
+  base.forecast_message = payloads.map((payload) => payload.forecast_message).find(Boolean) || '';
+  const coverages = payloads.map((payload) => payload.coverage).filter(Boolean);
+  if (coverages.length) {
+    const ids = new Set(games.map((game) => game.game_id));
+    const pick = (field) => [...new Set(coverages.flatMap((coverage) => coverage[field] || []))].filter((id) => ids.has(id));
+    const missing = pick('missing_game_ids');
+    const scheduled = games.filter((game) => !game.game_type || game.game_type === 'Regular season').length;
+    base.coverage = {scheduled, predicted: Math.max(0, scheduled - missing.length), missing_game_ids: missing,
+      retrying_game_ids: pick('retrying_game_ids'), unscored_game_ids: pick('unscored_game_ids'),
+      missing_score_feed_game_ids: [...new Set(coverages.flatMap((coverage) => coverage.missing_score_feed_game_ids || []))]};
+  }
+  return base;
+}
+
 async function loadLive(gameDate, silent = false) {
   if (page === 'performance' && gameDate < performanceStart) {
     gameDate = liveDate = performanceStart;
@@ -661,7 +705,14 @@ async function loadLive(gameDate, silent = false) {
   }
   try {
     const endpoint = ['predictions', 'performance'].includes(page) ? '/api/estimates' : '/api/live';
-    const payload = await api(`${endpoint}?date=${encodeURIComponent(gameDate)}`);
+    let payload;
+    if (localMode) {
+      const {payloads, games} = await localDayGames(endpoint, gameDate);
+      payload = payloads.length ? mergeLocalPayload(payloads, games)
+        : {games: [], data_cutoff: '', refreshed_at: null, polled_at: new Date().toISOString(), forecast_message: ''};
+    } else {
+      payload = await api(`${endpoint}?date=${encodeURIComponent(gameDate)}`);
+    }
     if (request !== liveRequest) return;
     setText('#hero-cutoff', payload.data_cutoff);
     // One freshness line per page (audit 21 Dec): the feed age sits in #live-updated; the footer names the model update.
@@ -679,10 +730,10 @@ async function loadLive(gameDate, silent = false) {
       + (retrying.length ? ' Upcoming picks retrying: ' + retrying.join(', ') + '.' : '')
       + (coverage.missing_score_feed_game_ids?.length ? ' Score feed is missing scheduled games: ' + coverage.missing_score_feed_game_ids.join(', ') + '.' : '')
       + (unscored.length ? ' No pregame record for ' + unscored.join(', ') + '; these games stay unscored. Predictions cannot be recreated after start.' : '') : '';
-    setMessage(message, [coverageMessage, `Model data through ${payload.data_cutoff}.`,
+    setMessage(message, [coverageMessage, payload.data_cutoff ? `Model data through ${payload.data_cutoff}.` : '',
       payload.forecast_message || (page === 'performance'
       ? `NHL game day ${gameDate} · Eastern time. Accuracy uses settled pregame picks only; live games stay pending.`
-      : payload.games.length ? '' : 'No regular-season games on this day’s board.')].filter(Boolean).join(' '));
+      : payload.games.length ? '' : `No NHL games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`)].filter(Boolean).join(' '));
     setText('#live-updated', updatedText(payload));
   } catch (error) {
     if (request !== liveRequest) return;
@@ -702,14 +753,15 @@ async function loadSchedule(gameDate, silent = false) {
   setLoading(message, 'Contacting official NHL schedule…');
   list.replaceChildren();
   try {
-    const payload = await api(`/api/schedule?date=${encodeURIComponent(gameDate)}`);
+    const payload = localMode ? await localDayGames('/api/schedule', gameDate)
+      : await api(`/api/schedule?date=${encodeURIComponent(gameDate)}`);
     if (request !== scheduleRequest) return;
     scheduleReady = true;
     if (!payload.games.length) {
-      setMessage(message, 'No NHL fixtures found for this date. Choose another day.');
+      setMessage(message, `No NHL fixtures found for this date${localMode ? ' (' + IceD.zoneWords + ')' : ''}. Choose another day.`);
       return;
     }
-    setMessage(message, `${payload.games.length} match${payload.games.length === 1 ? '' : 'es'} · times shown locally · no predictions`);
+    setMessage(message, `${payload.games.length} match${payload.games.length === 1 ? '' : 'es'} · ${localMode ? 'dates and times in ' + IceD.zoneWords : 'times shown locally'} · no predictions`);
     const fragment = document.createDocumentFragment();
     payload.games.forEach((game, index) => fragment.append(gameCard(game, index)));
     list.append(fragment);
@@ -935,7 +987,7 @@ $('#schedule-form')?.addEventListener('submit', async (event) => {
 for (const [id, offset] of [['schedule-prev', -1], ['schedule-next', 1], ['schedule-today', 0]]) {
   $('#' + id)?.addEventListener('click', () => {
     const input = $('#schedule-date');
-    const day = offset === 0 ? nhlToday : new Date(Date.parse((input.value || nhlToday) + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
+    const day = offset === 0 ? viewDay : new Date(Date.parse((input.value || viewDay) + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10);
     if (day < input.min || day > input.max) return;
     input.value = day;
     loadSchedule(day);
@@ -961,15 +1013,19 @@ function seasonForCurrentDate(day) {
 }
 
 function refreshLive() {
-  const newDay = nhlGameDay();
-  if (newDay !== nhlToday) {
-    const oldDay = nhlToday;
-    nhlToday = newDay;
-    for (const input of [$('#game-date'), $('#schedule-date')].filter(Boolean)) {
-      if (input !== $('#schedule-date')) input.min = newDay;
-      if (input === $('#game-date')) input.max = newDay;
-      if (input.value === oldDay) input.value = newDay;
-    }
+  const newNhl = nhlGameDay();
+  if (newNhl !== nhlToday) {
+    const oldNhl = nhlToday;
+    nhlToday = newNhl;
+    const game = $('#game-date');
+    if (game) { game.min = newNhl; game.max = newNhl; if (game.value === oldNhl) game.value = newNhl; }
+  }
+  const newDay = viewToday();
+  if (newDay !== viewDay) {
+    const oldDay = viewDay;
+    viewDay = newDay;
+    const schedule = $('#schedule-date');
+    if (schedule && schedule.value === oldDay) schedule.value = newDay;
     if ($('#live-date')) $('#live-date').max = newDay;
     if (!liveDayPinned && liveDate === oldDay) {
       liveDate = newDay;
@@ -979,7 +1035,7 @@ function refreshLive() {
   }
   if (!document.hidden) {
     if (usesLiveFeed) loadLive(liveDate, true);
-    if ($('#schedule-list') && (!scheduleReady || $('#schedule-date').value === nhlToday)) loadSchedule($('#schedule-date').value, true);
+    if ($('#schedule-list') && (!scheduleReady || $('#schedule-date').value === viewDay)) loadSchedule($('#schedule-date').value, true);
     if ($('#archive-games') && archiveSeason === seasonForCurrentDate(nhlToday) &&
         Date.now() - archiveRefreshAt > 60_000) loadArchiveSeason(archiveSeason, true);
   }

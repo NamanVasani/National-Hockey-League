@@ -23,6 +23,54 @@
 
   function $(s, el) { return (el || document).querySelector(s); }
 
+  /* ---------- Viewer dates (India-first) ----------
+     Stored data stays keyed by the NHL (New York) game date. Everything a person sees — day chips, list
+     grouping, "today", card dates and times — uses the viewer's own clock (browser time zone; Asia/Kolkata if
+     the browser does not say). A local day maps to the one or two NHL dates whose games can start on it. */
+  var IceDates = (function () {
+    var tz = 'Asia/Kolkata';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; new Intl.DateTimeFormat('en-CA', {timeZone: tz}); } catch (e) { tz = 'Asia/Kolkata'; }
+    var india = tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta';
+    var ymd = function (zone) { return new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}); };
+    var localYmd = ymd(tz), nhlYmd = ymd('America/New_York');
+    function valid(d) { return d instanceof Date && !isNaN(d.valueOf()); }
+    function dayOf(value) { var d = new Date(value); return valid(d) ? localYmd.format(d) : ''; }
+    function nhlDayOf(value) { var d = new Date(value); return valid(d) ? nhlYmd.format(d) : ''; }
+    function today() { return localYmd.format(new Date()); }
+    function nhlDays(day) {
+      // Sample the local day every 30 minutes and collect the New York dates it touches (handles any zone and DST).
+      var base = Date.parse(day + 'T00:00:00Z'), out = [];
+      for (var t = base - 15 * 3600000; t <= base + 39 * 3600000; t += 1800000) {
+        if (localYmd.format(new Date(t)) !== day) continue;
+        var n = nhlYmd.format(new Date(t));
+        if (out.indexOf(n) < 0) out.push(n);
+      }
+      return out.sort();
+    }
+    function shortName(d) {
+      if (india) return 'IST';
+      try { var p = new Intl.DateTimeFormat('en-IN', {timeZone: tz, timeZoneName: 'short'}).formatToParts(d);
+        for (var i = 0; i < p.length; i++) if (p[i].type === 'timeZoneName') return p[i].value; } catch (e) { /* ignore */ }
+      return '';
+    }
+    function time(value) {
+      var d = new Date(value); if (!valid(d)) return 'Time unavailable';
+      var t = d.toLocaleTimeString('en-IN', {timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true}).replace(/\s?(AM|PM)$/i, function (m) { return ' ' + m.trim().toLowerCase(); });
+      var z = shortName(d);
+      return z ? t + ' ' + z : t;
+    }
+    function date(value, opts) {
+      var d = new Date(value); if (!valid(d)) return 'Date unavailable';
+      return d.toLocaleDateString('en-IN', Object.assign({timeZone: tz, weekday: 'short', day: 'numeric', month: 'short'}, opts || {}));
+    }
+    function dateTime(value) { var d = new Date(value); return valid(d) ? date(d) + ' · ' + time(d) : 'Date unavailable'; }
+    function dayLabel(day, opts) { return new Date(day + 'T12:00:00Z').toLocaleDateString('en-IN', Object.assign({timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short'}, opts || {})); }
+    var zoneWords = india ? 'India time' : (tz.split('/').pop().replace(/_/g, ' ') + ' time');
+    return {tz: tz, india: india, zoneWords: zoneWords, pickerLabel: 'Your date (' + zoneWords + ')',
+      dayOf: dayOf, nhlDayOf: nhlDayOf, today: today, nhlDays: nhlDays, time: time, date: date, dateTime: dateTime, dayLabel: dayLabel};
+  })();
+  window.IceDates = IceDates;
+
   /* ---------- Phone menu ---------- */
   function setupMenu() {
     var button = $('#menu-toggle'), sidebar = $('#sidebar');
@@ -44,16 +92,15 @@
   }
 
   /* ---------- Week date strip (today highlighted) ---------- */
-  function etToday() {
-    try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); }
-    catch (e) { return new Date().toISOString().slice(0, 10); }
-  }
+  // Chips and "today" follow the viewer's own date (India time for India), not the New York game day.
+  function etToday() { return input_today(); }
+  function input_today() { try { return IceDates.today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function setupStrip(input, choose) {
     var strip = document.createElement('div');
     strip.className = 'date-strip';
     strip.setAttribute('role', 'group');
-    strip.setAttribute('aria-label', 'Pick a day this week');
+    strip.setAttribute('aria-label', 'Pick a day this week (' + IceDates.zoneWords + ')');
     var anchor = input.closest('section, article') && input.closest('section, article').querySelector('.fixture-navigation');
     if (anchor) anchor.after(strip); else (input.closest('label') || input).after(strip);
     var shown = '';
@@ -69,9 +116,9 @@
         var b = document.createElement('button');
         b.type = 'button';
         var small = document.createElement('small');
-        small.textContent = date.toLocaleDateString([], {weekday: 'short', timeZone: 'UTC'});
+        small.textContent = date.toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'UTC'});
         b.append(small, document.createTextNode(String(date.getUTCDate())));
-        b.setAttribute('aria-label', date.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC'}) + (day === today ? ' (today)' : ''));
+        b.setAttribute('aria-label', date.toLocaleDateString('en-IN', {weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC'}) + (day === today ? ' (today)' : ''));
         b.setAttribute('aria-pressed', String(day === value));
         if (day === today) b.classList.add('is-today');
         if ((input.min && day < input.min) || (input.max && day > input.max)) b.disabled = true;
@@ -86,7 +133,22 @@
     render();
     setInterval(render, 600);
   }
+  // Plain-words picker labels: these pickers now mean the viewer's own date. Performance keeps NHL game days.
+  function setupPickerLabels() {
+    var page = document.body.dataset.page;
+    var ids = ['#schedule-date', '#fixed-date', '#goal-date'];
+    if (page === 'live' || page === 'predictions') ids.push('#live-date');
+    ids.forEach(function (sel) {
+      var input = $(sel), label = input && input.closest('label'), span = label && label.querySelector('span');
+      if (span) span.textContent = IceDates.pickerLabel;
+    });
+    if (page === 'performance') {
+      var perf = $('#live-date'), pl = perf && perf.closest('label'), ps = pl && pl.querySelector('span');
+      if (ps) ps.textContent = 'NHL game day (US date)';
+    }
+  }
   function setupStrips() {
+    setupPickerLabels();
     var schedule = $('#schedule-date');
     if (schedule) setupStrip(schedule, function () { var f = $('#schedule-form'); if (f && f.requestSubmit) f.requestSubmit(); });
     ['#goal-date', '#fixed-date'].forEach(function (sel) {
