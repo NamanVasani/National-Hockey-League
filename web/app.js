@@ -396,7 +396,7 @@ function liveGameCard(game, index) {
 
   const status = liveState(game);
   const top = node('div', 'live-game-top');
-  top.append(node('span', `state-tag ${status.label.toLowerCase()}`, status.label), node('strong', '', status.detail));
+  top.append(node('span', `state-tag ${status.label.toLowerCase()}`, status.label), node('strong', '', localMode && status.label === 'Upcoming' && game.start_time_utc ? '' : status.detail));
   const source = node('a', 'module-inline-link', 'NHL game ↗');
   source.href = `https://www.nhl.com/gamecenter/${Number(game.game_id)}`;
   source.target = '_blank';
