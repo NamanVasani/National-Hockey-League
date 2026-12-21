@@ -127,6 +127,22 @@ def _plausible_score(score):
     return isinstance(score, int) and not isinstance(score, bool) and 0 <= score <= 50
 
 
+def registry_start_utc(row):
+    """UTC start of a season-registry row, so pages can place the game on the viewer's date."""
+    if row.get('startTimeUTC'):
+        return str(row['startTimeUTC'])
+    eastern = row.get('easternStartTime')
+    if not eastern:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(eastern))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo('America/New_York'))
+    return moment.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+
+
 def recorded_predictions(payload):
     """Join frozen picks onto results without recreating historical forecasts."""
     snapshots = {row['game_id']: row for row in auth.prediction_history(None)}
@@ -183,7 +199,7 @@ def render_page(path, sport='nhl', competition=None):
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
     html = html.replace('{{SPORT}}', 'nhl').replace('{{COMPETITION}}', 'nhl')
-    html = html.replace('/app.js?v=multisport-2', '/app.js?v=fe-review-3')  # NHL game centre
+    html = html.replace('/app.js?v=multisport-2', '/app.js?v=user-test-1')  # NHL game centre
     if key in ('goal-prediction', 'goal-performance'):
         if key == 'goal-performance':
             html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
@@ -801,6 +817,7 @@ class Predictor:
             records[int(row['id'])] = {
                 'id': row['id'], 'gameDate': row['gameDate'], 'gameType': row['gameType'],
                 'gameState': 'FINAL', 'season': season,
+                'startTimeUTC': registry_start_utc(row),
                 'awayTeam': {'id': row['visitingTeamId'], 'score': row.get('visitingScore')},
                 'homeTeam': {'id': row['homeTeamId'], 'score': row.get('homeScore')},
             }
@@ -831,6 +848,7 @@ class Predictor:
                               'score': score, 'result': outcome})
             games.append({
                 'game_id': int(game['id']), 'game_date': game['gameDate'], 'season': season,
+                'start_time_utc': game.get('startTimeUTC') or None,
                 'game_type': {1: 'Preseason', 2: 'Regular season', 3: 'Playoffs'}[game['gameType']],
                 'state': 'FINAL' if final else game['gameState'],
                 'period_type': (game.get('gameOutcome') or {}).get('lastPeriodType') or
@@ -881,6 +899,8 @@ class Predictor:
             result = 'W' if int(row.won) else ('OTL' if period_type in ('OT', 'SO') else 'L')
             completed[int(row.game_id)] = {
                 'game_id': int(row.game_id), 'game_date': row.date_time_GMT.date().isoformat(),
+                'start_time_utc': (pd.Timestamp(row.date_time_GMT).tz_localize('UTC') if pd.Timestamp(row.date_time_GMT).tzinfo is None
+                                   else pd.Timestamp(row.date_time_GMT)).isoformat(),
                 'season': int(row.season), 'home_away': 'Home' if row.HoA == 'home' else 'Away',
                 'opponent': str(self.abbreviations_by_id.get(opponent_id, opponent_id)),
                 'opponent_name': str(self.names_by_id.get(opponent_id, f'Team {opponent_id}')),
@@ -903,6 +923,7 @@ class Predictor:
                 opponent_abbreviation = str(opponent.get('abbrev'))
                 completed[int(game['id'])] = {
                     'game_id': int(game['id']), 'game_date': str(game['gameDate']),
+                    'start_time_utc': game.get('startTimeUTC') or None,
                     'season': history_season,
                     'home_away': 'Home' if is_home else 'Away',
                     'opponent': opponent_abbreviation,

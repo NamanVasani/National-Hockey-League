@@ -857,7 +857,7 @@ async function loadTeamHistory(team) {
       const row = node('tr');
       // Each cell carries its column name so phones can show the row as a small labelled card.
       const cells = [
-        ['Date', node('td', 'history-date', new Date(`${game.game_date}T12:00:00Z`).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'}))],
+        ['Date', node('td', 'history-date', new Date(`${(IceD && game.start_time_utc && IceD.dayOf(game.start_time_utc)) || game.game_date}T12:00:00Z`).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'}))],
         ['Venue', node('td', 'history-venue', game.home_away)],
         ['Opponent', node('td', 'history-opponent', `${game.opponent_name} · ${game.opponent}`)],
         ['Score', node('td', 'history-score', `${game.team_score} — ${game.opponent_score}`)],
@@ -958,16 +958,19 @@ async function loadArchiveSeason(season, silent = false) {
     if (request !== archiveRequest) return;
     renderSeasonButtons(archive.seasons);
     const groups = new Map();
+    // Group by the viewer's own calendar day (India first), not the NHL's US date.
+    const viewerDay = (game) => (IceD && game.start_time_utc && IceD.dayOf(game.start_time_utc)) || game.game_date;
     for (const game of archive.games) {
-      if (!groups.has(game.game_date)) groups.set(game.game_date, []);
-      groups.get(game.game_date).push(game);
+      const day = viewerDay(game);
+      if (!groups.has(day)) groups.set(day, []);
+      groups.get(day).push(game);
     }
     const fragment = document.createDocumentFragment();
-    for (const [day, matches] of groups) {
+    for (const [day, matches] of [...groups].sort((a, b) => b[0].localeCompare(a[0]))) {
       const group = node('section', 'archive-day');
       const header = node('div', 'archive-day-head');
       const label = new Date(day + 'T12:00:00Z').toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-      header.append(node('h3', '', label), node('span', '', matches.length + ' matches'));
+      header.append(node('h3', '', label), node('span', '', matches.length + (matches.length === 1 ? ' match' : ' matches')));
       const games = node('div', 'archive-games');
       games.append(...matches.map(archiveGameCard));
       group.append(header, games);
