@@ -652,7 +652,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
   renderAccuracyChart(days, payload.reliability?.overall?.home_baseline);
   renderPerformanceStrip(days, payload.reliability?.overall);
-  renderConfidentPicks(payload.confident);
+  // Confident picks card removed from Performance (owner request, 21 Dec 2026).
   renderReliability(payload.reliability);
   $('#daily-score-date').textContent = IceD ? IceD.dayLabel(today.date, {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric'})
     + (localMode ? ` · ${IceD.zoneWords}` : '') : new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {

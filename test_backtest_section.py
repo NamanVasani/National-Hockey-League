@@ -14,8 +14,8 @@ def test_summary_has_measured_numbers():
 
 
 def test_pages_load_script():
-    for path in ('/goal-performance', '/performance'):
-        assert '/backtest.js?v=2' in app.render_page(path), path
+    assert '/backtest.js?v=3' in app.render_page('/goal-performance')
+    assert '/backtest.js' not in app.render_page('/performance')
     assert '/backtest.js' not in app.render_page('/teams')
     assert '/backtest.js' not in app.render_page('/goal-prediction')
 
