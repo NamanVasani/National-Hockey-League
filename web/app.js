@@ -290,6 +290,11 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('button');
   const message = $('#prediction-message');
+  if ($('#away-team').value && $('#away-team').value === $('#home-team').value) {
+    $('#prediction-result').hidden = true;
+    setMessage(message, 'Home and away teams must be different.');
+    return;
+  }
   button.disabled = true;
   setLoading(message, 'Preparing the latest matchup forecast…');
   $('#prediction-result').hidden = true;

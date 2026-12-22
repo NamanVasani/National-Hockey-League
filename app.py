@@ -199,7 +199,7 @@ def render_page(path, sport='nhl', competition=None):
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
     html = html.replace('{{SPORT}}', 'nhl').replace('{{COMPETITION}}', 'nhl')
-    html = html.replace('/app.js?v=multisport-2', '/app.js?v=user-test-1')  # NHL game centre
+    html = html.replace('/app.js?v=multisport-2', '/app.js?v=user-test-2')  # NHL game centre
     if key in ('goal-prediction', 'goal-performance'):
         if key == 'goal-performance':
             html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
