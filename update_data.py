@@ -338,6 +338,7 @@ def web_game_to_registry_row(game, season):
         'gameStateId': state, 'homeTeamId': int(home['id']), 'visitingTeamId': int(away['id']),
         'homeScore': int(home.get('score') or 0), 'visitingScore': int(away.get('score') or 0),
         'period': int((game.get('periodDescriptor') or {}).get('number') or 1),
+        'startTimeUTC': str(game.get('startTimeUTC') or ''),
     }
 
 

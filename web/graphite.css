@@ -640,3 +640,13 @@ body[data-page="live"] #live-center .live-center-head>div:first-child { position
 }
 @media (max-width:600px) { html[data-theme] .history-games-wrap tr { grid-template-columns:1fr 1fr; } }
 @media (max-width:1320px) { html[data-theme] .standings-table th,html[data-theme] .standings-table td { padding-left:6px; padding-right:6px; } }
+/* Archive on phones: keep the season switch on one line and stack the summary cleanly. */
+@media (max-width:600px) {
+  html[data-theme] .archive-seasons { display:flex; flex-wrap:nowrap; width:100%; }
+  html[data-theme] .archive-seasons .season-button { flex:1 1 0; white-space:nowrap; padding-left:8px; padding-right:8px; }
+  html[data-theme] .archive-summary { flex-direction:column; align-items:stretch; }
+  html[data-theme] .archive-summary>div { border-right:0; border-bottom:1px solid var(--line); }
+  html[data-theme] .archive-summary>div:last-child { border-bottom:0; }
+}
+/* 404 page: centre the card on wide screens. */
+html[data-theme] #not-found { margin:12vh auto 0; }
