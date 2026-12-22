@@ -648,3 +648,5 @@ body[data-page="live"] #live-center .live-center-head>div:first-child { position
   html[data-theme] .archive-summary>div { border-right:0; border-bottom:1px solid var(--line); }
   html[data-theme] .archive-summary>div:last-child { border-bottom:0; }
 }
+/* 404 page: centre the card on wide screens. */
+html[data-theme] #not-found { margin:12vh auto 0; }
