@@ -151,6 +151,7 @@ async function checkPage(route, page) {
       home: 'DET', away: 'WPG', winner: 'DET', winner_name: 'Detroit Red Wings',
       home_probability: .6, away_probability: .4,
       forecast_message: 'Results check delayed. Using verified history.'})});
+    controls['#away-team'].value = 'WPG'; controls['#home-team'].value = 'DET';
     await controls['#prediction-form'].events.submit({preventDefault() {}, currentTarget: controls['#prediction-form']});
     assert.equal(controls['#winner-name'].textContent, 'Detroit Red Wings');
     assert.match(controls['#prediction-message'].textContent, /Results check delayed/);
