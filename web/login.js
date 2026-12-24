@@ -28,16 +28,28 @@ for (const provider of ['google', 'apple']) {
   });
 }
 
-$('#auth-toggle').addEventListener('click', () => {
-  mode = mode === 'login' ? 'signup' : 'login';
+function setMode(next) {
+  mode = next;
   const signup = mode === 'signup';
   document.title = signup ? 'Create account — IceEdge' : 'Access IceEdge — NHL Live Intelligence';
-  $('#auth-title').textContent = signup ? 'Join the live center' : 'Welcome back';
-  $('#auth-caption').textContent = signup ? 'Create your IceEdge account in seconds.' : 'Sign in to enter the live center.';
-  $('#auth-submit').firstChild.textContent = signup ? 'Create account ' : 'Sign in ';
-  $('#auth-toggle').textContent = signup ? 'Already have an account? Sign in' : 'New to IceEdge? Create an account';
+  $('#auth-title').textContent = signup ? 'Create your account' : 'Welcome to the arena';
+  $('#auth-caption').textContent = signup ? 'Join IceEdge in seconds' : 'Sign in to your account';
+  $('#auth-submit').textContent = signup ? 'Create account' : 'Sign in';
+  if ($('#auth-switch-text')) $('#auth-switch-text').textContent = signup ? 'Already have an account?' : 'New to IceEdge?';
+  $('#auth-toggle').textContent = signup ? 'Sign in' : 'Create an account';
   $('#auth-password').autocomplete = signup ? 'new-password' : 'current-password';
+  if ($('#password-rule')) $('#password-rule').hidden = !signup;
   $('#auth-message').textContent = '';
+}
+$('#auth-toggle').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));
+if (/\/signup\/?$/.test(window.location.pathname || '')) setMode('signup');
+
+const eye = $('#password-toggle');
+if (eye) eye.addEventListener('click', () => {
+  const show = $('#auth-password').type === 'password';
+  $('#auth-password').type = show ? 'text' : 'password';
+  eye.setAttribute('aria-pressed', String(show));
+  eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
 $('#auth-form').addEventListener('submit', async (event) => {
@@ -49,7 +61,8 @@ $('#auth-form').addEventListener('submit', async (event) => {
     const response = await fetch(`/api/auth/${mode}`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({email: $('#auth-email').value.trim(), password: $('#auth-password').value}),
+      body: JSON.stringify({email: $('#auth-email').value.trim(), password: $('#auth-password').value,
+        remember: $('#auth-remember') ? $('#auth-remember').checked !== false : true}),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || 'Authentication failed.');
