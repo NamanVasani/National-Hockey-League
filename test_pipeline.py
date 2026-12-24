@@ -137,8 +137,8 @@ def test_account_and_session_roundtrip():
     try:
         with TemporaryDirectory() as directory:
             auth.DB_PATH = Path(directory) / 'accounts.sqlite3'
-            created = auth.create_user('fan@example.test', 'strong-password-123')
-            verified = auth.verify_user('FAN@example.test', 'strong-password-123')
+            created = auth.create_user('fan@example.test', 'Strong-password-123')
+            verified = auth.verify_user('FAN@example.test', 'Strong-password-123')
             assert verified == created
             token = auth.issue_session(created['id'])
             assert auth.user_from_session(token) == created

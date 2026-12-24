@@ -271,7 +271,7 @@ def check_wsgi_accounts_and_social_callbacks():
             assert request('GET', '/health').status.startswith('200')
             assert request('GET', '/health', host='evil.test').status.startswith('421')
             assert request('GET', '/api/archive?season=20252026').status.startswith('401')
-            credentials = json.dumps({'email': 'fan@example.test', 'password': 'strong-password-123'}).encode()
+            credentials = json.dumps({'email': 'fan@example.test', 'password': 'Strong-password-123'}).encode()
             assert request('POST', '/api/auth/signup', credentials, origin='https://evil.test').status.startswith('403')
             signup = request('POST', '/api/auth/signup', credentials)
             assert signup.status.startswith('200')
