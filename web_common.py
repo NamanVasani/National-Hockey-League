@@ -413,6 +413,10 @@ class CommonHandler(BaseHTTPRequestHandler):
             self._asset('shot-login.css', 'text/css; charset=utf-8')
         elif parsed.path == '/motion.js':
             self._asset('motion.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/shot-arena.jpg':
+            self._asset('shot-arena.jpg', 'image/jpeg')
+        elif parsed.path == '/shot-stick.png':
+            self._asset('shot-stick.png', 'image/png')
         elif parsed.path == '/arena-realistic.png':
             self._asset('arena-realistic.png', 'image/png')
         elif parsed.path == '/arena-player.png':
