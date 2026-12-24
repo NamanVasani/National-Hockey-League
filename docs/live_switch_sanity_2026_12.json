@@ -1,0 +1,32 @@
+{
+ "winner": {
+  "20252026": {
+   "games": 1309,
+   "accuracy": 0.547,
+   "log_loss": 0.6845,
+   "home_pick_rate": 0.6662
+  },
+  "20262027": {
+   "games": 575,
+   "accuracy": 0.6209,
+   "log_loss": 0.6539,
+   "home_pick_rate": 0.6383
+  }
+ },
+ "goals": {
+  "20252026": {
+   "games": 1309,
+   "owner_rule": 0.3545,
+   "exact": 0.0489,
+   "team_within_1": 0.4885,
+   "score_winner_accuracy": 0.5302
+  },
+  "20262027": {
+   "games": 575,
+   "owner_rule": 0.4052,
+   "exact": 0.0539,
+   "team_within_1": 0.5165,
+   "score_winner_accuracy": 0.6122
+  }
+ }
+}

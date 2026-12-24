@@ -40,6 +40,9 @@ Honest limits:
 - Winner gains are about 0.6-1.4 points, within normal noise for 575 games.
 - No historical "probable goalie" exists, so goalie quality comes from recent team save %.
 
-## Deploy
-- Goal model v2: after merging, run `python enable_goal_model_v2.py` on the pipeline state. It creates a new release, so earlier picks stay in their own records. Roll back with `fixed-pair.json.before-goal-v2`.
-- Winner NEW features (`nhl_win_adaptive.py`) are proven in research only. They are not yet wired into the live predictor.
+## Deploy (live switch, PR after #39)
+Both switches run automatically in the GitHub Actions job (`deploy/actions_job.py`), because the live files are in the private pipeline state, not in git.
+- Goal model v2: the `goal_model_switch` step runs after the state is pulled and before the fixed-pair steps (`enable_goal_model_v2.enable`). It only switches the reviewed v1 release `0a117ec8…` when its checksum is valid. The v2 release id is derived from the old one, so repeated or racing runs land on the same release. The old config is kept in the state as `goals/fixed-pair.before-goal-v2.json`. The new config is pinned to the current code, so the re-pin check never holds back a goal pick. Earlier picks stay in the old release's records.
+- Winner model `adaptive_v1` (`adopt_adaptive_win_model.switch`): the `winner_model_switch` step runs before the app loads its model. It adds the `nhl_win_adaptive` inputs to the production + context inputs and uses `SeasonWeightedLogistic` (C=0.03, season half-life 4). It passes only if the safety check passes (local check: validation log loss 0.6578 vs 0.6602, newest 150 games 65.3% vs 64.0%). The old release is copied to `data/releases/rollback-pre-adaptive`, which is never pruned and ships in the state. The outcome is recorded in `data/winner_switch.json`, and the switch is never tried again after that. Daily learning refits the same recipe. The goal score follows the new winner pick through `FixedPair.winner_probability`.
+- Live-code sanity check (`research/live_switch_sanity_2026_12.py` -> `docs/live_switch_sanity_2026_12.json`): winner 54.7 / 62.1 %, goals owner rule 35.5 / 40.5 %. These match the research table.
+- Roll back: set the GitHub repository variable `ICEEDGE_GOAL_MODEL=v1` and/or `ICEEDGE_WINNER_MODEL=previous`. The next pipeline run restores the old model.
