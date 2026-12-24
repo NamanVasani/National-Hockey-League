@@ -35,6 +35,8 @@ from sports import selection
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
 from nhl_context_features import ServingContext, add_context, base_version, uses_context
+from nhl_win_adaptive import AdaptiveServing, add_adaptive_inputs, uses_adaptive
+from sklearn.base import clone
 
 from validate_models import write_prospective_report
 from live_model import (trained_probability, completed_ids as live_completed_ids,
@@ -338,6 +340,8 @@ class Predictor:
         self.goalies = build_goalie_features(game, goalies)
         # Context inputs (rest/travel, goalie quality, margin Elo, shot share, standings) for bundles trained with them.
         self.context = ServingContext(game, teams, goalies) if uses_context(version) else None
+        # NEW winner inputs (docs/MODEL_FIX_2026_12.md) for bundles trained with them (model version adaptive_v1).
+        self.adaptive = AdaptiveServing(game, teams) if uses_adaptive(version) else None
         self.team_info = team_info
         self.model = bundle['model']
         self.scaler = bundle['scaler']
@@ -450,7 +454,7 @@ class Predictor:
         result = predict_matchup(
             home, away, self.model, self.scaler, self.features, self.teams,
             self.goalies, self.team_info, pd.Timestamp(scheduled) + pd.Timedelta(hours=12),
-            verbose=False, context=self.context)
+            verbose=False, context=self.context, adaptive=self.adaptive)
         if result is None:
             raise ValueError('The selected matchup does not have enough history.')
         home_probability = float(result['home_win_probability'])
@@ -1311,7 +1315,13 @@ class LocalServer(AccountServerMixin, ThreadingHTTPServer):
                 if uses_context(incumbent.get('feature_version')):
                     # Same context inputs as the current model (docs/WIN_MODEL_DIAGNOSIS_2026_12.md).
                     dataset = add_context(dataset, game, teams, goalies)
-                train_and_evaluate(dataset, staging_model, incumbent=incumbent)
+                if uses_adaptive(incumbent.get('feature_version')):
+                    # NEW winner recipe: refit the same fixed recipe (inputs, C, season weights) on the new games;
+                    # promotion_quality/recent_quality below still gate it against the current model.
+                    dataset = add_adaptive_inputs(dataset, game, teams)
+                    train_and_evaluate(dataset, staging_model, template=clone(incumbent['model']))
+                else:
+                    train_and_evaluate(dataset, staging_model, incumbent=incumbent)
                 candidate = Predictor(staging, staging_model)
                 if candidate.game_count <= old.game_count:
                     raise RuntimeError('Refreshed data did not add a completed game; keeping the current model.')

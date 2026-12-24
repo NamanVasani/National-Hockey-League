@@ -15,8 +15,14 @@ Every input uses only games that finished on an EARLIER day than the game it des
   diff_sv_ewm         team save % (EW, half-life 10 games) -- goalie quality of recent starters
   diff_shot_share_ewm shot share (EW, half-life 10 games) -- an expected-goals proxy
 """
+import threading
+
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 HOME_COLUMNS = ['season_home_logit']
 FAST_COLUMNS = ['diff_elo_fast', 'diff_gd_ewm_season', 'diff_last10_win']
@@ -133,3 +139,148 @@ def add_adaptive(rows, game, teams, goalies=None):
         rows['diff_' + col] = h - a
     rows[ALL_COLUMNS] = rows[ALL_COLUMNS].astype(float).fillna(0.0)
     return rows
+
+
+# ------------------------------------------------------------------------------------------ live wiring (24 Dec)
+# The NEW winner recipe of docs/MODEL_FIX_2026_12.md as a live model version:
+#   inputs  = production + context inputs + ALL_COLUMNS above
+#   model   = scaled logistic regression, C=0.03, seasons weighted by age (half-life 4 seasons)
+# C and the half-life were chosen on 2024-25 only (docs/model_fix_2026_12.json "tuning").
+ADAPTIVE_VERSION = 'adaptive_v1'
+SEASON_KEY = 'season_weight_key'   # start year of the game's season; used ONLY for the sample weights, never an input
+NEW_C, NEW_HALF_LIFE_SEASONS = 0.03, 4.0
+
+
+def uses_adaptive(feature_version):
+    return ADAPTIVE_VERSION in str(feature_version or '').split('+')
+
+
+def with_adaptive(feature_version):
+    """'tie_aware_elo_v2+context_v1' -> 'tie_aware_elo_v2+context_v1+adaptive_v1'."""
+    return feature_version if uses_adaptive(feature_version) else f'{feature_version}+{ADAPTIVE_VERSION}'
+
+
+def season_of(start):
+    """Season code (e.g. 20262027) of a puck-drop time, using the New York calendar day."""
+    day = pd.Timestamp(start)
+    day = (day.tz_localize('UTC') if day.tzinfo is None else day).tz_convert('America/New_York')
+    year = day.year if day.month >= 7 else day.year - 1
+    return year * 10000 + year + 1
+
+
+def add_adaptive_inputs(data, game, teams):
+    """Training rows (NHL.assemble_dataset [+ context]) plus ALL_COLUMNS and SEASON_KEY; marks the feature version."""
+    version = data.attrs.get('feature_version')
+    out = add_adaptive(data, game, teams)
+    out[SEASON_KEY] = (out['season'] // 10000).astype(float)
+    out.attrs = {**data.attrs, 'feature_version': with_adaptive(version)}
+    return out
+
+
+class SeasonWeightedLogistic(BaseEstimator, ClassifierMixin):
+    """StandardScaler + LogisticRegression where newer seasons count more: weight = 0.5 ** (age / half_life).
+
+    The LAST input column must be SEASON_KEY (NHL.model_inputs puts it there). It sets the weights and is dropped
+    before scaling, so the season itself is never a model input. Age is measured from the newest season in the
+    training rows, so every ordinary refit (daily learning, promotion checks) uses the same weighting automatically.
+    """
+
+    def __init__(self, C=NEW_C, half_life_seasons=NEW_HALF_LIFE_SEASONS, max_iter=3000):
+        self.C, self.half_life_seasons, self.max_iter = C, half_life_seasons, max_iter
+
+    @staticmethod
+    def _split(X):
+        values = np.asarray(X, dtype=float)
+        if hasattr(X, 'columns') and list(X.columns)[-1] != SEASON_KEY:
+            raise ValueError(f'The last input column must be {SEASON_KEY}.')
+        return values[:, :-1], values[:, -1]
+
+    def fit(self, X, y, sample_weight=None):
+        features, season = self._split(X)
+        weight = np.power(.5, (season.max() - season) / self.half_life_seasons) if self.half_life_seasons else None
+        if sample_weight is not None:
+            weight = np.asarray(sample_weight, float) * (1.0 if weight is None else weight)
+        self.pipeline_ = make_pipeline(StandardScaler(), LogisticRegression(C=self.C, max_iter=self.max_iter))
+        self.pipeline_.fit(features, np.asarray(y), logisticregression__sample_weight=weight)
+        self.classes_ = self.pipeline_.classes_
+        return self
+
+    def predict_proba(self, X):
+        return self.pipeline_.predict_proba(self._split(X)[0])
+
+    def predict(self, X):
+        return self.classes_[self.predict_proba(X).argmax(axis=1)]
+
+
+def _team_next_values(t, season):
+    """{team_id: values for the team's NEXT game} -- exactly what team_table gives a row after all of t's games."""
+    out = {}
+    for team, s in t.groupby('team_id', sort=False):
+        current = s[s.season == season]
+        pp = s.powerPlayGoals.ewm(halflife=15, min_periods=1).mean().iloc[-1] / \
+            (s.powerPlayOpportunities.ewm(halflife=15, min_periods=1).mean().iloc[-1] or np.nan)
+        pk = s.opp_powerPlayGoals.ewm(halflife=15, min_periods=1).mean().iloc[-1] / \
+            (s.opp_powerPlayOpportunities.ewm(halflife=15, min_periods=1).mean().iloc[-1] or np.nan)
+        sa = s.opp_shots.astype(float).ewm(halflife=10, min_periods=1).mean().iloc[-1]
+        ga = s.opp_goals.astype(float).ewm(halflife=10, min_periods=1).mean().iloc[-1]
+        share = (s.shots / (s.shots + s.opp_shots).replace(0, np.nan)).ewm(halflife=10, min_periods=1).mean().iloc[-1]
+        out[team] = {
+            'gd_ewm_season': ((current.goals - current.opp_goals).ewm(halflife=6, min_periods=1).mean().iloc[-1]
+                              if len(current) else 0.0),
+            'last10_win': s.won.astype(float).rolling(10, min_periods=1).mean().iloc[-1],
+            'pp_ewm': pp, 'pk_ewm': 1 - pk, 'sv_ewm': 1 - ga / sa if sa else np.nan, 'shot_share_ewm': share}
+    return out
+
+
+class AdaptiveServing:
+    """ALL_COLUMNS (+ SEASON_KEY) for a game that has not been played yet, from finished games on EARLIER days only.
+
+    Same formulas as add_adaptive (training); test_live_model_switch.py checks serving == training on past games.
+    """
+
+    def __init__(self, game, teams):
+        self.game, self.teams = game, teams
+        self.last_day = pd.to_datetime(game.date_time_GMT, utc=True).dt.tz_convert('America/New_York').dt.date.max()
+        self._state = self._build(game, teams)
+        self._cache, self._lock = {}, threading.Lock()
+
+    @staticmethod
+    def _build(game, teams):
+        rates, elo = season_home_rates(game), {}
+        fast_elo(game, rates, state=elo)
+        return {'rates': rates, 'elo': elo, 't': team_games(game, teams), 'next': {}}
+
+    def row(self, home_id, away_id, start, season=None):
+        start = pd.Timestamp(start)
+        start = start.tz_localize('UTC') if start.tzinfo is None else start.tz_convert('UTC')
+        day = start.tz_convert('America/New_York').date()
+        season = season_of(start) if season is None else int(season)
+        key = (int(home_id), int(away_id), day, season)
+        with self._lock:
+            if key in self._cache:
+                return dict(self._cache[key])
+        state = self._state
+        if day <= self.last_day:  # an earlier date (backtests): only games finished before that day may be used
+            days = pd.to_datetime(self.game.date_time_GMT, utc=True).dt.tz_convert('America/New_York').dt.date
+            game = self.game[days < day]
+            state = self._build(game, self.teams[self.teams.game_id.isin(set(game.game_id))])
+        if season not in state['next']:
+            state['next'][season] = _team_next_values(state['t'], season)
+        nxt = state['next'][season]
+        ratings, last_season = state['elo'].get('ratings', {}), state['elo'].get('last_season', {})
+
+        def rating(team):
+            value = ratings.get(team, 1500.0)
+            return 1500 + ELO_CARRY * (value - 1500) if last_season.get(team) not in (None, season) else value
+        values = {'season_home_logit': float(_logit(home_rate(state['rates'], season, day))),
+                  'diff_elo_fast': rating(home_id) - rating(away_id)}
+        for col in ('gd_ewm_season', 'last10_win', 'pp_ewm', 'pk_ewm', 'sv_ewm', 'shot_share_ewm'):
+            h, a = nxt.get(home_id, {}).get(col, np.nan), nxt.get(away_id, {}).get(col, np.nan)
+            values['diff_' + col] = h - a
+        values = {c: (0.0 if pd.isna(values[c]) else float(values[c])) for c in ALL_COLUMNS}
+        values[SEASON_KEY] = float(season // 10000)
+        with self._lock:
+            if len(self._cache) >= 512:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[key] = values
+        return dict(values)

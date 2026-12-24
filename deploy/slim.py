@@ -63,6 +63,9 @@ def release_folders(data_dir):
     for key in ('data_dir', 'previous_data_dir'):
         if isinstance(active.get(key), str) and active[key].startswith('data/'):
             folders.add(active[key][len('data/'):])
+    rollback = _json(data_dir / 'winner_rollback.json')  # winner model saved before the adaptive_v1 switch
+    if isinstance(rollback.get('data_dir'), str) and rollback['data_dir'].startswith('data/'):
+        folders.add(rollback['data_dir'][len('data/'):])
     live = _json(data_dir / 'live' / 'active.json')
     for key in ('model', 'previous_model'):
         if isinstance(live.get(key), str):

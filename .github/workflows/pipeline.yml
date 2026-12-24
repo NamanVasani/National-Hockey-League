@@ -26,6 +26,9 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_STATE_REPO: ${{ secrets.HF_STATE_REPO }}
       ICEEDGE_ADMIN_EMAILS: ${{ secrets.ICEEDGE_ADMIN_EMAILS }}
+      # Rollback switches (GitHub > Settings > Secrets and variables > Variables): v1 / previous; empty = new models.
+      ICEEDGE_GOAL_MODEL: ${{ vars.ICEEDGE_GOAL_MODEL }}
+      ICEEDGE_WINNER_MODEL: ${{ vars.ICEEDGE_WINNER_MODEL }}
       TZ: UTC
     steps:
       - uses: actions/checkout@v4

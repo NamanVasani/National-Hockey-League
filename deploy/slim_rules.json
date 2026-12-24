@@ -2,6 +2,8 @@
  "_note": "Measured 2026-12-10 by tracing every file the app opens (startup, all 7 worker threads, every page/API). Paths are relative to data/. '*' also matches '/'. Release folders are added from their active pointers by deploy/slim.py (only the active + previous release of each model ship). exclude_always wins even over release pointers (IceEdge is NHL-only since 2026-12-16; every other sport is excluded). goals/exact/shift-sources (2.4 GB raw NHL shift charts) is left out: the app re-downloads a game's shift chart from api.nhle.com when its small derived file in goals/exact/shifts is missing.",
  "include": [
   "active_model.json",
+  "winner_switch.json",
+  "winner_rollback.json",
   "processed/*",
   "live/active.json",
   "live/snapshots.csv",

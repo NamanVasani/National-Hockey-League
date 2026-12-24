@@ -229,7 +229,7 @@ def with_context(feature_version):
 
 
 def uses_context(feature_version):
-    return str(feature_version or '').endswith('+' + CONTEXT_VERSION)
+    return CONTEXT_VERSION in str(feature_version or '').split('+')[1:]
 
 
 def base_version(feature_version):
