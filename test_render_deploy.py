@@ -114,7 +114,7 @@ def check_postgres_store_and_slim_server(url):
     assert _request(application, '/')['status'].startswith('303')  # signed out -> /login
     assert _request(application, '/api/status')['status'].startswith('401')
     signup = _request(application, '/api/auth/signup', 'POST',
-                      {'email': 'reader@render-test.invalid', 'password': 'a-long-test-password-123'})
+                      {'email': 'reader@render-test.invalid', 'password': 'A-long-test-password-123'})
     assert signup['status'].startswith('200'), signup
     cookie = next(value.split(';')[0] for name, value in signup['headers']
                   if name == 'Set-Cookie' and value.startswith('ie_session='))

@@ -29,7 +29,7 @@ def denied(action, kind=auth.AuthError):
 
 def check_accounts_and_flow():
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'):
-        password = 'isolated-strong-password'
+        password = 'Isolated-strong-password9'
         local = auth.create_user('victim@example.test', password)
         token = auth.issue_session(local['id'])
         profile = {'email': local['email'], 'subject': 'verified-provider-subject'}
@@ -98,7 +98,7 @@ def check_provider_boundaries():
 def check_http_security():
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'), \
             patch.dict('os.environ', {'ICEEDGE_PUBLIC_ORIGIN': 'https://iceedge.example',
-                'GOOGLE_CLIENT_ID': 'test-client', 'GOOGLE_CLIENT_SECRET': 'never-public-test-secret',
+                'GOOGLE_CLIENT_ID': 'test-client', 'GOOGLE_CLIENT_SECRET': 'Never-public-test-secret9',
                 'GOOGLE_REDIRECT_URI': 'https://iceedge.example/api/auth/google/callback'}):
         service = app.LocalServer(('127.0.0.1', 8000), app.AppHandler,
             SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=date.today(), active_teams=[]), False)
@@ -116,7 +116,7 @@ def check_http_security():
             assert request('/health', HTTP_HOST='').status.startswith('421')
             assert request('/api/auth/logout', method='POST', HTTP_SEC_FETCH_SITE='cross-site').status.startswith('403')
             assert request('/api/auth/google?link=1').status.startswith('401')
-            local = auth.create_user('existing@example.test', 'isolated-strong-password')
+            local = auth.create_user('existing@example.test', 'Isolated-strong-password9')
             signed_cookie = 'ie_session=' + auth.issue_session(local['id'])
             assert request('/login', signed_cookie).status.startswith('303')
             assert request('/login?error=Provider%20unavailable', signed_cookie).status.startswith('200')
@@ -124,7 +124,7 @@ def check_http_security():
             location = dict(redirect.response_headers)['Location']
             state = parse_qs(urlparse(location).query)['state'][0]
             cookie = next(value.split(';')[0] for key, value in redirect.response_headers if key == 'Set-Cookie')
-            assert 'never-public-test-secret' not in location
+            assert 'Never-public-test-secret9' not in location
             malformed = request('/api/auth/google/callback?' + urlencode({'state': '😈', 'code': 'x'}), cookie)
             assert dict(malformed.response_headers)['Location'] != '/'
             duplicate = request('/api/auth/google/callback?' + urlencode({'state': [state, state], 'code': 'x'}, doseq=True), cookie)
@@ -138,7 +138,7 @@ def check_http_security():
                 fake_cookie = 'ie_oauth=google.' + fake + '.' + secrets.token_urlsafe(24)
                 assert dict(request('/api/auth/google/callback?' + urlencode({'state': fake, 'code': 'x'}), fake_cookie).response_headers)['Location'] != '/'
                 assert verify.call_count == 1
-            login = json.dumps({'email': 'no-user@example.test', 'password': 'invalid-password'}).encode()
+            login = json.dumps({'email': 'no-user@example.test', 'password': 'Invalid-password9'}).encode()
             with patch.object(auth, 'verify_user', side_effect=auth.AuthError('Incorrect email or password.')):
                 for index in range(10):
                     assert request('/api/auth/login', method='POST', body=login, address=f'192.0.2.{index}').status.startswith('401')

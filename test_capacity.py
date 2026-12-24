@@ -57,7 +57,7 @@ def check_read_during_write():
         with ThreadPoolExecutor(max_workers=8) as pool:
             list(pool.map(initialize, range(8)))
         assert auth.DB_PATH.stat().st_mode & 0o777 == 0o600
-        user = auth.create_user('capacity@example.test', 'isolated-test-password')
+        user = auth.create_user('capacity@example.test', 'Isolated-test-password9')
         token = auth.issue_session(user['id'])
         with sqlite3.connect(auth.DB_PATH) as writer, ThreadPoolExecutor(max_workers=1) as pool:
             writer.execute('BEGIN IMMEDIATE')
@@ -124,7 +124,7 @@ def check_shared_feed():
 def check_one_poll_payload():
     day = app.current_game_day()
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'):
-        user = auth.create_user('poll@example.test', 'isolated-test-password')
+        user = auth.create_user('poll@example.test', 'Isolated-test-password9')
         cookie = 'ie_session=' + auth.issue_session(user['id'])
         value = SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=day,
             prediction_coverage=lambda *args: {'scheduled': 1, 'predicted': 0},

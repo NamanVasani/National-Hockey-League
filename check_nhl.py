@@ -45,7 +45,7 @@ def check():
                 sqlite3.connect(database) as target:
             source.backup(target)
         with patch.object(auth, 'DB_PATH', database):
-            user = auth.create_user('nhl-live-check@example.test', 'isolated-nhl-check-password')
+            user = auth.create_user('nhl-live-check@example.test', 'Isolated-nhl-check-password9')
             cookie = 'ie_session=' + auth.issue_session(user['id'])
             service = app.LocalServer(('127.0.0.1', 8000), app.AppHandler, predictor, False)
             service.server_port = 8000

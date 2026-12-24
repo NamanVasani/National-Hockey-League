@@ -20,7 +20,7 @@ from production import WSGIHandler
 
 def check_requests():
     with TemporaryDirectory() as directory, patch.object(auth, 'DB_PATH', Path(directory) / 'accounts.sqlite3'):
-        user = auth.create_user('quality@example.test', 'isolated-test-password')
+        user = auth.create_user('quality@example.test', 'Isolated-test-password9')
         cookie = 'ie_session=' + auth.issue_session(user['id'])
         game_day = app.current_game_day()
         predictor = SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=game_day,

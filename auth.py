@@ -146,8 +146,22 @@ def production_mode():
 
 
 def min_password_length():
-    """New passwords: 14+ characters in production, 10+ on localhost. Existing logins are unaffected."""
-    return 14 if production_mode() else 10
+    """New passwords: 8+ characters with a capital letter, a number and a symbol (owner rule 24 Dec 2026)."""
+    return 8
+
+
+PASSWORD_RULE = 'Use at least 8 characters with a capital letter, a number and a symbol like @ (example: Hockey@24).'
+
+
+def password_rule_problem(password):
+    """Why a new password breaks the simple rule, or None when it is fine."""
+    if not min_password_length() <= len(password) <= 128:
+        return PASSWORD_RULE
+    if not any(c.isupper() for c in password) or not any(c.isdigit() for c in password):
+        return PASSWORD_RULE
+    if not any(not c.isalnum() and not c.isspace() for c in password):
+        return PASSWORD_RULE
+    return None
 
 
 COMMON_PASSWORDS = {'passwordpassword', 'password123456', 'administrator1', 'qwertyuiopasdf', '12345678901234',
@@ -200,7 +214,7 @@ def bootstrap_admin():
     with _db() as connection:
         if connection.execute('SELECT 1 FROM users WHERE email = ?', (email,)).fetchone():
             return 'exists'
-    user = create_user(email, password)
+    user = create_user(email, password, check_rule=False)
     with _db() as connection:
         connection.execute('UPDATE users SET email_verified_at = ? WHERE id = ?', (_now(), user['id']))
     return 'created'
@@ -214,14 +228,15 @@ def _hash_password(password, salt):
     return hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt), 600_000).hex()
 
 
-def create_user(email, password):
+def create_user(email, password, check_rule=True):
     if not isinstance(email, str) or not isinstance(password, str):
         raise AuthError('Email and password must be text.')
     email = email.strip().lower()
     if len(email) > 254 or not SIGNUP_EMAIL.fullmatch(email):
         raise AuthError('Enter a valid email address.')
-    if not min_password_length() <= len(str(password)) <= 128:
-        raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
+    problem = password_rule_problem(password) if check_rule else None
+    if problem:
+        raise AuthError(problem)
     if guessable_password(password):
         raise AuthError('Choose a less guessable password (avoid repeated characters and common passwords).')
     user_id, salt = secrets.token_hex(16), secrets.token_hex(16)
@@ -235,7 +250,7 @@ def create_user(email, password):
 
 
 def verify_user(email, password):
-    if not isinstance(email, str) or not isinstance(password, str) or not 10 <= len(password) <= 128:
+    if not isinstance(email, str) or not isinstance(password, str) or not 8 <= len(password) <= 128:
         raise AuthError('Incorrect email or password.')
     email = email.strip().lower()
     if len(email) > 254 or not EMAIL.fullmatch(email):
@@ -465,8 +480,8 @@ def send_password_recovery(email, base_url):
 def reset_password(token, password):
     if not isinstance(token, str) or not FLOW_TOKEN.fullmatch(token):
         raise AuthError('Reset link is invalid or expired. Request a new email.')
-    if not isinstance(password, str) or not min_password_length() <= len(password) <= 128:
-        raise AuthError(f'Password must contain {min_password_length()} to 128 characters.')
+    if not isinstance(password, str) or password_rule_problem(password):
+        raise AuthError(PASSWORD_RULE)
     if guessable_password(password):
         raise AuthError('Choose a less guessable password (avoid repeated characters and common passwords).')
     salt = secrets.token_hex(16)

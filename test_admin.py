@@ -16,9 +16,9 @@ class AdminRules(unittest.TestCase):
         self.patch.start()
         self.env = mock.patch.dict(os.environ, {'ICEEDGE_ADMIN_EMAILS': 'owner@example.test, second@example.test'})
         self.env.start()
-        self.owner = auth.create_user('owner@example.test', 'correct horse battery 1')
-        self.second = auth.create_user('second@example.test', 'correct horse battery 2')
-        self.guest = auth.create_user('guest@example.test', 'correct horse battery 3')
+        self.owner = auth.create_user('owner@example.test', 'Correct horse battery 1!')
+        self.second = auth.create_user('second@example.test', 'Correct horse battery 2!')
+        self.guest = auth.create_user('guest@example.test', 'Correct horse battery 3!')
 
     def tearDown(self):
         self.env.stop()
