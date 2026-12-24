@@ -193,7 +193,16 @@ def check_backup_manifest_race():
         denied(lambda: operations.verify_backup(saved), RuntimeError)
 
 
+def check_remember_me_cookie():
+    """Sign-in 'Remember me': on = 30-day cookie, off = browser-session cookie; still HttpOnly/Strict."""
+    remembered = app.AppHandler._session_cookie('t', True)
+    session_only = app.AppHandler._session_cookie('t', True, False)
+    assert 'Max-Age=2592000' in remembered and 'Max-Age' not in session_only
+    assert all(flag in session_only for flag in ('HttpOnly', 'SameSite=Strict', 'Secure'))
+
+
 if __name__ == '__main__':
+    check_remember_me_cookie()
     check_accounts_and_flow()
     check_provider_boundaries()
     check_http_security()

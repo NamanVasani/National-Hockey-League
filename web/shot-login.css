@@ -1,0 +1,77 @@
+/* IceEdge "take the shot" sign-in. The scene is always dark; the card is dark frosted glass. */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body.shot-page{background:#0b1622;color:#eef6fb;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow:hidden;color-scheme:dark;-webkit-font-smoothing:antialiased}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.shot-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+body.card-open .shot-canvas{cursor:default}
+
+/* Keyboard-only entry: invisible until focused. */
+#shot-open{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:5;padding:12px 22px;border-radius:12px;border:1px solid #6fc8ff;background:#0d2a44;color:#fff;font-weight:600;font-size:16px;line-height:1;font-family:inherit}
+#shot-open:focus-visible{transform:translate(-50%,0);outline:3px solid #9bdcff;outline-offset:2px}
+
+.auth-card{
+  --ox:50%;--oy:50%;
+  position:fixed;z-index:4;top:16px;left:55vw;width:460px;max-height:calc(100svh - 32px);overflow:auto;
+
+  padding:32px 36px 26px;border-radius:24px;
+  background:linear-gradient(160deg,rgba(40,48,58,.86),rgba(14,20,28,.9));
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+  border:1px solid rgba(190,220,240,.18);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
+  opacity:0;visibility:hidden;transform:scale(.6);transform-origin:var(--ox) var(--oy);
+  clip-path:circle(0px at var(--ox) var(--oy));
+  transition:clip-path .55s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.2,.8,.2,1),opacity .25s ease,visibility 0s linear .55s;
+  scrollbar-width:thin;
+}
+.auth-card.is-open{opacity:1;visibility:visible;transform:none;clip-path:circle(150% at var(--ox) var(--oy));
+  transition:clip-path .6s cubic-bezier(.2,.8,.2,1),transform .6s cubic-bezier(.2,.8,.2,1),opacity .18s ease,visibility 0s}
+.auth-card.is-closing{transition-duration:.38s,.38s,.3s,0s;transition-delay:0s,0s,.08s,.38s}
+
+.auth-brand{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:12px}
+.auth-brand img{width:52px;height:auto}
+.auth-brand span{font-size:20px;letter-spacing:.02em;color:#dcebf4}
+.auth-brand strong{color:#fff}
+.auth-card h2{margin:0;text-align:center;font-size:30px;line-height:1.15;font-weight:700;color:#fff}
+.auth-caption{margin:6px 0 20px;text-align:center;color:#b9cad6;font-size:17px}
+#auth-form{display:grid;gap:14px}
+.field{display:grid;gap:6px;font-size:16px;font-weight:600;color:#e5eef4}
+.field input{width:100%;height:50px;padding:0 16px;border-radius:12px;border:1px solid rgba(190,215,235,.22);background:rgba(8,14,22,.55);color:#fff;font-size:16px;font-family:inherit}
+.field input::placeholder{color:#8496a4}
+.field input:focus{outline:none;border-color:#5fbfff;box-shadow:0 0 0 3px rgba(95,191,255,.25)}
+.password-wrap{position:relative;display:block}
+.password-wrap input{padding-right:52px}
+.password-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:#b9cad6;cursor:pointer;display:grid;place-items:center}
+.password-toggle svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7}
+.password-toggle[aria-pressed="true"]{color:#7fd0ff}
+.password-toggle:focus-visible,.auth-toggle:focus-visible,.social-login a:focus-visible,.auth-row a:focus-visible,.auth-submit:focus-visible{outline:3px solid #9bdcff;outline-offset:2px}
+.password-rule{margin:-4px 0 0;color:#b9cad6;font-size:16px}
+.auth-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:16px}
+.remember{display:flex;align-items:center;gap:8px;color:#d9e5ec;cursor:pointer}
+.remember input{width:18px;height:18px;accent-color:#3ea9f5}
+.auth-row a,.auth-toggle{color:#6cc6ff;text-decoration:none;font-weight:600}
+.auth-row a:hover,.auth-toggle:hover{text-decoration:underline}
+.auth-submit{height:54px;margin-top:4px;border-radius:12px;border:1px solid #5cbcff;background:linear-gradient(180deg,#14467a,#0c2f55);color:#fff;font-weight:700;font-size:18px;font-family:inherit;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(92,188,255,.25),0 0 22px rgba(70,170,255,.45)}
+.auth-submit:hover{box-shadow:0 0 0 1px rgba(92,188,255,.4),0 0 30px rgba(70,170,255,.65)}
+.auth-submit:disabled{opacity:.7;cursor:wait}
+.auth-message{min-height:0;margin:10px 0 0;text-align:center;color:#ffd38a;font-size:16px}
+.auth-message:empty{margin:0}
+.auth-switch{margin:14px 0 0;text-align:center;color:#b9cad6;font-size:16px}
+.auth-toggle{border:0;background:none;padding:0;font-weight:600;font-size:16px;font-family:inherit;cursor:pointer}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#8496a4;font-size:16px}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:rgba(190,215,235,.18)}
+.social-login{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.social-login a{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;height:48px;border-radius:12px;border:1px solid rgba(190,215,235,.22);background:rgba(255,255,255,.04);color:#eef6fb;text-decoration:none;font-size:16px;font-weight:600;white-space:nowrap}
+.social-login a:hover{background:rgba(255,255,255,.09)}
+.social-login svg{width:20px;height:20px;flex:none}
+.auth-footnote{margin:16px 0 0;text-align:center;color:#8fa1ae;font-size:16px;line-height:1.35}
+
+@media (max-width:899px){
+  .auth-card{left:12px;width:min(440px,calc(100vw - 24px));padding:24px 20px 20px}
+  .auth-card h2{font-size:26px}
+  .social-login{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .auth-card,.auth-card.is-open,.auth-card.is-closing{transform:none;clip-path:none;transition:opacity .25s ease,visibility 0s linear .25s}
+  .auth-card.is-open{transition:opacity .25s ease,visibility 0s}
+}

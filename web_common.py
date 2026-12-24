@@ -288,8 +288,10 @@ class CommonHandler(BaseHTTPRequestHandler):
         return '/'
 
     @staticmethod
-    def _session_cookie(token, secure=False):
-        return (f'{SESSION_COOKIE}={token}; Path=/; Max-Age={30 * 86400}; HttpOnly; '
+    def _session_cookie(token, secure=False, remember=True):
+        # remember=False -> browser-session cookie (ends when the browser closes).
+        lifetime = f'Max-Age={30 * 86400}; ' if remember else ''
+        return (f'{SESSION_COOKIE}={token}; Path=/; {lifetime}HttpOnly; '
                 f'SameSite=Strict{"; Secure" if secure else ""}')
 
     @staticmethod
@@ -361,7 +363,8 @@ class CommonHandler(BaseHTTPRequestHandler):
     def _common_get(self, parsed):
         if parsed.path == '/health':
             self._json(200, {'status': 'ok'})
-        elif parsed.path == '/login':
+        elif parsed.path in ('/login', '/signup'):
+            # /signup serves the same page; login.js opens the card in sign-up mode.
             # Preserve provider/linking errors even for an already signed-in customer.
             query = parse_qs(parsed.query)
             destination = '/verify-email' if query.get('next') == ['/verify-email'] else '/'
@@ -404,8 +407,16 @@ class CommonHandler(BaseHTTPRequestHandler):
             self._asset('app.js', 'text/javascript; charset=utf-8')
         elif parsed.path == '/login.js':
             self._asset('login.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/shot.js':
+            self._asset('shot.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/shot-login.css':
+            self._asset('shot-login.css', 'text/css; charset=utf-8')
         elif parsed.path == '/motion.js':
             self._asset('motion.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/shot-arena.jpg':
+            self._asset('shot-arena.jpg', 'image/jpeg')
+        elif parsed.path == '/shot-stick.png':
+            self._asset('shot-stick.png', 'image/png')
         elif parsed.path == '/arena-realistic.png':
             self._asset('arena-realistic.png', 'image/png')
         elif parsed.path == '/arena-player.png':
@@ -493,7 +504,8 @@ class CommonHandler(BaseHTTPRequestHandler):
         if path in ('/api/auth/signup', '/api/auth/login'):
             try:
                 payload = self._read_json()
-                if not isinstance(payload, dict) or set(payload) != {'email', 'password'}:
+                if (not isinstance(payload, dict) or set(payload) - {'remember'} != {'email', 'password'}
+                        or not isinstance(payload.get('remember', True), bool)):
                     raise ValueError('Email and password are required.')
                 if (self.server.rate_limited('auth-ip:' + self.client_address[0], 10, 60)
                         or self.server.rate_limited('auth-email:' + hashlib.sha256(
@@ -504,7 +516,8 @@ class CommonHandler(BaseHTTPRequestHandler):
                     payload['email'], payload['password'])
                 token = auth.issue_session(user['id'])
                 self._json(200, {**user, 'redirect': self._sport_return()}, [('Set-Cookie', self._session_cookie(
-                    token, self._base_url().startswith('https://'))), ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
+                    token, self._base_url().startswith('https://'), payload.get('remember', True))),
+                    ('Set-Cookie', self._clear_cookie('ie_sport_return'))])
             except (auth.AuthError, json.JSONDecodeError, TypeError, ValueError) as exc:
                 self._json(400 if path.endswith('signup') else 401, {'error': str(exc)})
             return
