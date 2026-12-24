@@ -109,6 +109,32 @@ def repin_fixed_pair():
         raise RuntimeError(f'fixed-pair configuration needs review ({result}); goal picks are withheld')
 
 
+def goal_model_switch():
+    """Owner-approved goal model v2 (24 Dec 2026), applied to the pulled state; ICEEDGE_GOAL_MODEL=v1 rolls back.
+
+    Runs before the fixed-pair re-pin/poll steps. Idempotent and never withholds goal picks: an unexpected config is
+    left alone (picks continue with the current model) and the switched config is pinned to the current code."""
+    import enable_goal_model_v2
+    if os.environ.get('ICEEDGE_GOAL_MODEL', '').strip().lower() == 'v1':
+        result = enable_goal_model_v2.rollback()
+    else:
+        result = enable_goal_model_v2.enable()
+    LOG.info('goal model switch: %s', result)
+    return result
+
+
+def winner_model_switch():
+    """Owner-approved NEW winner model (adaptive_v1), applied to the pulled state BEFORE the app loads its model;
+    ICEEDGE_WINNER_MODEL=previous rolls back. Decided once (data/winner_switch.json); later runs skip it."""
+    import adopt_adaptive_win_model
+    if os.environ.get('ICEEDGE_WINNER_MODEL', '').strip().lower() == 'previous':
+        result = adopt_adaptive_win_model.rollback(PROJECT)
+    else:
+        result = adopt_adaptive_win_model.switch(PROJECT, apply=True, log=LOG.info)
+    LOG.info('winner model switch: %s', result)
+    return result
+
+
 def run_pipeline(service, mode, timings):
     from app import PROJECT_DIR
     from catchup import CatchUp
@@ -122,6 +148,7 @@ def run_pipeline(service, mode, timings):
         step('goal_training_catch_up', lambda: service.goals.training_cycle(OnePass()), timings)
         trained = True
     if service.fixed_pair.enabled:
+        step('goal_model_switch', goal_model_switch, timings)
         step('fixed_pair_repin', repin_fixed_pair, timings)
         step('fixed_pair', service.fixed_pair.poll, timings)
     step('goals', lambda: service.goals.cycle(OnePass()), timings)
@@ -150,6 +177,8 @@ def main(argv=None):
         ok = step('state_pull', lambda: actions_state.pull(PROJECT / 'data'), timings)
         if not ok:
             raise SystemExit('Could not restore pipeline files; nothing was changed.')
+    if args.mode != 'publish':
+        step('winner_model_switch', winner_model_switch, timings)  # before build_service: the app loads the model
     service = build_service()
     if args.mode != 'publish':
         run_pipeline(service, args.mode, timings)

@@ -22,6 +22,7 @@ import joblib
 from sklearn.base import clone
 from model_selection import select_models
 from nhl_context_features import CONTEXT_COLUMNS, uses_context
+from nhl_win_adaptive import ALL_COLUMNS as ADAPTIVE_COLUMNS, SEASON_KEY, uses_adaptive
 
 from update_data import current_season, fetch_schedule, regular_season_rows
 
@@ -349,6 +350,12 @@ def model_inputs(data):
         if missing:
             raise ValueError('Context inputs are missing; build them with nhl_context_features.add_context.')
         feat_cols = feat_cols + CONTEXT_COLUMNS
+    if uses_adaptive(data.attrs.get('feature_version')):
+        # NEW winner inputs (docs/MODEL_FIX_2026_12.md); SEASON_KEY stays LAST: it only sets the sample weights.
+        missing = [column for column in ADAPTIVE_COLUMNS + [SEASON_KEY] if column not in data]
+        if missing:
+            raise ValueError('Adaptive inputs are missing; build them with nhl_win_adaptive.add_adaptive_inputs.')
+        feat_cols = feat_cols + ADAPTIVE_COLUMNS + [SEASON_KEY]
     if not np.isfinite(data[feat_cols].to_numpy(dtype=float)).all():
         raise ValueError('Training features must be finite; repair the source statistics first.')
     return data, feat_cols
@@ -533,7 +540,7 @@ def template_name(template):
 
 
 def predict_matchup(home_abbr, away_abbr, model, scaler, feat_cols, teams_stats, starters,
-                    team_info, game_date, verbose=True, context=None):
+                    team_info, game_date, verbose=True, context=None, adaptive=None):
     game_date = pd.Timestamp(game_date)
     game_date = game_date.tz_localize('UTC') if game_date.tzinfo is None else game_date.tz_convert('UTC')
     # Apply the same information cutoff used for historical training, including CLI calls.
@@ -606,6 +613,8 @@ def predict_matchup(home_abbr, away_abbr, model, scaler, feat_cols, teams_stats,
     row['diff_elo'] = hp['pregame_elo'] - ap['pregame_elo']
     if context is not None:  # nhl_context_features.ServingContext for context-input bundles
         row.update(context.row(home_id, away_id, game_date))
+    if adaptive is not None:  # nhl_win_adaptive.AdaptiveServing for adaptive-input bundles
+        row.update(adaptive.row(home_id, away_id, game_date))
 
     X = pd.DataFrame([row])[feat_cols]
     model_input = scaler.transform(X) if scaler is not None else X
