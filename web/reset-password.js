@@ -8,7 +8,7 @@ const message = select('#recovery-message');
 requestForm.hidden = Boolean(token);
 confirmForm.hidden = !token;
 select('#recovery-again').hidden = !token;
-if (token) message.textContent = 'Choose a password with 10 to 128 characters. Submitting will sign out all previous sessions.';
+if (token) message.textContent = 'Choose a password with at least 8 characters, a capital letter, a number and a symbol like @. Submitting will sign out all previous sessions.';
 let busy = false;
 async function submit(path, payload) {
   if (busy) return;

@@ -27,7 +27,7 @@ class PasswordRecoveryChecks(TestCase):
         self.settings = patch.object(auth, 'mail_settings', return_value={'sender': 'support@example.test'})
         self.settings.start()
         self.addCleanup(self.settings.stop)
-        self.user = auth.create_user('recover@example.test', 'original-test-password')
+        self.user = auth.create_user('recover@example.test', 'Original-test-password9')
 
     def issue(self):
         with patch.object(auth, '_deliver_message') as deliver:
@@ -48,7 +48,7 @@ class PasswordRecoveryChecks(TestCase):
         self.assertNotIn(token, json.dumps(stored))
         def consume(_):
             try:
-                auth.reset_password(token, 'replacement-test-password')
+                auth.reset_password(token, 'Replacement-test-password9')
                 return True
             except auth.AuthError:
                 return False
@@ -57,27 +57,27 @@ class PasswordRecoveryChecks(TestCase):
         self.assertIsNone(auth.user_from_session(session))
         with self.assertRaises(auth.AuthError):
             auth.consume_oauth_flow('google', 's' * 32, 'n' * 32)
-        self.assertEqual(auth.verify_user(self.user['email'], 'replacement-test-password')['id'], self.user['id'])
+        self.assertEqual(auth.verify_user(self.user['email'], 'Replacement-test-password9')['id'], self.user['id'])
         with self.assertRaises(auth.AuthError):
-            auth.verify_user(self.user['email'], 'original-test-password')
+            auth.verify_user(self.user['email'], 'Original-test-password9')
 
     def test_expired_replaced_and_failed_delivery_tokens_are_unusable(self):
         old = self.issue()
         token = self.issue()
         with self.assertRaises(auth.AuthError):
-            auth.reset_password(old, 'replacement-test-password')
+            auth.reset_password(old, 'Replacement-test-password9')
         with self.assertRaises(auth.AuthError):
             auth.reset_password(token, 'short')
         with auth._db() as connection:
             connection.execute("UPDATE password_resets SET expires_at = '2000-01-01T00:00:00+00:00'")
         with self.assertRaises(auth.AuthError):
-            auth.reset_password(token, 'replacement-test-password')
+            auth.reset_password(token, 'Replacement-test-password9')
         with patch.object(auth, '_deliver_message', side_effect=OSError('delivery rejected')):
             with self.assertRaises(auth.AuthError):
                 auth.send_password_recovery(self.user['email'], 'https://example.test')
         with auth._db() as connection:
             self.assertEqual(connection.execute('SELECT COUNT(*) FROM password_resets').fetchone()[0], 0)
-        self.assertEqual(auth.verify_user(self.user['email'], 'original-test-password')['id'], self.user['id'])
+        self.assertEqual(auth.verify_user(self.user['email'], 'Original-test-password9')['id'], self.user['id'])
         with patch.object(auth, '_deliver_message') as deliver:
             auth.send_password_recovery('unknown@example.test', 'https://example.test')
             deliver.assert_not_called()
@@ -109,7 +109,7 @@ class PasswordRecoveryChecks(TestCase):
             self.assertTrue(request('/api/auth/recovery/request', {'email': self.user['email']}).status.startswith('429'))
         self.assertTrue(request('/reset-password').status.startswith('200'))
         token = self.issue()
-        response = request('/api/auth/recovery/confirm', {'token': token, 'password': 'replacement-test-password'})
+        response = request('/api/auth/recovery/confirm', {'token': token, 'password': 'Replacement-test-password9'})
         self.assertTrue(response.status.startswith('200'), response.body)
         self.assertFalse(any(name.lower() == 'set-cookie' for name, _ in response.response_headers))
 

@@ -28,7 +28,7 @@ class SignupChecks(unittest.TestCase):
 
     def test_guessable_passwords_are_rejected(self):
         for password in ('1234567890', 'aaaaaaaaaa', 'ababababab', 'Password123'):
-            with self.assertRaisesRegex(auth.AuthError, 'less guessable'):
+            with self.assertRaisesRegex(auth.AuthError, 'less guessable|capital letter'):
                 auth.create_user('p@example.com', password)
 
 
