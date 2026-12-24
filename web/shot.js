@@ -15,7 +15,7 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Shot timeline in milliseconds after the click.
-  const T = {release: 190, follow: 420, stop: 880, open: 860, fade: 1250, glide: 1500};
+  const T = {release: 190, follow: 420, stop: 880, open: 980, fade: 1350, glide: 1700};
   const CLOSE_MS = 400;
   const clamp = n => Math.max(0, Math.min(1, n));
   const easeOut = n => 1 - Math.pow(1 - clamp(n), 3);
@@ -181,7 +181,8 @@
     card.classList.remove('is-open');
     card.setAttribute('inert', '');
     document.body.classList.remove('card-open');
-    if (opener) opener.focus({preventScroll: true});
+    if (viaKeyboard && opener) opener.focus({preventScroll: true});
+    else if (card.contains(document.activeElement)) document.activeElement.blur();
     if (reduce.matches) { state = 'idle'; card.classList.remove('is-closing'); draw(performance.now()); return; }
     state = 'closing'; t0 = performance.now(); kick();
   }
@@ -193,7 +194,7 @@
     else if (state === 'open' || state === 'direct') closeCard();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { closeCard(); return; }
+    if (event.key === 'Escape') { if (state === 'open' || state === 'direct') closeCard(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && state === 'idle' && (event.target === document.body || event.target === document.documentElement)) {
       event.preventDefault(); viaKeyboard = true; shoot();
     }

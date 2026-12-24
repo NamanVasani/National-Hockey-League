@@ -7,12 +7,12 @@ body.shot-page{background:#07121d;color:#eef6fb;font:16px/1.45 -apple-system,Bli
 body.card-open .shot-canvas{cursor:default}
 
 /* Keyboard-only entry: invisible until focused. */
-.shot-open{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:5;padding:12px 22px;border-radius:12px;border:1px solid #6fc8ff;background:#0d2a44;color:#fff;font-weight:600;font-size:16px;line-height:1;font-family:inherit}
-.shot-open:focus-visible{transform:translate(-50%,0);outline:3px solid #9bdcff;outline-offset:2px}
+#shot-open{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:5;padding:12px 22px;border-radius:12px;border:1px solid #6fc8ff;background:#0d2a44;color:#fff;font-weight:600;font-size:16px;line-height:1;font-family:inherit}
+#shot-open:focus-visible{transform:translate(-50%,0);outline:3px solid #9bdcff;outline-offset:2px}
 
 .auth-card{
   --ox:50%;--oy:50%;
-  position:fixed;z-index:4;top:16px;right:max(4vw,32px);width:440px;max-height:calc(100svh - 32px);overflow:auto;
+  position:fixed;z-index:4;top:16px;right:max(4vw,32px);width:460px;max-height:calc(100svh - 32px);overflow:auto;
 
   padding:32px 36px 26px;border-radius:24px;
   background:linear-gradient(160deg,rgba(40,48,58,.86),rgba(14,20,28,.9));
@@ -61,7 +61,7 @@ body.card-open .shot-canvas{cursor:default}
 .auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#8496a4;font-size:16px}
 .auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:rgba(190,215,235,.18)}
 .social-login{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.social-login a{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:12px;border:1px solid rgba(190,215,235,.22);background:rgba(255,255,255,.04);color:#eef6fb;text-decoration:none;font-size:16px;font-weight:600;white-space:nowrap}
+.social-login a{display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;height:48px;border-radius:12px;border:1px solid rgba(190,215,235,.22);background:rgba(255,255,255,.04);color:#eef6fb;text-decoration:none;font-size:16px;font-weight:600;white-space:nowrap}
 .social-login a:hover{background:rgba(255,255,255,.09)}
 .social-login svg{width:20px;height:20px;flex:none}
 .auth-footnote{margin:16px 0 0;text-align:center;color:#8fa1ae;font-size:16px;line-height:1.35}
