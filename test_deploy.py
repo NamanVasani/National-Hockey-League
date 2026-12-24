@@ -54,12 +54,14 @@ class AdminAndPasswords(unittest.TestCase):
         self.db.stop()
         self.temporary.cleanup()
 
-    def test_production_requires_fourteen_characters_for_new_passwords(self):
+    def test_new_passwords_need_capital_number_and_symbol(self):
+        # Owner rule 24 Dec 2026: 8+ characters with a capital letter, a number and a symbol (production and local).
         with patch.dict(os.environ, {'ICEEDGE_ENV': 'production'}):
-            with self.assertRaisesRegex(auth.AuthError, '14 to 128'):
-                auth.create_user('short@example.test', 'only-12-char')
-            auth.create_user('long@example.test', 'fourteen-chars')
-        auth.create_user('local@example.test', 'ten-chars!')  # localhost keeps the 10-character rule
+            for weak in ('Short1!', 'hockey@24', 'Hockey@ice', 'Hockey2024', 'HOCKEY 24'):
+                with self.assertRaisesRegex(auth.AuthError, 'capital letter'):
+                    auth.create_user('weak@example.test', weak)
+            auth.create_user('ok@example.test', 'Hockey@24')
+        auth.create_user('local@example.test', 'Puck#2026')
 
     def test_admin_is_created_once_from_environment(self):
         env = {'ICEEDGE_ADMIN_EMAIL': 'Owner@Example.test', 'ICEEDGE_ADMIN_PASSWORD': 'a-long-owner-passphrase-9'}
@@ -73,7 +75,7 @@ class AdminAndPasswords(unittest.TestCase):
         self.assertIsNone(auth.bootstrap_admin())
 
     def test_weak_admin_password_stops_production_start(self):
-        for password in ('short-pass', 'aaaaaaaaaaaaaaaa', 'passwordpassword', 'owner-is-my-password'):
+        for password in ('short-pass', 'aaaaaaaaaaaaaaaa', 'passwordpassword', 'Owner-is-my-password9'):
             env = {'ICEEDGE_ENV': 'production', 'ICEEDGE_ADMIN_EMAIL': 'owner@example.test',
                    'ICEEDGE_ADMIN_PASSWORD': password}
             with patch.dict(os.environ, env), self.assertRaisesRegex(ValueError, 'refusing to start'):
@@ -219,7 +221,7 @@ class PostgresAccounts(unittest.TestCase):
         self.env.stop()
 
     def test_account_flows_match_sqlite(self):
-        password = 'isolated-strong-password'
+        password = 'Isolated-strong-password9'
         user = auth.create_user('pg@example.test', password)
         with self.assertRaisesRegex(auth.AuthError, 'already exists'):
             auth.create_user('pg@example.test', password)
@@ -259,17 +261,17 @@ class PostgresAccounts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / 'accounts.sqlite3'
             with patch.object(auth, 'DB_PATH', source), patch.dict(os.environ, {'DATABASE_URL': ''}):
-                user = auth.create_user('move@example.test', 'isolated-strong-password')
+                user = auth.create_user('move@example.test', 'Isolated-strong-password9')
                 auth.issue_session(user['id'])
             first = migrate.migrate(source)
             self.assertEqual(first['users']['inserted'], 1)
             self.assertEqual(first['sessions']['postgres_after'], 1)
             second = migrate.migrate(source)
             self.assertEqual(sum(table['inserted'] for table in second.values()), 0)
-        self.assertEqual(auth.verify_user('move@example.test', 'isolated-strong-password')['id'], user['id'])
+        self.assertEqual(auth.verify_user('move@example.test', 'Isolated-strong-password9')['id'], user['id'])
 
     def test_export_for_private_report(self):
-        auth.create_user('report@example.test', 'isolated-strong-password')
+        auth.create_user('report@example.test', 'Isolated-strong-password9')
         with tempfile.TemporaryDirectory() as temporary:
             path = db_backend.export_to_sqlite(Path(temporary) / 'copy.sqlite3')
             with sqlite3.connect(path) as copy:

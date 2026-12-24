@@ -29,22 +29,22 @@ def check_migration():
         connection = sqlite3.connect(auth.DB_PATH)
         connection.execute('CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT UNIQUE, salt TEXT, password_hash TEXT, created_at TEXT)')
         salt = '01' * 16
-        expected_hash = auth._hash_password('legacy-test-password', salt)
+        expected_hash = auth._hash_password('Legacy-test-password9', salt)
         connection.execute('INSERT INTO users VALUES (?, ?, ?, ?, ?)', ('existing', 'old@example.test', salt, expected_hash, auth._now()))
         connection.commit()
         connection.close()
         with ThreadPoolExecutor(max_workers=8) as executor:
             results = list(executor.map(lambda _: auth.email_verification_status('existing'), range(24)))
         assert results == [{'email_verified': False}] * 24
-        assert auth.verify_user('old@example.test', 'legacy-test-password')['id'] == 'existing'
+        assert auth.verify_user('old@example.test', 'Legacy-test-password9')['id'] == 'existing'
         with auth._db() as connection:
             assert connection.execute('SELECT password_hash FROM users').fetchone()[0] == expected_hash
 
 
 def check_tokens_and_mail():
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'):
-        user = auth.create_user('owner@example.test', 'verification-test-password')
-        other = auth.create_user('other@example.test', 'verification-test-password')
+        user = auth.create_user('owner@example.test', 'Verification-test-password9')
+        other = auth.create_user('other@example.test', 'Verification-test-password9')
         session = auth.issue_session(user['id'])
         old = auth.issue_email_verification(user['id'])
         token = auth.issue_email_verification(user['id'])
@@ -60,7 +60,7 @@ def check_tokens_and_mail():
         assert auth.confirm_email_verification(user['id'], token) == {'email_verified': True}
         rejected(lambda: auth.confirm_email_verification(user['id'], token))
         assert auth.user_from_session(session) == user
-        assert auth.verify_user(user['email'], 'verification-test-password') == user
+        assert auth.verify_user(user['email'], 'Verification-test-password9') == user
         assert auth.email_verification_status(other['id']) == {'email_verified': False}
         settings = {'ICEEDGE_MAIL_PROVIDER': 'smtp', 'ICEEDGE_SMTP_HOST': 'smtp.example.test', 'ICEEDGE_SMTP_PORT': '587',
                     'ICEEDGE_SMTP_SECURITY': 'starttls', 'ICEEDGE_MAIL_FROM': 'hello@example.test',
@@ -98,7 +98,7 @@ def check_tokens_and_mail():
 def check_routes():
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'), \
             patch.dict('os.environ', {'ICEEDGE_SMTP_HOST': '', 'ICEEDGE_PUBLIC_ORIGIN': ''}):
-        user = auth.create_user('route@example.test', 'verification-test-password')
+        user = auth.create_user('route@example.test', 'Verification-test-password9')
         cookie = 'ie_session=' + auth.issue_session(user['id'])
         service = app.LocalServer(('127.0.0.1', 8000), app.AppHandler,
             SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=date.today()), False)
@@ -136,7 +136,7 @@ def check_routes():
 
 def check_confirmation_race_and_provider_email():
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'):
-        user = auth.create_user('race@example.test', 'verification-test-password')
+        user = auth.create_user('race@example.test', 'Verification-test-password9')
         token = auth.issue_email_verification(user['id'])
         def confirm(_):
             try:
@@ -146,7 +146,7 @@ def check_confirmation_race_and_provider_email():
                 return False
         with ThreadPoolExecutor(max_workers=8) as executor:
             assert sum(executor.map(confirm, range(16))) == 1
-        local = auth.create_user('local@example.test', 'verification-test-password')
+        local = auth.create_user('local@example.test', 'Verification-test-password9')
         session_hash = hashlib.sha256(auth.issue_session(local['id']).encode()).hexdigest()
         auth.verified_social_user('apple', {'subject': 'relay-subject', 'email': 'relay@example.test'}, session_hash)
         assert auth.email_verification_status(local['id']) == {'email_verified': False}
@@ -159,7 +159,7 @@ def check_https_mail():
                 'ICEEDGE_MAIL_FROM': 'hello@example.test'}
     with TemporaryDirectory() as temporary, patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'), \
             patch.dict('os.environ', settings), patch.object(auth, 'build_opener') as opener:
-        user = auth.create_user('https-mail@example.test', 'verification-test-password')
+        user = auth.create_user('https-mail@example.test', 'Verification-test-password9')
         response = opener.return_value.open.return_value.__enter__.return_value
         response.status = 200
         response.read.return_value = b'{"id":"isolated-message-id"}'

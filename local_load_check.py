@@ -23,7 +23,7 @@ def check():
     with TemporaryDirectory(prefix='iceedge-load-') as temporary, \
             patch.object(auth, 'DB_PATH', Path(temporary) / 'accounts.sqlite3'), \
             patch.dict('os.environ', {'ICEEDGE_PUBLIC_ORIGIN': ''}):
-        user = auth.create_user('synthetic-load@example.test', 'isolated-load-password')
+        user = auth.create_user('synthetic-load@example.test', 'Isolated-load-password9')
         cookie = 'ie_session=' + auth.issue_session(user['id'])
         predictor = SimpleNamespace(game_count=1, refreshed_at=None, data_cutoff=date.today(),
             active_teams=[], archive_seasons=lambda: [])

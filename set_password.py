@@ -17,8 +17,8 @@ def main():
     password = getpass('New password (10-128 characters): ')
     if getpass('Type it again: ') != password:
         raise SystemExit('The two passwords do not match. Nothing changed.')
-    if not auth.min_password_length() <= len(password) <= 128:
-        raise SystemExit(f'Password must contain {auth.min_password_length()} to 128 characters. Nothing changed.')
+    if auth.password_rule_problem(password):
+        raise SystemExit(auth.PASSWORD_RULE + ' Nothing changed.')
     salt = secrets.token_hex(16)
     with auth._db() as db:
         row = db.execute('SELECT id FROM users WHERE email = ?', (email,)).fetchone()
