@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import logging
 from pathlib import Path
 import threading
 import time
@@ -15,13 +16,23 @@ from goal_features import MIN_SAMPLES, score_day
 from goal_performance import nhl_match_success
 from goal_prediction import baseline, estimate
 import nhl_goal_model
+import nhl_goal_model_v2
 from nhl_five_hour import identity, moment
 from operations import safe_path
 from research_nhl_combined import combined_decision
 from update_data import PROJECT_DIR
 
+LOG = logging.getLogger(__name__)
+# 2026-12-24 deadline fix: the team-strength goal model only needs finished results, so a score-feature history up to
+# this many days old is still usable (the strict 3-day limit made every forecast fail while daily training was
+# blocked, and those games ended as missed_deadline). The match day itself must never be in the history.
+GOAL_MODEL_MAX_HISTORY_AGE_DAYS = 7
+
 SOURCES = ('nhl_fixed_pair.py', 'research_nhl_combined.py', 'goal_features.py',
-           'goal_performance.py', 'nhl_distribution.py', 'goal_prediction.py', 'nhl_goal_model.py')
+           'goal_performance.py', 'nhl_distribution.py', 'goal_prediction.py', 'nhl_goal_model.py', 'nhl_goal_model_v2.py')
+
+
+GOAL_MODELS = (nhl_goal_model.POLICY, nhl_goal_model_v2.POLICY)
 
 
 def page_html():
@@ -96,14 +107,21 @@ class FixedPair:
         _, report, _, features = loaded
         day = score_day(game, 'nhl')
         cutoff = datetime.fromisoformat(report['data_cutoff']).date()
-        if not 0 < (day-cutoff).days <= 3:
-            raise ValueError('NHL input history is stale or includes this match day.')
+        team_strength = config.get('goal_model') in GOAL_MODELS
+        if not 0 < (day-cutoff).days <= (GOAL_MODEL_MAX_HISTORY_AGE_DAYS if team_strength else 3):
+            raise ValueError(f'NHL input history is stale or includes this match day (cut-off {cutoff}, match day {day}).')
         values, samples = features(game)
-        if min(samples.values()) < MIN_SAMPLES:
+        if min(samples.values()) < MIN_SAMPLES and not team_strength:
             raise ValueError('At least 30 prior games per team are required.')
         values = np.asarray([values])
         extra = {}
-        if config.get('goal_model') == nhl_goal_model.POLICY:
+        if config.get('goal_model') == nhl_goal_model_v2.POLICY:
+            # v2 (2026-12-24): v1 Poisson + goalie form + owner-rule score pick that follows the winner pick.
+            params = self.goal_model(day, config)
+            extra = nhl_goal_model_v2.forecast(params, game, home_win_probability=self.winner_probability(game))
+            rates = np.asarray(extra['expected'])
+            score = extra['score']
+        elif config.get('goal_model') == nhl_goal_model.POLICY:
             # Team attack/defence Poisson with home ice and rest (2026-12): realistic, matchup-specific scores.
             params = self.goal_model(day)
             extra = nhl_goal_model.predict_game(params, game)
@@ -117,9 +135,10 @@ class FixedPair:
                 'expected': rates.tolist(), 'model_version': config['release'], 'samples': samples,
                 'feature_values': [float(v) if np.isfinite(v) else None for v in values[0]],
                 'feature_date': day.isoformat(), 'data_cutoff': report['data_cutoff'],
+                'history_age_days': (day-cutoff).days,
                 'feature_source_release': report['version'], 'experimental': True, 'qualified': False}
 
-    def goal_model(self, day=None):
+    def goal_model(self, day=None, config=None):
         """Current goal-model fit from the verified daily history; refitted when a newer day or result arrives."""
         loaded = self.service.load('nhl', 'nhl')
         if loaded is None:
@@ -128,7 +147,22 @@ class FixedPair:
         as_of = datetime.fromisoformat(report['data_cutoff']).date() + timedelta(days=1)
         if day is not None and as_of > day:
             raise ValueError('Goal model history includes this match day.')
+        if config is not None and config.get('goal_model') == nhl_goal_model_v2.POLICY:
+            with_shots = [{**g, 'home_shots': (g.get('home_stats') or {}).get('shots'),
+                           'away_shots': (g.get('away_stats') or {}).get('shots')} for g in history]
+            return nhl_goal_model_v2.fit(with_shots, as_of, half_life=float(config.get('goal_half_life_days', 120)),
+                                         goalie_weight=float(config.get('goal_goalie_weight', 0)))
         return nhl_goal_model.refresh(history, self.service.root, as_of)
+
+    def winner_probability(self, game):
+        """Home-win probability of the live winner model for this fixture, or None (score then picks its own winner)."""
+        try:
+            probability = self.service.nhl_predictor().predict(game['home'], game['away'],
+                                                               game['game_date'])['home_probability']
+        except Exception as exc:  # the goal pick must not be lost because the winner model is busy or retraining
+            LOG.warning('Winner probability unavailable for %s: %s', game.get('game_id'), str(exc)[:160])
+            return None
+        return float(probability) if probability is not None and 0 < float(probability) < 1 else None
 
     def observe(self, games, stale, config, bundle):
         for game in games:
@@ -175,8 +209,13 @@ class FixedPair:
                     db.execute('UPDATE fixed_pair_picks SET status=?,reason=NULL,checked_at=? WHERE release=? AND game_id=?',
                                ('scheduled', now.isoformat(), *key))
                 if now > deadline:
+                    # Keep WHY it was not captured (the last inference error), so a miss can be diagnosed later.
+                    reason = 'No capture before five-hour deadline'
+                    if old['status'] in ('inference_failure', 'stale_feed') and old['reason']:
+                        reason += f"; last {old['status']}: {old['reason']}"
                     db.execute('UPDATE fixed_pair_picks SET status=?,reason=? WHERE release=? AND game_id=?',
-                               ('missed_deadline', 'No capture before five-hour deadline', *key))
+                               ('missed_deadline', reason[:300], *key))
+                    LOG.warning('Goal pick missed deadline for %s: %s', key[1], reason[:300])
                     continue
             # User-approved 2026-11-23: save any time in the configured window ending at the five-hour deadline
             # (was a fixed 120 s, which lost games whenever the Mac slept). Model and decision are unchanged.
@@ -201,6 +240,7 @@ class FixedPair:
                     if datetime.now(timezone.utc) > deadline:
                         raise ValueError('Forecast write crossed five-hour deadline.')
             except (OSError, ValueError, RuntimeError) as exc:
+                LOG.warning('Goal pick capture failed for %s (will retry until the deadline): %s', key[1], str(exc)[:200])
                 with self.service.ledger() as db:
                     db.execute('UPDATE fixed_pair_picks SET status=?,reason=? WHERE release=? AND game_id=? '
                                'AND captured_at IS NULL AND status NOT IN (?,?)',

@@ -83,6 +83,32 @@ def wait_for_learning(service, limit=LEARNING_WAIT_SECONDS):
         raise RuntimeError('model learning still running at the time limit; the next run retries')
 
 
+def score_history_stale(service):
+    """True when the NHL score history stops before yesterday (New York): a daily run was skipped or cancelled.
+
+    GitHub cancels a queued run when a newer one is queued (concurrency group), so the 10:15 'daily' run - the only
+    one that retrains the score history - was lost on several days. The fixed goal pick needs that history, so a
+    cycle run now does the goal training itself whenever the history is behind."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    try:
+        loaded = service.goals.load('nhl', 'nhl')
+    except Exception:
+        return True
+    if loaded is None:
+        return True
+    yesterday = datetime.now(ZoneInfo('America/New_York')).date() - timedelta(days=1)
+    return datetime.fromisoformat(loaded[1]['data_cutoff']).date() < yesterday
+
+
+def repin_fixed_pair():
+    from nhl_fixed_pair_repin import repin
+    result = repin()
+    LOG.info('fixed-pair pins: %s', result)
+    if result in ('checksum_mismatch', 'unknown_pins'):
+        raise RuntimeError(f'fixed-pair configuration needs review ({result}); goal picks are withheld')
+
+
 def run_pipeline(service, mode, timings):
     from app import PROJECT_DIR
     from catchup import CatchUp
@@ -90,11 +116,17 @@ def run_pipeline(service, mode, timings):
     step('catch_up', lambda: service.catchup.loop(OnePass()), timings)
     step('pregame_capture', service.capture_cycle, timings)
     step('inputs', lambda: inputs_cycle(service), timings)
+    trained = False
+    if score_history_stale(service):
+        # Train BEFORE the fixed-pair step so today's goal picks use fresh history instead of failing as stale.
+        step('goal_training_catch_up', lambda: service.goals.training_cycle(OnePass()), timings)
+        trained = True
     if service.fixed_pair.enabled:
+        step('fixed_pair_repin', repin_fixed_pair, timings)
         step('fixed_pair', service.fixed_pair.poll, timings)
     step('goals', lambda: service.goals.cycle(OnePass()), timings)
     step('results_and_learning', lambda: (service.daily_cycle(capture=False), wait_for_learning(service)), timings)
-    if mode == 'daily':
+    if mode == 'daily' and not trained:
         step('goal_training', lambda: service.goals.training_cycle(OnePass()), timings)
 
 
