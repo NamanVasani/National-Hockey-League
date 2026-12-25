@@ -110,68 +110,131 @@
     sidebar.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) set(false); });
   }
 
-  /* ---------- Week date strip (today highlighted) ---------- */
-  // Chips and "today" follow the viewer's own date (India time for India), not the New York game day.
-  function etToday() { return input_today(); }
-  function input_today() { try { return IceDates.today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  /* ---------- Date card: Season + Manual date + week strip (one shared component, Dec 2026) ---------- */
+  // Every manual date / season picker uses this card. Dates are the viewer's own date (India time for India);
+  // the page's own input stays the source of truth, so its existing listeners and India-date logic are unchanged.
+  function todayLocal() { try { return IceDates.today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
-  function setupStrip(input, choose) {
-    var strip = document.createElement('div');
-    strip.className = 'date-strip';
+  function seasonOf(day) { return Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 7 ? 1 : 0); }
+  function seasonLabel(y) { return y + '–' + String(y + 1).slice(2); }
+  function el(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
+  var cardCount = 0;
+  // opts: {seasons:[{value,label,start,end}], season: value, onSeason(value), choose(input)}
+  function dateCard(input, opts) {
+    opts = opts || {};
+    var id = 'ie-dc-' + (++cardCount);
+    var card = el('div', 'ie-date-card');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', 'Choose a date (' + IceDates.zoneWords + ')');
+    var fields = el('div', 'ie-dc-fields');
+    var seasonField = el('label', 'ie-dc-field'), seasonSel = el('select', 'ie-dc-season');
+    seasonSel.id = id + '-season';
+    seasonField.append(el('span', 'ie-dc-label', 'Season'), el('span', 'ie-dc-control ie-dc-select'));
+    seasonField.lastChild.append(seasonSel);
+    var dateField = el('label', 'ie-dc-field'), dateWrap = el('span', 'ie-dc-control ie-dc-date');
+    dateField.append(el('span', 'ie-dc-label', 'Manual date'), dateWrap);
+    var oldLabel = input.closest('label');
+    if (oldLabel && oldLabel.contains(input)) oldLabel.replaceWith(card); else if (input.parentNode) input.replaceWith(card);
+    if (!input.getAttribute('aria-label')) input.setAttribute('aria-label', 'Manual date');
+    dateWrap.append(input);
+    fields.append(seasonField, dateField);
+    var head = el('div', 'ie-dc-head'), month = el('strong', 'ie-dc-month'), side = el('div', 'ie-dc-side');
+    var prev = el('button', 'ie-dc-arrow', '‹'), next = el('button', 'ie-dc-arrow', '›');
+    prev.type = next.type = 'button';
+    prev.setAttribute('aria-label', 'Previous week'); next.setAttribute('aria-label', 'Next week');
+    side.append(el('span', 'ie-dc-zone', IceDates.india ? 'India time (IST)' : IceDates.zoneWords), prev, next);
+    head.append(month, side);
+    var strip = el('div', 'ie-dc-strip');
     strip.setAttribute('role', 'group');
-    strip.setAttribute('aria-label', 'Pick a day this week (' + IceDates.zoneWords + ')');
-    var anchor = input.closest('section, article') && input.closest('section, article').querySelector('.fixture-navigation');
-    if (anchor) anchor.after(strip); else (input.closest('label') || input).after(strip);
-    var shown = '';
-    function render() {
-      var value = input.value || etToday();
-      var today = etToday(), key = value + '|' + input.min + '|' + input.max + '|' + today;
-      if (key === shown) return;
-      shown = key;
+    strip.setAttribute('aria-label', 'Pick a day (' + IceDates.zoneWords + ')');
+    card.append(fields, el('hr', 'ie-dc-divider'), head, strip);
+
+    var weekStart = '', shown = '';
+    function seasons() {
+      if (opts.seasons) return opts.seasons;
+      var today = todayLocal(), lo = seasonOf(input.min || '2025-07-01'), hi = seasonOf(input.max || today), out = [];
+      if (input.value) { lo = Math.min(lo, seasonOf(input.value)); hi = Math.max(hi, seasonOf(input.value)); }
+      for (var y = hi; y >= lo; y--) out.push({value: y, label: seasonLabel(y), start: y + '-07-01', end: (y + 1) + '-06-30'});
+      return out;
+    }
+    function currentSeason(list) {
+      if (opts.seasons) return opts.season != null ? opts.season : list[0] && list[0].value;
+      return seasonOf(input.value || todayLocal());
+    }
+    function inRange(day) { return !((input.min && day < input.min) || (input.max && day > input.max)); }
+    function pick(day) {
+      if (!inRange(day) || input.value === day) { render(true); return; }
+      input.value = day;
+      render(true);
+      (opts.choose || function (i) { i.dispatchEvent(new Event('change', {bubbles: true})); })(input);
+    }
+    function render(force) {
+      var value = input.value || todayLocal(), today = todayLocal(), list = seasons();
       var start = addDays(value, -new Date(value + 'T12:00:00Z').getUTCDay());
+      var key = value + '|' + input.min + '|' + input.max + '|' + today + '|' + list.length + '|' + currentSeason(list);
+      if (!force && key === shown) return;
+      if (key !== shown) weekStart = start;
+      shown = key;
+      var sv = String(currentSeason(list));
+      if (seasonSel.options.length !== list.length || seasonSel.dataset.key !== list.map(function (s) { return s.value; }).join()) {
+        seasonSel.replaceChildren.apply(seasonSel, list.map(function (s) { var o = el('option', '', s.label); o.value = String(s.value); return o; }));
+        seasonSel.dataset.key = list.map(function (s) { return s.value; }).join();
+      }
+      seasonSel.value = sv;
+      seasonSel.disabled = list.length < 2;
+      var mid = new Date(addDays(weekStart, 3) + 'T12:00:00Z');
+      month.textContent = mid.toLocaleDateString('en-IN', {month: 'long', year: 'numeric', timeZone: 'UTC'});
+      prev.disabled = Boolean(input.min) && addDays(weekStart, -1) < input.min;
+      next.disabled = Boolean(input.max) && addDays(weekStart, 7) > input.max;
       strip.replaceChildren();
       for (var i = 0; i < 7; i++) {
-        var day = addDays(start, i), date = new Date(day + 'T12:00:00Z');
-        var b = document.createElement('button');
+        var day = addDays(weekStart, i), date = new Date(day + 'T12:00:00Z');
+        var b = el('button', 'ie-dc-day');
         b.type = 'button';
-        var small = document.createElement('small');
-        small.textContent = date.toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'UTC'});
-        b.append(small, document.createTextNode(String(date.getUTCDate())));
-        b.setAttribute('aria-label', date.toLocaleDateString('en-IN', {weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC'}) + (day === today ? ' (today)' : ''));
-        b.setAttribute('aria-pressed', String(day === value));
+        b.append(el('small', '', date.toLocaleDateString('en-IN', {weekday: 'short', timeZone: 'UTC'})), el('strong', '', String(date.getUTCDate())));
+        b.setAttribute('aria-label', date.toLocaleDateString('en-IN', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'}) + (day === today ? ' (today)' : ''));
+        b.setAttribute('aria-pressed', String(day === input.value));
         if (day === today) b.classList.add('is-today');
-        if ((input.min && day < input.min) || (input.max && day > input.max)) b.disabled = true;
+        if (!inRange(day)) b.disabled = true;
         b.dataset.day = day;
         strip.append(b);
       }
     }
-    strip.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b || b.disabled) return;
-      input.value = b.dataset.day; choose(input); render();
+    strip.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !b.disabled) pick(b.dataset.day); });
+    prev.addEventListener('click', function () { weekStart = addDays(weekStart, -7); render(true); });
+    next.addEventListener('click', function () { weekStart = addDays(weekStart, 7); render(true); });
+    input.addEventListener('change', function () { render(); });
+    seasonSel.addEventListener('change', function () {
+      var list = seasons(), s = list.filter(function (x) { return String(x.value) === seasonSel.value; })[0];
+      if (!s) return;
+      var cur = input.value || todayLocal(), today = todayLocal();
+      if (opts.onSeason) { opts.season = s.value; opts.onSeason(s.value); }
+      // Same month and day inside the chosen season, kept within what the page allows.
+      var target = seasonOf(today) === Number(String(s.value).slice(0, 4)) && !opts.seasons ? today
+        : (Number(cur.slice(5, 7)) >= 7 ? String(s.start).slice(0, 4) : String(s.end).slice(0, 4)) + cur.slice(4);
+      var lo = s.start, hi = s.end;
+      if (input.min && input.min > lo) lo = input.min;
+      if (input.max && input.max < hi) hi = input.max;
+      if (target < lo) target = lo; if (target > hi) target = hi;
+      if (lo > hi) { render(true); return; }
+      if (input.value === target) { render(true); return; }
+      input.value = target;
+      render(true);
+      (opts.choose || function (i) { i.dispatchEvent(new Event('change', {bubbles: true})); })(input);
     });
-    render();
-    setInterval(render, 600);
+    render(true);
+    setInterval(render, 600);  // follows value/min/max changes made by page scripts (midnight rollover, URL day)
+    return {card: card, render: render, setSeasons: function (list, value) { opts.seasons = list; opts.season = value; render(true); }};
   }
-  // Plain-words picker labels: these pickers now mean the viewer's own date. Performance too (India dates, 21 Dec).
-  function setupPickerLabels() {
-    var page = document.body.dataset.page;
-    var ids = ['#schedule-date', '#fixed-date', '#goal-date'];
-    if (page === 'live' || page === 'predictions' || page === 'performance') ids.push('#live-date');
-    ids.forEach(function (sel) {
-      var input = $(sel), label = input && input.closest('label'), span = label && label.querySelector('span');
-      if (span) span.textContent = IceDates.pickerLabel;
-    });
-  }
+  window.IceDateCard = dateCard;
   function setupStrips() {
-    setupPickerLabels();
     var schedule = $('#schedule-date');
-    if (schedule) setupStrip(schedule, function () { var f = $('#schedule-form'); if (f && f.requestSubmit) f.requestSubmit(); });
-    ['#goal-date', '#fixed-date'].forEach(function (sel) {
+    if (schedule) dateCard(schedule, {choose: function () { var f = $('#schedule-form'); if (f && f.requestSubmit) f.requestSubmit(); }});
+    ['#live-date', '#goal-date', '#fixed-date', '#game-date'].forEach(function (sel) {
       var input = $(sel);
-      if (input && input.type === 'date') setupStrip(input, function (el) { el.dispatchEvent(new Event('change', {bubbles: true})); });
+      if (input && input.type === 'date') dateCard(input);
     });
   }
-
   /* ---------- Count-up numbers ---------- */
   var COUNT = '.daily-score strong, .chart-number, .history-stats strong, .archive-summary strong, .perf-strip strong, .ie-strip strong, #winner-probability, .model-stats strong, .goal-count-strip strong';
   var seen = {};
