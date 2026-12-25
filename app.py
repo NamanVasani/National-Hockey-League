@@ -36,6 +36,7 @@ from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
 from nhl_context_features import ServingContext, add_context, base_version, uses_context
 from nhl_win_adaptive import AdaptiveServing, add_adaptive_inputs, uses_adaptive
+from nhl_winner_feed import clean_history, home_time_zones, load as load_winner_feed, mark_clean, uses_clean
 from sklearn.base import clone
 
 from validate_models import write_prospective_report
@@ -331,15 +332,21 @@ class Predictor:
         model_path = local_path(model_path, 'Model path')
         bundle, self.model_sha256 = verified_model_bundle(model_path)
         game, teams, goalies, team_info = load_and_clean(data_dir)
+        version = bundle.get('feature_version', 'legacy_v1')
+        winner_feed = None
+        if uses_clean(version):  # clean_v1 bundles only: winner-only corrected copy (shootouts, venue time zones)
+            winner_feed = load_winner_feed(PROJECT_DIR / 'data')
+            game = clean_history(game, winner_feed)
         self.home_prior = float(teams.loc[teams['HoA'] == 'home', 'won'].mean())
         self.data_dir, self.model_path = data_dir, model_path
         self.game_ids = set(game['game_id'].astype(int))
         self.game_count = len(self.game_ids)
-        version = bundle.get('feature_version', 'legacy_v1')
         self.teams = build_team_features(game, teams, feature_version=base_version(version))
         self.goalies = build_goalie_features(game, goalies)
         # Context inputs (rest/travel, goalie quality, margin Elo, shot share, standings) for bundles trained with them.
         self.context = ServingContext(game, teams, goalies) if uses_context(version) else None
+        if self.context is not None and winner_feed is not None:
+            self.context.venue_time_zones = home_time_zones(game, winner_feed)
         # NEW winner inputs (docs/MODEL_FIX_2026_12.md) for bundles trained with them (model version adaptive_v1).
         self.adaptive = AdaptiveServing(game, teams) if uses_adaptive(version) else None
         self.team_info = team_info
@@ -1312,6 +1319,12 @@ class LocalServer(AccountServerMixin, ThreadingHTTPServer):
                 dataset = assemble_dataset(game, featured_teams, featured_goalies)
                 staging_model = staging / 'nhl_model_final.joblib'
                 incumbent = verified_model_bundle(old.model_path)[0]
+                if uses_clean(incumbent.get('feature_version')):
+                    # clean_v1: retrain on the same winner-only corrected copy the server predicts from.
+                    game = clean_history(game, load_winner_feed(PROJECT_DIR / 'data'))
+                    featured_teams = build_team_features(game, teams)
+                    featured_goalies = build_goalie_features(game, goalies)
+                    dataset = mark_clean(assemble_dataset(game, featured_teams, featured_goalies))
                 if uses_context(incumbent.get('feature_version')):
                     # Same context inputs as the current model (docs/WIN_MODEL_DIAGNOSIS_2026_12.md).
                     dataset = add_context(dataset, game, teams, goalies)

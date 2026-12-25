@@ -272,6 +272,9 @@ class ServingContext:
         # this is NaN there and the travel inputs stay 0, exactly as in training).
         latest = game.sort_values('date_time_GMT').groupby('home_team_id').tail(1)
         self.venue_offset = dict(zip(latest['home_team_id'], latest['venue_time_zone_offset'].astype(float)))
+        # clean_v1 winner bundles only (nhl_winner_feed): {home_team_id: IANA zone}; the upcoming game's offset is then
+        # the home venue's real, daylight-saving-aware offset at puck drop, as stored in training. Empty = unchanged.
+        self.venue_time_zones = {}
 
     def row(self, home_id, away_id, start, venue_offset=None, season=None):
         key = (int(home_id), int(away_id), str(start), venue_offset, season)
@@ -296,6 +299,9 @@ class ServingContext:
             starters, elo = goalie_frames(game, goalies), {}
             margin_elo(team_game_table(game, teams), state=elo)
         season = _season(start) if season is None else int(season)
+        if venue_offset is None and home_id in self.venue_time_zones:
+            from nhl_winner_feed import venue_offset_at
+            venue_offset = venue_offset_at(self.venue_time_zones[home_id], start)
         offset = self.venue_offset.get(home_id, np.nan) if venue_offset is None else float(venue_offset)
         involved = game[game['home_team_id'].isin([home_id, away_id]) | game['away_team_id'].isin([home_id, away_id])]
         pseudo_game = pd.DataFrame([{'game_id': -1, 'season': season, 'date_time_GMT': start,
