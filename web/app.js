@@ -886,10 +886,11 @@ async function loadTeamHistory(team) {
 
 let archiveCard = null;
 let archiveCardSeasons = [];
+let archiveDateInput = null;
 function syncArchiveCard() {
   if (!archiveCard) return;
   const chosen = archiveCardSeasons.find((season) => season.value === archiveSeason) || archiveCardSeasons[0];
-  const input = $('#archive-date');
+  const input = archiveDateInput;
   if (chosen && input) {
     const today = IceD ? IceD.today() : new Date().toISOString().slice(0, 10);
     input.min = chosen.start;
@@ -916,7 +917,8 @@ function renderSeasonButtons(seasons) {
     if (!archiveCard) {
       const input = node('input');
       input.type = 'date';
-      input.id = 'archive-date';
+      input.name = 'archive-day';
+      archiveDateInput = input;
       input.setAttribute('aria-label', 'Jump to a game day in this season');
       const holder = node('label');
       holder.append(input);
