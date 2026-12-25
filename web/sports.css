@@ -105,8 +105,6 @@
 #fixed-summary .success-rule small { color:var(--muted); font-size:16px; line-height:1.5; }
 #fixed-summary .within-one small { color:var(--muted); font-size:16px; }
 /* Keep dashboard status messages clear of the top-right scene label. */
-.dashboard-page[data-page="dashboard"] #page-message:not(:empty) { right:330px; }
-@media (max-width:760px) { .dashboard-page[data-page="dashboard"] #page-message:not(:empty) { right:16px; left:16px; top:64px; bottom:auto; font-size:16px; } }
 
 
 /* Match centre, prediction slip and computed standings (2026-12 sports modules). */

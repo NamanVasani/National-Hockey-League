@@ -524,10 +524,10 @@ def check_dashboard_markup():
             self.ids.extend(value for name, value in attributes if name == 'id')
 
     all_ids = set()
-    page_controls = {'/': 'arena-canvas', '/live': 'live-games', '/predictions': 'prediction-games',
+    page_controls = {'/': 'dash-picks', '/live': 'live-games', '/predictions': 'prediction-games',
                      '/my-team': 'prediction-form',
                      '/schedule': 'schedule-form', '/performance': 'daily-score',
-                     '/archive': 'archive-seasons', '/teams': 'history-form'}
+                     '/archive': 'archive-seasons', '/teams': 'history-form', '/account': 'account-email'}
     for route, expected in page_controls.items():
         page = Page()
         page.feed(app.render_page(route))
@@ -551,7 +551,8 @@ def check_dashboard_markup():
     assert '/motion.js' in html and '/arena.js' not in html and '<video' not in html
     assert 'class="module-grid"' not in app.render_page('/') and 'class="featured-match"' not in html
     assert '/iceedge-mark.svg' in html and 'brand-disc' not in html
-    assert 'id="arena-canvas"' in html and 'id="arena-toggle"' in html
+    # The dashboard animation was replaced by today's picks summary (review 26 Dec).
+    assert 'id="arena-canvas"' not in html and 'id="dash-picks"' in html
     assert 'prefers-reduced-motion' in (app.WEB_DIR / 'motion.js').read_text()
     from xml.etree import ElementTree
     mark = ElementTree.parse(app.WEB_DIR / 'iceedge-mark.svg').getroot()

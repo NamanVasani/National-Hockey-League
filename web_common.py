@@ -41,14 +41,15 @@ SERVER_OPTIONS = {'host': '127.0.0.1', 'port': 8000, 'threads': 8,
 PAGE_ROUTES = {
     '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
     '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
-    '/': ('dashboard', 'Dashboard', 'Your edge on the ice.', 'Choose where the game takes you.'),
+    '/': ('dashboard', 'Dashboard', 'Today on the ice', 'Today’s picks, live games and how the picks are doing.'),
     '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
     '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
     '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
-    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Browse past and upcoming NHL fixtures by date. No winner predictions here.'),
+    '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Past and upcoming games by date.'),
     '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
-    '/archive': ('archive', 'Season Archive', 'Complete season archive', 'Pick a season. Every played game, team, score and result.'),
-    '/teams': ('teams', 'Team Records', 'Your team, in focus', 'Standings, recent form and previous game results.'),
+    '/archive': ('archive', 'Season Archive', 'Season archive', 'Every played game, score and result, newest first.'),
+    '/teams': ('teams', 'Team Records', 'Team records', 'Standings, recent form and previous game results.'),
+    '/account': ('account', 'Account', 'Account', 'Your sign-in details.'),
 }
 
 FEED_UNAVAILABLE_MESSAGE = ('Live NHL data is temporarily unavailable from the official NHL feed. '
@@ -401,6 +402,8 @@ class CommonHandler(BaseHTTPRequestHandler):
             self._asset('graphite.css', 'text/css; charset=utf-8')
         elif parsed.path == '/theme.js':
             self._asset('theme.js', 'text/javascript; charset=utf-8')
+        elif parsed.path == '/team-colors.js':
+            self._asset('team-colors.js', 'text/javascript; charset=utf-8')
         elif parsed.path == '/ibm-plex-sans.woff2':
             self._send_bytes(200, (WEB_DIR / 'ibm-plex-sans.woff2').read_bytes(), 'font/woff2', cache='public, max-age=604800')
         elif parsed.path == '/app.js':

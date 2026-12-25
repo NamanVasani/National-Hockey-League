@@ -312,6 +312,22 @@
     }).observe(document.documentElement, {childList: true, subtree: true});
   }
 
+  /* ---------- Account name in the header (instead of a generic label) ---------- */
+  function setupProfile() {
+    var name = $('#profile-name');
+    if (!name || !window.fetch) return;
+    fetch('/api/account', {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+      if (!me || !me.email) return;
+      var email = String(me.email), local = email.split('@')[0];
+      name.textContent = local.length > 18 ? local.slice(0, 17) + '…' : local;
+      name.title = email;
+      var full = $('#profile-email'); if (full) full.textContent = email;
+      var avatar = $('#profile-avatar'); if (avatar) avatar.textContent = local.slice(0, 2).toUpperCase();
+      var verify = $('#profile-verify'); if (verify && me.email_verified) verify.hidden = true;
+      document.dispatchEvent(new CustomEvent('iceedge:account', {detail: me}));
+    }).catch(function () { /* keep the generic label */ });
+  }
+
   function ready() {
     var button = $('#theme-toggle');
     apply(root.getAttribute('data-theme'));
@@ -321,6 +337,7 @@
       apply(next);
     });
     setupMenu();
+    setupProfile();
     setupStrips();
     setupTips();
     scanCounts();

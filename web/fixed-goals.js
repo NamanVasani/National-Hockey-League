@@ -17,8 +17,6 @@
   const local = value => D ? D.dateTime(value) : new Date(value).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
   const today = () => D ? D.today() : new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const text = (id,value) => {if($(id)) $(id).textContent=value;};
-  const clock = () => text('#utc-clock','Your time · '+new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}));
-  clock();setInterval(clock,1000);
   $('#signout')?.addEventListener('click',async()=>{
     try {const response=await fetch('/api/auth/logout',{method:'POST'});if(!response.ok)throw new Error('Sign out failed');window.location.assign('/login');}
     catch(error){text('#page-message',error.message);}
@@ -62,37 +60,29 @@
   const WINNER_WORDS = 'the predicted winner wins, and one score is exact or both are within ±1 goal';
   function buildPerformanceLayout() {
     const center=document.querySelector('.goal-center'); if(!center||$('#goal-rule-panel')) return;
-    const grid=make('section',undefined,'analytics-grid');grid.id='goal-rule-cards';
-    const overall=make('article',undefined,'analytics-card');
-    const h1=make('div',undefined,'chart-heading');h1.append(make('h3','Winner rule · all recorded days'),make('span','ⓘ'));
-    const v1=make('div','—','chart-number');v1.id='goal-rule-overall';
-    const c1=make('div',undefined,'chart-plot');c1.id='goal-rule-chart';
-    const cap1=make('p','Counts a match as correct when '+WINNER_WORDS+'. Pending games excluded.','chart-caption');
-    const strict1=make('p','','chart-caption');strict1.id='goal-rule-strict';
-    overall.append(h1,v1,c1,cap1,strict1);
-    const missed=make('article',undefined,'analytics-card');
-    const h2=make('div',undefined,'chart-heading');h2.append(make('h3','Games without a saved prediction'),make('span','!'));
-    const v2=make('div','—','chart-number');v2.id='goal-rule-missing';
-    const n2=make('p','','chart-caption');n2.id='goal-rule-missing-note';
-    missed.append(h2,v2,n2);
-    grid.append(overall,missed);
+    // Review 26 Dec: one row of equal tiles instead of two uneven boxes. Same figures as before, presentation only.
+    const grid=make('section',undefined,'perf-strip goal-rule-strip');grid.id='goal-rule-cards';grid.setAttribute('aria-label','Goal prediction record');
+    for(const [label,id,note] of [['Winner rule','goal-rule-overall','goal-rule-overall-note'],['Exact-score rule','goal-rule-strict','goal-rule-strict-note'],
+      ['Finished matches','goal-rule-settled','goal-rule-settled-note'],['No prediction saved','goal-rule-missing','goal-rule-missing-note']]){
+      const tile=make('div');const value=make('strong','—');value.id=id;const small=make('small','');small.id=note;
+      tile.append(make('span',label),value,small);grid.append(tile);
+    }
     center.before(grid);
     const panel=make('div',undefined,'daily-score-wrap');panel.id='goal-rule-panel';
     const head=make('div',undefined,'ledger-head');const hl=make('div');
-    hl.append(make('p','Daily performance · winner rule','section-kicker'),make('h3','Goal prediction score'));
+    hl.append(make('h3','Day score · winner rule'));
     const date=make('p','','');date.id='goal-rule-date';head.append(hl,date);
     const score=make('div',undefined,'daily-score');
     for(const [label,id] of [['Success points','goal-rule-success'],['Failure points','goal-rule-failure'],['Pending','goal-rule-pending'],['Accuracy','goal-rule-accuracy']]){
       const box=make('article');const value=make('strong','0');value.id=id;box.append(make('span',label),value);score.append(box);
     }
-    const history=make('div',undefined,'score-history');history.id='goal-rule-history';
-    const histNote=make('p',D?'Day buttons below total the games that start on each date in '+D.zoneWords+'. Tap one to open that day.':'Day buttons below total each NHL game date.','goal-fixture-meta');
-    const rule=make('p','','message');rule.id='goal-rule-text';
-    panel.append(head,score,histNote,history,rule);
+    // The date card picks the day; the extra day buttons (and their note) are gone (review 26 Dec).
+    const rule=make('p','','goal-rule-text');rule.id='goal-rule-text';
+    panel.append(head,score,rule);
     const ledger=make('div',undefined,'prediction-ledger-wrap');
     const lh=make('div',undefined,'ledger-head');const lt=make('div');
-    lt.append(make('p','Every pick, saved before the game','section-kicker'),make('h3','Goal prediction record'));
-    lh.append(lt,make('p','Saved before the game. Final scores never change this record.'));
+    lt.append(make('h3','Goal prediction record'));
+    lh.append(lt,make('p','Saved before each game starts.'));
     const region=make('div',undefined,'prediction-ledger');region.setAttribute('role','region');region.tabIndex=0;
     const table=make('table');const thead=make('thead');const tr=make('tr');
     for(const label of ['Match','Goal prediction','Current / final','True / false']) tr.append(make('th',label));
@@ -103,6 +93,7 @@
   function chart(days) {
     const scored=days.filter(d=>d.accuracy!==null).sort((a,b)=>a.date.localeCompare(b.date)).slice(-7);
     const host=$('#goal-rule-chart');
+    if(!host) return;
     if(!scored.length){host.replaceChildren(make('p','A trend appears after predictions are settled.','empty-state'));return;}
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 280 100');svg.setAttribute('role','img');
     svg.setAttribute('aria-label','Daily goal prediction accuracy: '+scored.map(d=>d.date+' '+pct(d.accuracy)).join(', '));
@@ -120,15 +111,18 @@
     buildPerformanceLayout();
     const o=rule.overall,settled=o.success_points+o.failure_points;
     $('#goal-rule-overall').textContent=settled?pct(o.accuracy):'—';
-    $('#goal-rule-overall').append(make('small',settled?' '+o.success_points+' / '+settled+' correct (winner rule)':' No settled predictions'));
-    if($('#goal-rule-strict')) $('#goal-rule-strict').textContent=strict
-      ? 'Stricter rule ('+STRICT_WORDS+'): '+ratio(strict.successful||0,strict.settled||0)+'. Both numbers are right; they judge the same matches by different rules.' : '';
+    text('#goal-rule-overall-note',settled?o.success_points+' of '+settled+' right':'no finished matches yet');
+    const strictSettled=strict?strict.settled||0:0;
+    $('#goal-rule-strict').textContent=strictSettled?pct((strict.successful||0)/strictSettled):'—';
+    text('#goal-rule-strict-note',strictSettled?(strict.successful||0)+' of '+strictSettled+' right':'no finished matches yet');
+    $('#goal-rule-settled').textContent=String(settled);
+    text('#goal-rule-settled-note',o.pending?o.pending+' still to play':'since tracking began');
     // India dates (all pages, 21 Dec): regroup the per-game results by the viewer's date of puck drop.
     if(D&&Array.isArray(rule.games)) rule={...rule,days:D.regroup(rule.games,r=>({true:'success_points',false:'failure_points',pending:'pending',not_predicted:'not_predicted'})[r],
       {success_points:0,failure_points:0,pending:0,not_predicted:0})};
     chart(rule.days);
     $('#goal-rule-missing').textContent=String(o.not_predicted);
-    $('#goal-rule-missing-note').textContent='Games where no goal prediction was saved before the deadline (the computer was off or asleep). They are not counted as correct or wrong.';
+    $('#goal-rule-missing-note').textContent='not counted either way';
     let today=rule.days.find(d=>d.date===day)||{success_points:0,failure_points:0,pending:0,not_predicted:0,accuracy:null};
     if(localRecords){  // the picked day is a local (India) day: count its own games
       const n=r=>localRecords.filter(x=>x.result===r).length,sp=n('true'),fp=n('false');
@@ -138,8 +132,8 @@
     $('#goal-rule-success').textContent=String(today.success_points);$('#goal-rule-failure').textContent=String(today.failure_points);
     $('#goal-rule-pending').textContent=String(today.pending);$('#goal-rule-accuracy').textContent=today.accuracy===null?'—':pct(today.accuracy);
     $('#goal-rule-date').textContent=dayLabel(day,{weekday:'long',year:'numeric',month:'short',day:'numeric'})+(today.not_predicted?' · '+today.not_predicted+' not predicted':'');
-    $('#goal-rule-text').textContent='Correct means: '+rule.rule+' Games without a saved prediction are shown separately and never count as correct.';
-    $('#goal-rule-history').replaceChildren(...rule.days.map(d=>{
+    $('#goal-rule-text').textContent='Correct means: '+rule.rule;
+    if($('#goal-rule-history')) $('#goal-rule-history').replaceChildren(...rule.days.map(d=>{
       // Days are already local when regrouped; older payloads without per-game lines use the 7 pm New York rule.
       const target=!D||rule.games?d.date:D.dayOf(Date.parse(d.date+'T19:00:00-05:00'));
       const item=make('button',undefined,'score-day');item.type='button';item.classList.toggle('selected',target===day);item.setAttribute('aria-pressed',String(target===day));
@@ -153,7 +147,7 @@
       const row=make('tr');const match=make('td');match.append(make('strong',r.away+' @ '+r.home),make('small',r.away_name+' · '+r.home_name));
       const pick=make('td');
       if(r.prediction) pick.append(make('strong',r.away+' '+r.prediction[1]+' — '+r.prediction[0]+' '+r.home),make('small','Saved before the game · '+local(r.captured_at)));
-      else pick.append(make('strong',r.result==='not_predicted'?'No prediction saved':'Waiting for capture'),make('small',r.result==='not_predicted'?'Computer off or asleep at capture time':'Capture by '+local(new Date(new Date(r.start_time_utc).valueOf()-5*3600000).toISOString())));
+      else pick.append(make('strong',r.result==='not_predicted'?'No prediction saved':'Waiting for capture'),make('small',r.result==='not_predicted'?'No prediction saved before the start':'Capture by '+local(new Date(new Date(r.start_time_utc).valueOf()-5*3600000).toISOString())));
       const current=make('td');
       if(r.actual) current.append(make('strong',r.away+' '+r.actual[1]+' — '+r.actual[0]+' '+r.home),make('small','Final · winner '+(r.actual[0]>r.actual[1]?r.home_name:r.away_name)));
       else if(r.result==='not_predicted') current.append(make('strong',new Date(r.start_time_utc)>new Date()?'Not scored':'Played · not scored'),make('small','No saved prediction to check · '+local(r.start_time_utc)));
@@ -165,53 +159,11 @@
     const fixed=payload.fixed_pair;
     if(isPerformance && fixed?.user_rule) renderRule(fixed.user_rule, $('#fixed-date').value, fixed.summary, payload.local_rule_records);
     if(!fixed) throw new Error('Selected model unavailable');
-    $('#fixed-model').textContent='Based on each team’s recent attack and defence · Experimental';
-    const s=fixed.summary,summary=$('#fixed-summary');summary.replaceChildren();
-    // The strip counts every day for this model, not just the chosen day (sweep 16 Dec): say so.
-    if(!$('#fixed-summary-scope')){const scope=make('p','Totals for every day since this model started (not only the day picked above)','goal-fixture-meta');scope.id='fixed-summary-scope';summary.before?.(scope);}
-    // One clear headline: the success rate, labelled with its own math (successful ÷ settled, both from this summary).
-    // Every other figure is unchanged and sits under "More details" (front-end review, 20 Dec).
-    // Two numbers, two rules (21 Dec): each figure names its own rule in plain words so neither looks like a bug.
-    const head=make('article',undefined,'goal-headline');
-    head.append(make('span','Strict rule · success rate so far'),make('strong',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'),
-      make('small',s.settled ? (s.successful||0)+' of '+s.settled+' finished matches · '+(s.success_rate*100).toFixed(2)+'%. Counts only '+STRICT_WORDS+'.'
-        : 'No finished matches yet. The rate appears after the first predicted game ends.'));
-    summary.append(head);
-    const ur=fixed.user_rule?.overall;
-    if(ur){
-      const settledUr=ur.success_points+ur.failure_points;
-      const head2=make('article',undefined,'goal-headline');
-      head2.append(make('span','Winner rule · success rate so far'),make('strong',settledUr ? (ur.success_points/settledUr*100).toFixed(2)+'%' : '—'),
-        make('small',settledUr ? ur.success_points+' of '+settledUr+' finished matches · '+(ur.success_points/settledUr*100).toFixed(2)+'%. Counts when '+WINNER_WORDS+'.'
-          : 'No finished matches yet.'));
-      summary.append(head2,make('p','Both numbers are right. They judge the same saved predictions by different rules, so the winner rule is higher.','goal-fixture-meta goal-two-rules'));
-    }
-    const more=make('details',undefined,'goal-more');
-    const moreLabel=make('summary','More details');
-    const grid=make('div',undefined,'goal-more-grid');
-    for(const [title,value] of [['Matches tested',s.settled],['Successful predictions',s.successful],
-      ['Failed predictions',s.missed||0],['Success rate',s.settled ? (s.success_rate*100).toFixed(2)+'%' : '—'],
-      ['Awaiting results',s.captured||0],['Missed captures',s.missed_deadline||0]]) {
-      const box=make('article');box.append(make('span',title),make('strong',String(value)));grid.append(box);
-    }
-    more.append(moreLabel,grid);
-    // Two honest measures exist for the same matches; say which one this is (deep QA 4).
-    const rule=make('article',undefined,'success-rule');
-    rule.append(make('span','How “Successful” is counted here'),
-      make('small','Strict model check: the exact score, or one team exact and the other within 1 goal. The Goal performance page uses your broader rule (winner right plus one exact or both within ±1), so its percentage is higher. “Matches tested” counts finished matches only; “Missed captures” were never predicted and are not counted.'));
-    more.append(rule);
-    const w=fixed.within_one;
-    if(w&&w.matches) {
-      const pct=v=>v===null?'—':(v*100).toFixed(2)+'%';
-      const box=make('article',undefined,'within-one');
-      box.append(make('span','Separate measure · each team’s goals within ±1'),
-        make('strong',pct(w.team_rate)),
-        make('small',w.team_within_one+' of '+w.team_scores+' team scores · both teams within ±1 in '+w.both_within_one+' of '+w.matches+' matches. Does not change the success rate above.'));
-      more.append(box);
-    }
-    summary.append(more);
-    // Goal prediction page shows only the day picker and match cards; both success rates live on Goal performance.
-    summary.hidden=!isPerformance;if($('#fixed-summary-scope'))$('#fixed-summary-scope').hidden=!isPerformance;
+    // The page subtitle explains the model in one line; no "Experimental" tag inside the card (review 26 Dec).
+    if($('#fixed-model')) $('#fixed-model').hidden=true;
+    // Review 26 Dec: the rates now sit once in the tile row at the top of Goal performance; the strict / winner
+    // boxes, "Both numbers are right", "More details" and the totals note repeated them and are gone.
+    const summary=$('#fixed-summary');if(summary){summary.replaceChildren();summary.hidden=true;}
     // Real picks first; games whose capture was missed go last and look quieter.
     const quiet=new Set(['missed_deadline','inference_failure']);
     const ordered=[...fixed.records.filter(r=>!quiet.has(r.result)),...fixed.records.filter(r=>quiet.has(r.result))];
@@ -220,18 +172,7 @@
     if(!fixed.records.length) $('#fixed-games').append(make('p','No NHL games on this day'+(D?' ('+D.zoneWords+')':'')+'.','sport-empty'));
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale ? 'Feed delayed' : '');
     text('#refresh-status',payload.feed_stale||fixed.error?'Feed delayed':'Feed checked '+new Date().toLocaleTimeString());
-    const old=payload.five_hour_trial,host=$('#fixed-history');host.replaceChildren();
-    // Sweep 16 Dec: the old line sat loose under the cards and opened to nothing on some days. Give it a clear
-    // label and its own section, explain it is retired, and hide it entirely when there is nothing to show.
-    const oldBox=host.parentElement,oldLabel=oldBox?.querySelector?.('summary');
-    if(oldBox){oldBox.classList.add('goal-history-details');oldBox.hidden=!old?.summary;}
-    if(oldLabel)oldLabel.textContent=(oldBox?.open?'▾ ':'▸ ')+'Show results of the earlier goal model (no longer used)';
-    if(oldBox&&!oldBox.dataset.toggleBound){oldBox.dataset.toggleBound='1';oldBox.addEventListener('toggle',()=>{const s=oldBox.querySelector('summary');if(s)s.textContent=s.textContent.replace(/^[▸▾] /,oldBox.open?'▾ ':'▸ ');});}
-    if(old?.summary) {
-      host.append(make('p','These are saved results from the goal model used before the current one. They are kept for comparison only and are not part of the numbers above.','goal-fixture-meta'));
-      host.append(make('p','Matches tested: '+old.summary.settled+' · Successful: '+(old.summary.exact+old.summary.near_correct)+' · Failed: '+old.summary.missed+' · Success rate: '+(100*old.summary.combined_accuracy).toFixed(2)+'%'));
-      host.append(...old.records.map(row=>card({...row,prediction:row.score ? {score:row.score}:null})));
-    }
+    // The retired goal model's results are no longer shown (review 26 Dec).
   }
   async function load() {
     if(!$('#fixed-date').value) $('#fixed-date').value=today();
@@ -269,7 +210,7 @@
   }
   $('#fixed-date').value=new URLSearchParams(window.location.search).get('day')||today();
   $('#fixed-date').addEventListener('change',load);
-  for(const [id,offset] of [['#fixed-prev',-1],['#fixed-next',1],['#fixed-today',0]]) $(id).addEventListener('click',()=>{
+  for(const [id,offset] of [['#fixed-prev',-1],['#fixed-next',1],['#fixed-today',0]]) $(id)?.addEventListener('click',()=>{
     const value=new Date(($('#fixed-date').value||today())+'T12:00:00Z');value.setUTCDate(value.getUTCDate()+offset);
     $('#fixed-date').value=offset ? value.toISOString().slice(0,10):today();load();
   });

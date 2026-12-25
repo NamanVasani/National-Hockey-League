@@ -240,5 +240,8 @@
   const q = new URLSearchParams(window.location.search);
   const direct = ['error', 'next', 'verify', 'mode', 'signup', 'message'].some(k => q.has(k)) || /\/signup\/?$/.test(window.location.pathname);
   if (direct) openCard(true);
+  // Review 26 Dec: a new visitor saw only the photo. Play the shot once by itself, so the sign-in form appears
+  // without a click (reduced motion opens it at once).
+  else setTimeout(() => { if (state === 'idle') { viaKeyboard = false; shoot(); } }, 400);
   kick();
 })();
