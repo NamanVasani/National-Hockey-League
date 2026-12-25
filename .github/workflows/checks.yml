@@ -110,6 +110,8 @@ jobs:
       - run: node --check web/arena.js
       - run: node test_arena.js
       - run: node test_motion.js
+      - run: node test_team_colors.js
+      - run: node --check web/team-colors.js
       - run: node --check web/verify-email.js
       - run: node test_web_pages.js
       - run: node test_verification_ui.js

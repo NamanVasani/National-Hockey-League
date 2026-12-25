@@ -192,7 +192,13 @@ def render_page(path, sport='nhl', competition=None):
         from nhl_fixed_pair import page_html
         html = re.sub(r'<!-- page:' + key + r' -->(.*?)<!-- /page -->',
                       lambda match: '<!-- page:' + key + ' -->' + page_html() + '<!-- /page -->', html, flags=re.S)
-        heading, description = ('Goal predictions' if key == 'goal-prediction' else 'Goal prediction performance'), ''
+        heading, description = ('Goal predictions' if key == 'goal-prediction' else 'Goal prediction performance'), (
+            'Predicted final scores from each team’s recent attack and defence.' if key == 'goal-prediction'
+            else 'How the saved final-score predictions turned out.')
+        # The date card (theme.js) replaces the old day buttons; the retired model's results are no longer shown.
+        html = re.sub(r'\s*<button id="fixed-(?:prev|today|next)"[^>]*>.*?</button>', '', html)
+        html = re.sub(r'\s*<details><summary>Previous frozen trial</summary><div id="fixed-history"></div></details>', '', html)
+        html = html.replace('<span>NHL game day · New York</span>', '<span>Game day</span>')
     html = re.sub(r'<!-- page:([a-z-]+) -->(.*?)<!-- /page -->',
                   lambda match: match[2] if match[1] == key else '', html, flags=re.S)
     for placeholder, value in {'PAGE_KEY': key, 'PAGE_TITLE': title,
@@ -202,7 +208,13 @@ def render_page(path, sport='nhl', competition=None):
     html = html.replace(f'href="{path}" data-nav',
                         f'href="{path}" data-nav class="active" aria-current="page"')
     html = html.replace('{{SPORT}}', 'nhl').replace('{{COMPETITION}}', 'nhl')
-    html = html.replace('/app.js?v=multisport-2', '/app.js?v=date-card-1')  # NHL game centre
+    if key == 'account':
+        html = html.replace('<a href="/account">', '<a href="/account" aria-current="page">', 1)
+    if key in ('schedule', 'live', 'account'):
+        # No probabilities on these pages, so no probability disclaimer and no model-update line (review 26 Dec).
+        html = html.replace('<span id="refresh-status">Awaiting data sync</span>', '<span id="refresh-status" hidden></span>')
+        html = html.replace('<span>Probabilities are estimates, not betting advice.</span>', '')
+    html = html.replace('/app.js?v=multisport-2', '/app.js?v=cleanup-1')  # NHL game centre
     if key in ('goal-prediction', 'goal-performance'):
         if key == 'goal-performance':
             html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
@@ -226,10 +238,10 @@ def render_page(path, sport='nhl', competition=None):
         html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
         html = html.replace('<span>Match day</span>', '<span>Your date</span>')  # theme.js adds the zone, e.g. India time
     if fixed_goals:
-        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=2')
+        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=3')
     if key == 'goal-performance':
         html = html.replace('</body>', '<script src="/backtest.js?v=3" defer></script></body>', 1)
-    if key in ('goal-prediction', 'performance'):
+    if key == 'performance' or (key == 'goal-prediction' and not fixed_goals):
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
 
@@ -695,6 +707,7 @@ class Predictor:
                     'home_probability': home_probability,
                     'away_probability': 1 - home_probability,
                     'pregame_winner': pregame_winner, 'pregame_winner_name': pregame_winner_name,
+                    'pregame_home_probability': prediction['home_probability'],
                     'pregame_result': pregame_result,
                     'winner': live_winner, 'winner_name': live_winner_name,
                     'latest_goal': None if not last_goal else {
