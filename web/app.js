@@ -884,7 +884,51 @@ async function loadTeamHistory(team) {
   }
 }
 
+let archiveCard = null;
+let archiveCardSeasons = [];
+function syncArchiveCard() {
+  if (!archiveCard) return;
+  const chosen = archiveCardSeasons.find((season) => season.value === archiveSeason) || archiveCardSeasons[0];
+  const input = $('#archive-date');
+  if (chosen && input) {
+    const today = IceD ? IceD.today() : new Date().toISOString().slice(0, 10);
+    input.min = chosen.start;
+    input.max = chosen.end < today ? chosen.end : today;
+    if (!input.value || input.value < input.min || input.value > input.max) input.value = input.max;
+  }
+  archiveCard.setSeasons(archiveCardSeasons, archiveSeason);
+}
+function archiveSeasonList(seasons) {
+  return seasons.map((season) => {
+    const start = Number(String(season.season).slice(0, 4));
+    return {value: season.season, label: String(season.label).replace(/ season$/i, ''), start: start + '-07-01', end: (start + 1) + '-06-30'};
+  });
+}
+function jumpToArchiveDay(day) {
+  const hit = $('#archive-games')?.querySelector(`.archive-game[data-day="${day}"]`) ||
+    [...($('#archive-games')?.querySelectorAll('.archive-game[data-day]') || [])].find((card) => card.getAttribute('data-day') <= day);
+  if (hit) hit.scrollIntoView({block: 'center'});
+}
 function renderSeasonButtons(seasons) {
+  if (window.IceDateCard && seasons.length) {
+    // Shared date card (Season + Manual date + week strip): season loads that season, a date jumps to its games.
+    const list = archiveSeasonList(seasons);
+    if (!archiveCard) {
+      const input = node('input');
+      input.type = 'date';
+      input.id = 'archive-date';
+      input.setAttribute('aria-label', 'Jump to a game day in this season');
+      const holder = node('label');
+      holder.append(input);
+      $('#archive-seasons').replaceChildren(holder);
+      archiveCard = window.IceDateCard(input, {seasons: list, season: archiveSeason,
+        onSeason: (value) => loadArchiveSeason(value), choose: (el) => jumpToArchiveDay(el.value)});
+      input.addEventListener('change', () => jumpToArchiveDay(input.value));
+    }
+    archiveCardSeasons = list;
+    syncArchiveCard();
+    return;
+  }
   $('#archive-seasons').replaceChildren(...seasons.map((season) => {
     const button = node('button', 'season-button', season.label);
     button.type = 'button';
@@ -908,6 +952,7 @@ function savedPickResult(game) {
 
 function archiveGameCard(game) {
   const card = node('article', 'archive-game');
+  card.setAttribute('data-day', IceD && game.start_time_utc ? IceD.dayOf(game.start_time_utc) : game.game_date);
   const top = node('div', 'archive-game-head');
   const label = game.state === 'FINAL' ? 'Final' + (['OT', 'SO'].includes(game.period_type) ? ' · ' + game.period_type : '') :
     ['LIVE', 'CRIT'].includes(game.state) ? 'In progress' :
@@ -947,7 +992,8 @@ async function loadArchiveSeason(season, silent = false) {
   archiveLoading = true;
   const message = $('#archive-message');
   archiveSeason = Number(season);
-  for (const button of $('#archive-seasons').children) {
+  syncArchiveCard();
+  for (const button of [...$('#archive-seasons').children].filter((child) => child.tagName === 'BUTTON' || child.tagName === undefined && !archiveCard)) {
     const selected = button.textContent.startsWith(String(archiveSeason).slice(0, 4));
     button.classList.toggle('selected', selected);
     button.setAttribute('aria-pressed', String(selected));
@@ -1011,6 +1057,7 @@ async function loadArchiveSeason(season, silent = false) {
   }
 }
 
+$('#schedule-date')?.addEventListener('change', () => { if ($('#schedule-date').value) $('#schedule-form').requestSubmit(); });
 $('#schedule-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = event.currentTarget.querySelector('button');
