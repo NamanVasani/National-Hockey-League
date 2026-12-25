@@ -26,7 +26,8 @@ sys.path.insert(0, str(PROJECT / 'deploy'))
 import slim  # noqa: E402
 
 EXTRA = ('operations/learning_history.jsonl', 'operations/catchup_history.jsonl', 'operations/catchup_state.json',
-         'operations/missed_pregame.jsonl', 'operations/nhl-remaining-20261118/capture-and-results-audit.json')
+         'operations/missed_pregame.jsonl', 'operations/nhl-remaining-20261118/capture-and-results-audit.json',
+         'winner_feed/game_winner_feed.csv', 'winner_feed/starting_goalies.jsonl', 'winner_feed/status.json')
 
 
 def files(data_dir):

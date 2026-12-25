@@ -75,6 +75,28 @@ def inputs_cycle(service):
     service._inputs_checked = time.monotonic()
 
 
+def winner_feed_cycle(service):
+    """Winner-only data feed (docs/DATA_FEED_FIX_2026_12.md): official start times, venue time zones, shootout
+    winners and the official starting goalie saved BEFORE puck drop. Collected only; the live model ignores it."""
+    from datetime import timedelta
+    import nhl_winner_feed
+    from NHL import load_and_clean
+    from app import current_game_day
+    from update_data import current_season
+    predictor = service.predictor
+    game, _, _, team_info = load_and_clean(predictor.data_dir)
+    today = current_game_day()
+    fixtures = [g for day in (today, today + timedelta(days=1)) for g in predictor.fixtures(day)
+                if g.get('game_type') == 'Regular season']
+    result = nhl_winner_feed.pipeline_step(PROJECT / 'data', game, team_info, current_season(), fixtures)
+    goalies = result['goalies'] or {}
+    LOG.info('winner feed: schedule %s; starting goalies saved %s, checked %s, not yet published %s, errors %s, '
+             'games with a pregame starter so far %s (not used by the model yet)', result['feed'], goalies.get('saved'),
+             goalies.get('checked'), goalies.get('not_published'), goalies.get('errors'),
+             goalies.get('total_games_with_starter'))
+    return result
+
+
 def wait_for_learning(service, limit=LEARNING_WAIT_SECONDS):
     deadline = time.monotonic() + limit
     while (service._learning_running or service._live_learning_running) and time.monotonic() < deadline:
@@ -142,6 +164,7 @@ def run_pipeline(service, mode, timings):
     step('catch_up', lambda: service.catchup.loop(OnePass()), timings)
     step('pregame_capture', service.capture_cycle, timings)
     step('inputs', lambda: inputs_cycle(service), timings)
+    step('winner_feed', lambda: winner_feed_cycle(service), timings)
     trained = False
     if score_history_stale(service):
         # Train BEFORE the fixed-pair step so today's goal picks use fresh history instead of failing as stale.

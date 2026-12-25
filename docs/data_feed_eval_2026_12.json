@@ -1,0 +1,257 @@
+{
+ "protocol": "Data-feed fix evaluation (26 Dec 2026): live adaptive_v1 vs the same recipe retrained on the CLEAN winner feed.\n\nProtocol (same as research/win_tune_2026_12.py of PR #44, strict walk-forward, daily refit, no leakage):\n  * every model is refit each game day on games from EARLIER days only, then predicts that day;\n  * selection season 2024-25 (reported, chooses nothing here: the recipe is fixed = adaptive_v1, C=0.03,\n    season half-life 4); test seasons 2025-26 and 2026-27 to date;\n  * \"adaptive_v1 (live)\": trained on today's stored rows (shootout fast Elo = 0, no venue time zones) and fed the\n    values the live server computes; \"clean_v1\": the identical recipe, trained AND fed from\n    nhl_winner_feed.clean_history (shootout winner +1 goal, real venue UTC offsets).\nShip rule: clean_v1 must beat live on BOTH test seasons in accuracy AND log loss, with the 95% bootstrap range of the\nlog-loss gain above 0, otherwise the switch stays off.\n\nRun:  .venv/bin/python research/data_feed_eval_2026_12.py --data DATA_ROOT [--out docs/data_feed_eval_2026_12.json]\nDATA_ROOT holds active_model.json, the release it points to and winner_feed/game_winner_feed.csv.\n",
+ "data_last_day": "2026-12-19",
+ "feed": {
+  "clean_shootouts": 585,
+  "clean_venue_offsets": 8003
+ },
+ "inputs_changed_since_2020": {
+  "diff_goals": 0.0,
+  "diff_shots": 0.0,
+  "diff_hits": 0.0,
+  "diff_pim": 0.0,
+  "diff_powerPlayOpportunities": 0.0,
+  "diff_powerPlayGoals": 0.0,
+  "diff_faceOffWinPercentage": 0.0,
+  "diff_giveaways": 0.0,
+  "diff_takeaways": 0.0,
+  "diff_blocked": 0.0,
+  "diff_won": 0.0,
+  "diff_season_win_pct": 0.0,
+  "diff_save_pct": 0.0,
+  "diff_even_save_pct": 0.0,
+  "diff_days_rest": 0.0,
+  "diff_elo": 0.0,
+  "diff_back_to_back": 0.0,
+  "diff_games_last_4d": 0.0,
+  "diff_tz_shift": 0.4106,
+  "diff_tz_from_home": 0.5877,
+  "home_back_to_back": 0.0,
+  "away_back_to_back": 0.0,
+  "diff_last_gsax": 0.0,
+  "diff_team_sv20": 0.0,
+  "diff_margin_elo": 0.0,
+  "diff_shot_share20": 0.0,
+  "diff_shot_diff_ewm10": 0.0,
+  "diff_points_pct": 0.0,
+  "diff_season_gd_pg": 0.0,
+  "season_home_logit": 0.9981,
+  "diff_elo_fast": 1.0,
+  "diff_gd_ewm_season": 0.0,
+  "diff_last10_win": 0.0,
+  "diff_pp_ewm": 0.0,
+  "diff_pk_ewm": 0.0,
+  "diff_sv_ewm": 0.0,
+  "diff_shot_share_ewm": 0.0
+ },
+ "seasons": {
+  "20242025": {
+   "role": "selection (reported only)",
+   "adaptive_v1 (live)": {
+    "games": 1309,
+    "accuracy": 0.5928,
+    "log_loss": 0.6595,
+    "brier": 0.2339,
+    "ece": 0.043,
+    "home_pick_rate": 0.6142,
+    "home_win_rate": 0.563,
+    "bands": {
+     "50-55": {
+      "games": 386,
+      "accuracy": 0.5233
+     },
+     "55-60": {
+      "games": 315,
+      "accuracy": 0.527
+     },
+     "60-65": {
+      "games": 261,
+      "accuracy": 0.6054
+     },
+     "65-100": {
+      "games": 347,
+      "accuracy": 0.7205
+     }
+    }
+   },
+   "clean_v1": {
+    "games": 1309,
+    "accuracy": 0.5921,
+    "log_loss": 0.6591,
+    "brier": 0.2337,
+    "ece": 0.0363,
+    "home_pick_rate": 0.6211,
+    "home_win_rate": 0.563,
+    "bands": {
+     "50-55": {
+      "games": 381,
+      "accuracy": 0.5144
+     },
+     "55-60": {
+      "games": 330,
+      "accuracy": 0.5303
+     },
+     "60-65": {
+      "games": 263,
+      "accuracy": 0.6008
+     },
+     "65-100": {
+      "games": 335,
+      "accuracy": 0.7343
+     }
+    }
+   },
+   "clean_vs_live": {
+    "accuracy_gain": -0.0008,
+    "accuracy_gain_ci95": [
+     -0.0092,
+     0.0084
+    ],
+    "log_loss_gain": 0.0004,
+    "log_loss_gain_ci95": [
+     -0.0007,
+     0.0016
+    ]
+   }
+  },
+  "20252026": {
+   "role": "test",
+   "adaptive_v1 (live)": {
+    "games": 1309,
+    "accuracy": 0.5447,
+    "log_loss": 0.6874,
+    "brier": 0.2472,
+    "ece": 0.0525,
+    "home_pick_rate": 0.6562,
+    "home_win_rate": 0.5218,
+    "bands": {
+     "50-55": {
+      "games": 434,
+      "accuracy": 0.53
+     },
+     "55-60": {
+      "games": 358,
+      "accuracy": 0.486
+     },
+     "60-65": {
+      "games": 259,
+      "accuracy": 0.5212
+     },
+     "65-100": {
+      "games": 258,
+      "accuracy": 0.6744
+     }
+    }
+   },
+   "clean_v1": {
+    "games": 1309,
+    "accuracy": 0.547,
+    "log_loss": 0.688,
+    "brier": 0.2475,
+    "ece": 0.0436,
+    "home_pick_rate": 0.6677,
+    "home_win_rate": 0.5218,
+    "bands": {
+     "50-55": {
+      "games": 444,
+      "accuracy": 0.527
+     },
+     "55-60": {
+      "games": 362,
+      "accuracy": 0.4917
+     },
+     "60-65": {
+      "games": 254,
+      "accuracy": 0.5354
+     },
+     "65-100": {
+      "games": 249,
+      "accuracy": 0.6747
+     }
+    }
+   },
+   "clean_vs_live": {
+    "accuracy_gain": 0.0023,
+    "accuracy_gain_ci95": [
+     -0.0084,
+     0.013
+    ],
+    "log_loss_gain": -0.0005,
+    "log_loss_gain_ci95": [
+     -0.0022,
+     0.0011
+    ]
+   }
+  },
+  "20262027": {
+   "role": "test",
+   "adaptive_v1 (live)": {
+    "games": 575,
+    "accuracy": 0.6174,
+    "log_loss": 0.6557,
+    "brier": 0.232,
+    "ece": 0.0405,
+    "home_pick_rate": 0.6348,
+    "home_win_rate": 0.52,
+    "bands": {
+     "50-55": {
+      "games": 177,
+      "accuracy": 0.5876
+     },
+     "55-60": {
+      "games": 160,
+      "accuracy": 0.5375
+     },
+     "60-65": {
+      "games": 100,
+      "accuracy": 0.64
+     },
+     "65-100": {
+      "games": 138,
+      "accuracy": 0.7319
+     }
+    }
+   },
+   "clean_v1": {
+    "games": 575,
+    "accuracy": 0.6104,
+    "log_loss": 0.6563,
+    "brier": 0.2323,
+    "ece": 0.0435,
+    "home_pick_rate": 0.6383,
+    "home_win_rate": 0.52,
+    "bands": {
+     "50-55": {
+      "games": 181,
+      "accuracy": 0.5691
+     },
+     "55-60": {
+      "games": 156,
+      "accuracy": 0.5385
+     },
+     "60-65": {
+      "games": 110,
+      "accuracy": 0.6364
+     },
+     "65-100": {
+      "games": 128,
+      "accuracy": 0.7344
+     }
+    }
+   },
+   "clean_vs_live": {
+    "accuracy_gain": -0.007,
+    "accuracy_gain_ci95": [
+     -0.0191,
+     0.0035
+    ],
+    "log_loss_gain": -0.0006,
+    "log_loss_gain_ci95": [
+     -0.0024,
+     0.0011
+    ]
+   }
+  }
+ },
+ "ship": false
+}
