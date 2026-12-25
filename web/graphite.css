@@ -667,3 +667,133 @@ html .live-games>*, html .schedule-list>*, html .archive-games>* { min-width:0; 
   html .archive-games .archive-team .team-shield { width:52px; height:56px; }
   html .archive-games .archive-team-copy strong { overflow-wrap:normal; word-break:normal; hyphens:none; }
 }
+
+/* Wide rectangle game cards (25 Dec): same two-per-row grid, but each card is a short,
+   wide rectangle. Status line on top, away team | score | home team on one line,
+   prediction rows compact underneath. No content removed. */
+html[data-theme] .live-games>.live-game {
+  display:flex; flex-direction:column; gap:6px; padding:12px 18px; min-height:0; line-height:1.35;
+}
+html[data-theme] .live-games>.live-game>* { margin-top:0; margin-bottom:0; }
+html[data-theme] .live-games>.live-game .live-game-top {
+  display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; margin:0; padding:0; min-height:0;
+}
+html[data-theme] .live-games>.live-game .live-game-top .state-tag { padding-top:2px; padding-bottom:2px; }
+html[data-theme] .live-games>.live-game .live-game-top .game-start { order:2; margin:0; font-size:16px; }
+html[data-theme] .live-games>.live-game .live-game-top .module-inline-link { order:3; margin-left:auto; }
+html[data-theme] .live-games>.live-game .scoreboard {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:12px; padding:4px 0; margin:0;
+}
+html[data-theme] .live-games>.live-game .score-team,
+html[data-theme] .live-games>.live-game .score-team.home {
+  display:flex; flex-direction:row; align-items:center; gap:10px; min-width:0; text-align:left; justify-content:flex-start;
+}
+html[data-theme] .live-games>.live-game .score-team.home { justify-content:flex-end; text-align:right; }
+html[data-theme] .live-games>.live-game .score-team .team-shield { width:36px; height:36px; flex:0 0 36px; margin:0; }
+html[data-theme] .live-games>.live-game .score-team b {
+  min-height:0; display:block; flex:1 1 auto; min-width:0; font-size:17px; line-height:1.25; margin:0;
+  white-space:normal; overflow-wrap:anywhere;
+}
+html[data-theme] .live-games>.live-game .score-team strong { flex:0 0 auto; font-size:30px; line-height:1; margin:0; }
+html[data-theme] .live-games>.live-game .score-divider { margin:0; }
+/* Win estimate: label, away %, bar, home % on one line. */
+html[data-theme] .live-games>.live-game .live-probability {
+  display:grid; grid-template-columns:auto auto minmax(48px,1fr) auto; align-items:center; gap:4px 10px; margin:0; padding:0;
+}
+html[data-theme] .live-games>.live-game .live-probability>.probability-label { margin:0; }
+html[data-theme] .live-games>.live-game .live-prob-values { display:contents; }
+html[data-theme] .live-games>.live-game .live-prob-values>span:first-child { grid-column:2; }
+html[data-theme] .live-games>.live-game .live-prob-values>span:last-child { grid-column:4; }
+html[data-theme] .live-games>.live-game .live-meter { grid-column:3; grid-row:1; margin:0; }
+html[data-theme] .live-games>.live-game .live-probability>:not(.probability-label):not(.live-prob-values):not(.live-meter) { grid-column:1 / -1; margin:0; }
+html[data-theme] .live-games>.live-game .prediction-calls { display:flex; flex-wrap:wrap; gap:2px 14px; margin:0; padding:0; }
+html[data-theme] .live-games>.live-game .latest-goal { margin:0; padding:0; border:0; }
+html[data-theme] .live-games>.live-game .game-centre { margin:0; padding-top:4px; }
+html[data-theme] .live-games>.live-game .game-centre>summary { padding:0; min-height:0; }
+@media (max-width:759px) {
+  html[data-theme] .live-games>.live-game { padding:12px 14px; }
+  html[data-theme] .live-games>.live-game .score-team .team-shield { width:30px; height:30px; flex-basis:30px; }
+  html[data-theme] .live-games>.live-game .score-team strong { font-size:26px; }
+  html[data-theme] .live-games>.live-game .scoreboard { gap:8px; }
+  html[data-theme] .live-games>.live-game .live-probability { grid-template-columns:auto minmax(40px,1fr) auto; }
+  html[data-theme] .live-games>.live-game .live-probability>.probability-label { grid-column:1 / -1; }
+  html[data-theme] .live-games>.live-game .live-prob-values>span:first-child { grid-column:1; }
+  html[data-theme] .live-games>.live-game .live-meter { grid-column:2; grid-row:2; }
+  html[data-theme] .live-games>.live-game .live-prob-values>span:last-child { grid-column:3; }
+}
+html[data-theme] .live-games>.live-game .live-game-top>* { width:auto; flex:0 1 auto; grid-column:auto; }
+html[data-theme] .live-games>.live-game .live-game-top>strong:empty { display:none; }
+html[data-theme] .live-games>.live-game .score-team>* { order:0; }
+html[data-theme] .live-games>.live-game .score-team.away b { text-align:left; }
+html[data-theme] .live-games>.live-game .score-team.home strong { order:1; }
+html[data-theme] .live-games>.live-game .score-team.home b { order:2; text-align:right; }
+html[data-theme] .live-games>.live-game .score-team.home .team-shield { order:3; }
+html[data-theme] .live-games>.live-game { gap:4px; padding-top:11px; padding-bottom:11px; line-height:1.3; }
+html[data-theme] .live-games>.live-game .game-centre { padding-top:2px; }
+html[data-theme] .live-games>.live-game .scoreboard { padding:2px 0; }
+/* Season archive: same wide rectangle — away | score | home on one line, footer rows inline. */
+html[data-theme] .archive-games>.archive-game { padding:12px 18px; display:flex; flex-direction:column; gap:6px; }
+html[data-theme] .archive-games .archive-game-head { padding:0 0 6px; }
+html[data-theme] .archive-games .archive-game-head .state-tag { padding:2px 8px; }
+html[data-theme] .archive-games .archive-scoreboard { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:10px; padding:2px 0; }
+html .archive-games.archive-games .archive-team { grid-template-columns:36px minmax(0,1fr) auto; grid-template-rows:auto auto; gap:2px 10px; align-items:center; }
+html .archive-games.archive-games .archive-team .team-shield { grid-column:1; grid-row:1 / 3; width:36px; height:38px; padding:3px; }
+html .archive-games.archive-games .archive-team-copy { grid-column:2; grid-row:1; }
+html .archive-games.archive-games .archive-team-copy small { display:inline; margin-right:6px; }
+html .archive-games.archive-games .archive-team-copy strong { display:inline; margin:0; font-size:17px; line-height:1.25; }
+html .archive-games.archive-games .archive-score { grid-column:3; grid-row:1 / 3; font-size:30px; line-height:1; }
+html .archive-games.archive-games .archive-outcome { grid-column:2; grid-row:2; justify-self:start; padding-top:0; padding-bottom:0; }
+html .archive-games.archive-games .archive-team.home { grid-template-columns:auto minmax(0,1fr) 36px; text-align:right; }
+html .archive-games.archive-games .archive-team.home .team-shield { grid-column:3; }
+html .archive-games.archive-games .archive-team.home .archive-score { grid-column:1; }
+html .archive-games.archive-games .archive-team.home .archive-outcome { justify-self:end; }
+html[data-theme] .archive-games .archive-game-footer { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; padding-top:6px; line-height:1.3; }
+html[data-theme] .archive-games .archive-game-footer .ledger-result { padding-top:0; padding-bottom:0; }
+@media (max-width:759px) {
+  html[data-theme] .archive-games>.archive-game { padding:12px 14px; }
+  html[data-theme] .archive-games .archive-scoreboard { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); padding:2px 0; gap:8px; }
+  html .archive-games.archive-games .archive-team { grid-template-columns:30px minmax(0,1fr) auto; gap:2px 6px; }
+  html .archive-games.archive-games .archive-team.home { grid-template-columns:auto minmax(0,1fr) 30px; }
+  html .archive-games.archive-games .archive-team .team-shield { width:30px; height:32px; }
+  html .archive-games.archive-games .archive-team-copy small { display:block; }
+  html .archive-games.archive-games .archive-score { font-size:24px; }
+}
+html .archive-games.archive-games .archive-team-copy { grid-row:1 / 3; align-self:center; }
+html .archive-games.archive-games .archive-score { grid-row:1; align-self:end; justify-self:center; }
+html .archive-games.archive-games .archive-outcome { grid-column:3; grid-row:2; justify-self:center; align-self:start; }
+html .archive-games.archive-games .archive-team.home .archive-outcome { grid-column:1; justify-self:center; }
+html[data-theme] .archive-games>.archive-game { gap:4px; }
+html[data-theme] .archive-games .archive-game-head { padding-bottom:4px; }
+html[data-theme] .archive-games .archive-game-footer { line-height:1.25; padding-top:4px; }
+@media (max-width:759px) {
+  /* Phone: away row and home row, each one line (logo, name, score, result). */
+  html[data-theme] .archive-games .archive-scoreboard { grid-template-columns:minmax(0,1fr); gap:6px; }
+  html[data-theme] .archive-games .archive-divider { display:none; }
+  html .archive-games.archive-games .archive-team, html .archive-games.archive-games .archive-team.home { grid-template-columns:30px minmax(0,1fr) auto auto; grid-template-rows:auto; text-align:left; gap:0 8px; }
+  html .archive-games.archive-games .archive-team .team-shield, html .archive-games.archive-games .archive-team.home .team-shield { grid-column:1; grid-row:1; }
+  html .archive-games.archive-games .archive-team-copy { grid-column:2; grid-row:1; }
+  html .archive-games.archive-games .archive-team-copy small { display:inline; }
+  html .archive-games.archive-games .archive-outcome, html .archive-games.archive-games .archive-team.home .archive-outcome { grid-column:3; grid-row:1; align-self:center; }
+  html .archive-games.archive-games .archive-score, html .archive-games.archive-games .archive-team.home .archive-score { grid-column:4; grid-row:1; align-self:center; }
+}
+/* Goal prediction cards: title + time on one line, result + capture time on one line. */
+html[data-theme] .live-games>.live-game.goal-match { flex-direction:row; flex-wrap:wrap; align-items:center; column-gap:12px; }
+html[data-theme] .live-games>.live-game.goal-match>* { flex:1 1 100%; min-width:0; }
+html[data-theme] .live-games>.live-game.goal-match>h3:not(.visually-hidden) { flex:1 1 auto; margin:0; font-size:17px; }
+html[data-theme] .live-games>.live-game.goal-match>h3+.goal-fixture-meta { flex:0 1 auto; text-align:right; }
+html[data-theme] .live-games>.live-game.goal-match>.ledger-result { flex:0 0 auto; }
+html[data-theme] .live-games>.live-game.goal-match>.ledger-result+p { flex:1 1 auto; }
+html[data-theme] .live-games>.live-game.goal-match { padding:12px 18px; row-gap:4px; }
+html[data-theme] .live-games>.live-game.goal-match>p, html[data-theme] .live-games>.live-game.goal-match>h3 { margin:0; }
+html[data-theme] .live-games>.live-game.goal-match>p:not([class]) { flex:1 1 auto; }
+@media (max-width:759px) {
+  /* Phone: away row then home row (logo, full name, score) so names never break mid-word. */
+  html[data-theme] .live-games>.live-game .scoreboard { grid-template-columns:minmax(0,1fr); gap:4px; }
+  html[data-theme] .live-games>.live-game .score-divider { display:none; }
+  html[data-theme] .live-games>.live-game .score-team.home { justify-content:flex-start; text-align:left; }
+  html[data-theme] .live-games>.live-game .score-team b { overflow-wrap:normal; word-break:normal; font-size:16px; }
+  html[data-theme] .live-games>.live-game .score-team.home .team-shield { order:1; }
+  html[data-theme] .live-games>.live-game .score-team.home b { order:2; text-align:left; }
+  html[data-theme] .live-games>.live-game .score-team.home strong { order:3; }
+  html[data-theme] .live-games>.live-game .score-team strong { font-size:24px; }
+}
