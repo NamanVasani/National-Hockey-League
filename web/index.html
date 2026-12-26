@@ -151,7 +151,6 @@
     </section>
     <!-- /page -->
     <!-- page:performance -->
-    <div class="perf-strip" id="perf-strip" hidden aria-label="Overall record"></div>
     <section class="analytics-grid" id="performance" aria-label="Hockey analytics">
       <article class="analytics-card accuracy-card"><div class="chart-heading"><h3>Overall accuracy</h3></div><div class="accuracy-body"><div class="accuracy-main"><div class="chart-number" id="trend-value">—</div><div class="ie-gauge" id="accuracy-gauge" hidden></div></div><div class="accuracy-trend"><p class="accuracy-trend-label">Daily accuracy · last 7 game days</p><div class="chart-plot" id="accuracy-chart"><p class="empty-state">Loading scored predictions…</p></div></div></div></article>
     </section>
@@ -161,19 +160,6 @@
       <label class="live-date-picker"><span>Prediction day</span><input id="live-date" type="date" aria-label="Prediction performance game day"></label>
       <p class="live-status"><span id="live-updated">Connecting…</span></p>
       <div id="live-message" class="message" role="status" aria-live="polite"></div>
-      <div class="daily-score-wrap" aria-labelledby="daily-score-title">
-        <div class="ledger-head">
-          <div><h3 id="daily-score-title">Day score</h3></div>
-          <p id="daily-score-date">Today’s frozen pregame picks</p>
-        </div>
-        <div class="daily-score" id="daily-score">
-          <article><span>Success points</span><strong id="success-points">0</strong></article>
-          <article><span>Failure points</span><strong id="failure-points">0</strong></article>
-          <article><span>Pending</span><strong id="pending-points">0</strong></article>
-          <article><span>Accuracy</span><strong id="daily-accuracy">—</strong></article>
-        </div>
-        <div id="score-history" class="score-history" aria-label="Previous daily prediction scores"></div>
-      </div>
       <div class="prediction-ledger-wrap">
         <div class="ledger-head">
           <div><h3>Prediction record</h3></div>
@@ -298,10 +284,7 @@
   </main>
   <footer>
     <div class="footer-brand"><strong>Ice</strong>Edge <span>· NHL pregame intelligence</span></div>
-    <div class="footer-meta">
-      <span id="refresh-status">Awaiting data sync</span>
-      <span>Probabilities are estimates, not betting advice.</span>
-    </div>
+    <span id="refresh-status" hidden></span>
   </footer>
 
 </body>
