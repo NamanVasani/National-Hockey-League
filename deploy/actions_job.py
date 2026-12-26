@@ -46,6 +46,28 @@ class OnePass:
         return True
 
 
+DAILY_EVERY_HOURS = 20
+
+
+def effective_mode(mode, event, now=None):
+    """The outside timer starts a run every 30 minutes and always asks for 'daily' (~40 min), so quick updates waited
+    behind back-to-back daily runs (26 Dec 2026). A requested daily becomes a quick cycle while the last full one is
+    under 20 hours old. GitHub's own 10:15 UTC daily always runs, and any doubt keeps the requested mode."""
+    if mode != 'daily' or event != 'workflow_dispatch':
+        return mode
+    import web_snapshots
+    try:
+        finished = web_snapshots.last_full_run()
+        age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(finished) if finished else None
+    except Exception:
+        LOG.exception('last daily run unknown; running the daily job')
+        return mode
+    if age is None or age.total_seconds() >= DAILY_EVERY_HOURS * 3600:
+        return mode
+    LOG.info('daily job already done %.1f h ago; running a quick cycle instead', age.total_seconds() / 3600)
+    return 'cycle'
+
+
 def step(name, action, timings):
     started = time.monotonic()
     try:
@@ -220,6 +242,7 @@ def main(argv=None):
     if not db_backend.using_postgres():
         raise SystemExit('DATABASE_URL (Postgres) is required: picks, accounts and pages are stored there.')
     started_at, started = datetime.now(timezone.utc).isoformat(timespec='seconds'), time.monotonic()
+    args.mode = effective_mode(args.mode, os.environ.get('GITHUB_EVENT_NAME', ''))
     timings, ok = {}, True
     use_state = not args.no_state
     if use_state:

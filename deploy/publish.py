@@ -98,7 +98,9 @@ def collect(service, scope='recent', today=None):
         if code == 200 and day <= today + timedelta(days=1):
             game_ids.update(game['game_id'] for game in json.loads(body)['games'])
     goal_start = date.fromisoformat(NHL_GOAL_PERFORMANCE_START)
-    for day in _days(goal_start if full else max(recent, goal_start), today + timedelta(days=1)):
+    # Every run refreshes all goal days: it takes ~5 s for the season so far, and a rule or release change must not
+    # leave older days on the old numbers until the next daily run (26 Dec 2026).
+    for day in _days(goal_start, today + timedelta(days=1)):
         LOG.info('goals board %s', day)
         get('/api/goals', {'sport': 'nhl', 'competition': 'nhl', 'action': 'board', 'date': day.isoformat()},
             key=f'GOALS {day.isoformat()}')

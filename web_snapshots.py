@@ -83,6 +83,16 @@ def record_run(mode, started_at, counts, seconds, ok, note=''):
                                '(SELECT id FROM web_snapshot_runs ORDER BY id DESC LIMIT 500)')
 
 
+def last_full_run():
+    """Finish time (ISO, UTC) of the newest run that refreshed every page and saved its state, or None."""
+    with db_backend.postgres_connection() as connection:
+        _ensure(connection.raw)
+        row = connection.raw.execute(
+            "SELECT finished_at FROM web_snapshot_runs WHERE mode = 'daily' AND COALESCE(note, '') NOT LIKE '%publish%' "
+            "AND COALESCE(note, '') NOT LIKE '%state_push%' ORDER BY id DESC LIMIT 1").fetchone()
+    return row[0] if row else None
+
+
 def fetch(key):
     """Return (status, content_type, body bytes, captured_at) or None."""
     with db_backend.postgres_connection() as connection:
