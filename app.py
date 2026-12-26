@@ -30,7 +30,7 @@ import pandas as pd
 import auth
 import db_backend
 from web_common import (AccountServerMixin, CommonHandler, FEED_UNAVAILABLE_MESSAGE, MAX_RATE_BUCKETS,
-                        MAX_REQUEST_BYTES, OAUTH_COOKIE, PAGE_ROUTES, SESSION_COOKIE, friendly_feed_error)
+                        MAX_REQUEST_BYTES, HOME_PAGE, OAUTH_COOKIE, PAGE_ROUTES, SESSION_COOKIE, friendly_feed_error)
 from sports import selection
 import page_render
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
@@ -1372,6 +1372,8 @@ class AppHandler(CommonHandler):
             except Exception:
                 ready = False
             self._json(200 if ready else 503, {**operations, 'status': 'ok' if ready else 'unavailable'})
+        elif parsed.path == '/':
+            self._redirect(HOME_PAGE if self._user() else '/login')
         elif parsed.path in PAGE_ROUTES:
             if not self._user():
                 self._redirect('/login')

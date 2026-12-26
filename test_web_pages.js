@@ -82,9 +82,7 @@ async function checkPage(route, page) {
   const paths = calls.map(url => url.split('?')[0]);
   for (const [endpoint, owner] of [['/api/archive', 'archive'], ['/api/history', 'teams'],
     ['/api/predictions', 'performance'], ['/api/schedule', 'schedule']]) {
-    // The dashboard summarises today's picks and the record, so it also reads predictions and the schedule (review 26 Dec).
-    const shared = page.key === 'dashboard' && ['/api/predictions', '/api/schedule'].includes(endpoint);
-    if (!shared) assert.equal(paths.includes(endpoint), page.key === owner, route + ' loaded the wrong module: ' + endpoint);
+    assert.equal(paths.includes(endpoint), page.key === owner, route + ' loaded the wrong module: ' + endpoint);
   }
   assert.equal(paths.includes('/api/live'), page.key === 'live');
   assert.equal(paths.includes('/api/nhl/standings'), page.key === 'teams', route + ' standings ownership');
@@ -92,7 +90,7 @@ async function checkPage(route, page) {
     assert.equal(controls['#standings'].hidden, false);
     assert.match(controls['#standings'].textContent, /Official NHL standings.*Central.*1\. Winnipeg Jets 30 20 8 2 42 0\.700 100 80 \+20 7-2-1 W3.*Atlantic.*Detroit Red Wings.*-5 — —/);
   }
-  assert.equal(paths.includes('/api/estimates'), ['predictions', 'performance', 'dashboard'].includes(page.key));
+  assert.equal(paths.includes('/api/estimates'), ['predictions', 'performance'].includes(page.key));
   if (['live', 'predictions', 'performance'].includes(page.key)) {
     assert.ok(calls.some(url => url === `/api/${page.key === 'live' ? 'live' : 'estimates'}?date=${today}`), 'Use NHL game day, not UTC day');
     assert.equal(controls['#live-date'].value, today);

@@ -27,7 +27,7 @@ import auth  # noqa: E402
 import db_backend  # noqa: E402
 import page_render  # noqa: E402
 import web_snapshots  # noqa: E402
-from web_common import (PAGE_ROUTES, AccountServerMixin, CommonHandler, WSGIAdapter,  # noqa: E402
+from web_common import (HOME_PAGE, PAGE_ROUTES, AccountServerMixin, CommonHandler, WSGIAdapter,  # noqa: E402
                         hosted_options, wsgi_application)
 
 NHL_TIMEZONE = ZoneInfo('America/New_York')
@@ -216,6 +216,9 @@ class SlimHandler(CommonHandler):
                 ready, age = False, None
             self._json(200 if ready else 503, {'status': 'ok' if ready else 'unavailable',
                                                'published_seconds_ago': None if age is None else round(age)})
+            return True
+        if path == '/':
+            self._redirect(HOME_PAGE if self._user() else '/login')
             return True
         if path in PAGE_ROUTES:
             if not self._user():
