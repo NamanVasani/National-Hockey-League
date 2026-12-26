@@ -1380,29 +1380,105 @@ async function dayGames(path, day) {
   if (IceD) return (await localDayGames(path, day)).games;
   return (await api(`${path}?date=${encodeURIComponent(day)}`)).games || [];
 }
-function dashPickRow(game) {
-  const row = node('a', 'dash-pick');
+// Option B (26 Dec): rectangle game cards with team rows, win bar, winner pick and goal pick, plus working filters.
+let dashFilter = 'all';
+const dashAll = (selector) => Array.from((typeof document.querySelectorAll === 'function' && document.querySelectorAll(selector)) || []);
+function dashKind(game) {
+  if (['LIVE', 'CRIT'].includes(game.state)) return 'live';
+  if (game.state === 'OFF') return 'final';
+  return 'upcoming';
+}
+function dashTime(value) {
+  if (!value) return '';
+  const words = IceD ? IceD.time(value) : new Date(value).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  return IceD && IceD.india && !/IST/.test(words) ? `${words} IST` : words;
+}
+function applyDashFilter() {
+  const cards = dashAll('#dash-picks .dash-card');
+  let shown = 0;
+  for (const card of cards) {
+    const show = dashFilter === 'all' || card.getAttribute('data-kind') === dashFilter;
+    card.hidden = !show;
+    if (show) shown++;
+  }
+  for (const button of dashAll('#dash-filters .dash-filter')) {
+    const on = button.getAttribute('data-filter') === dashFilter;
+    button.classList.toggle('is-on', on);
+    button.setAttribute('aria-pressed', String(on));
+  }
+  let empty = dashAll('#dash-picks .dash-filter-empty')[0];
+  if (cards.length && !shown) {
+    if (!empty) { empty = node('p', 'empty-state dash-filter-empty', ''); $('#dash-picks').append(empty); }
+    empty.textContent = {live: 'No live games right now.', upcoming: 'No games still to start today.', final: 'No finished games yet today.'}[dashFilter] || '';
+  } else if (empty) empty.remove();
+}
+function dashCounts(games) {
+  const count = (kind) => games.filter((game) => kind === 'all' || dashKind(game) === kind).length;
+  for (const kind of ['all', 'live', 'upcoming', 'final']) setText(`#dash-count-${kind}`, String(count(kind)));
+}
+async function dashGoalPicks(day) {
+  // Goal picks come from the same saved board as the Goal prediction page (read only).
+  const days = IceD && IceD.nhlDays ? IceD.nhlDays(day) : [day];
+  const picks = new Map();
+  await Promise.all(days.map(async (nhlDay) => {
+    try {
+      const response = await fetch('/api/goals?' + new URLSearchParams({sport: 'nhl', competition: 'nhl', action: 'board', date: nhlDay}));
+      if (!response.ok) return;
+      const payload = await response.json();
+      for (const row of (payload.fixed_pair && payload.fixed_pair.records) || []) {
+        if (row.prediction && Array.isArray(row.prediction.score)) picks.set(String(row.game_id || row.away + row.home), row);
+      }
+    } catch (_error) { /* goal picks are optional on the dashboard */ }
+  }));
+  return picks;
+}
+function dashTeamRow(code, name, probability, score, picked) {
+  const row = node('div', `dash-team${picked ? ' is-pick' : ''}`);
+  row.append(node('b', 'dash-code', code || ''), node('span', 'dash-name', name || code || ''));
+  if (score !== undefined && score !== null && score !== '') row.append(node('strong', 'dash-score', String(score)));
+  row.append(node('strong', 'dash-prob', Number.isFinite(probability) ? shortPercent(probability) : '—'));
+  return row;
+}
+function dashPickRow(game, goals) {
+  const kind = dashKind(game);
+  const row = node('a', `dash-pick dash-card is-${kind}`);
+  row.setAttribute('data-kind', kind);
   row.href = '/predictions?day=' + encodeURIComponent(IceD && game.start_time_utc ? IceD.dayOf(game.start_time_utc) : game.game_date || '');
   const status = liveState(game);
   const head = node('div', 'dash-pick-head');
-  const teams = node('strong', '', `${game.away_name} at ${game.home_name}`);
-  const when = ['LIVE', 'CRIT', 'OFF'].includes(game.state) ? `${status.label} · ${game.away_score}–${game.home_score}${status.detail && game.state !== 'OFF' ? ' · ' + status.detail : ''}`
-    : IceD ? IceD.time(game.start_time_utc) : new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-  head.append(teams, node('span', `dash-when ${status.label.toLowerCase()}`, when));
+  const chip = node('span', `dash-chip ${status.label.toLowerCase()}`, status.label);
+  let when;
+  if (kind === 'live') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
+  else if (kind === 'final') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
+  else when = status.label === 'Upcoming' ? dashTime(game.start_time_utc) : `${dashTime(game.start_time_utc)}${status.detail ? ' · ' + status.detail : ''}`;
+  head.append(chip, node('span', `dash-when ${status.label.toLowerCase()}`, when));
   row.append(head);
-  if (game.forecasts_ready === false) {
-    row.append(node('small', 'dash-note', 'Pick is being prepared'));
-    return row;
-  }
-  if (game.estimate_kind === 'final') {
-    const pregameHome = Number(game.pregame_home_probability);
-    if (Number.isFinite(pregameHome)) row.append(winBar(game, 1 - pregameHome, 'Pregame'));
-    const verdict = game.pregame_result === 'true' ? 'correct' : game.pregame_result === 'false' ? 'missed' : 'not scored';
-    row.append(node('small', game.pregame_result === 'true' ? 'pick-correct' : game.pregame_result === 'false' ? 'pick-missed' : 'dash-note',
-      `Pick · ${game.pregame_winner_name} · ${verdict}`));
-  } else {
-    row.append(winBar(game, game.away_probability, game.estimate_kind === 'live' ? 'Live estimate' : 'Pregame'));
-    row.append(node('small', 'dash-note', `Pick · ${game.pregame_winner_name}`));
+  const ready = game.forecasts_ready !== false;
+  const finalHome = Number(game.pregame_home_probability);
+  const away = kind === 'final' ? (Number.isFinite(finalHome) ? 1 - finalHome : NaN) : Number(game.away_probability);
+  const pickName = game.pregame_winner_name || '';
+  const pickedAway = pickName && pickName === game.away_name;
+  const pickedHome = pickName && pickName === game.home_name;
+  const showScore = kind !== 'upcoming';
+  const teams = node('div', 'dash-teams');
+  teams.append(dashTeamRow(game.away, game.away_name, ready ? away : NaN, showScore ? game.away_score : null, pickedAway),
+    dashTeamRow(game.home, game.home_name, ready ? 1 - away : NaN, showScore ? game.home_score : null, pickedHome));
+  row.append(teams);
+  if (!ready) { row.append(node('small', 'dash-note', 'Pick is being prepared')); return row; }
+  if (Number.isFinite(away)) row.append(winBar(game, away, kind === 'live' ? 'Live estimate' : 'Pregame'));
+  const boxes = node('div', 'dash-boxes');
+  const winner = node('div', 'dash-box');
+  const pickProb = pickedHome ? finalHome : pickedAway ? 1 - finalHome : NaN;
+  winner.append(node('span', '', 'Winner pick'), node('strong', '', pickName ? `${pickedAway ? game.away : pickedHome ? game.home : pickName}${Number.isFinite(pickProb) ? ' · ' + shortPercent(pickProb) : ''}` : '—'));
+  const goal = node('div', 'dash-box');
+  const goalRow = goals && goals.get(String(game.game_id));
+  // prediction.score is [home, away]; show it away first like the teams above.
+  goal.append(node('span', '', 'Goal pick'), node('strong', '', goalRow ? `${game.away} ${goalRow.prediction.score[1]}–${goalRow.prediction.score[0]} ${game.home}` : 'Not saved yet'));
+  boxes.append(winner, goal);
+  row.append(boxes);
+  if (kind === 'final') {
+    const verdict = game.pregame_result === 'true' ? 'Winner pick correct' : game.pregame_result === 'false' ? 'Winner pick missed' : 'Winner pick not scored';
+    row.append(node('small', game.pregame_result === 'true' ? 'pick-correct' : game.pregame_result === 'false' ? 'pick-missed' : 'dash-note', verdict));
   }
   return row;
 }
@@ -1421,10 +1497,14 @@ async function loadDashboard() {
       const first = games.find((game) => ['FUT', 'PRE'].includes(game.state));
       setText('#dash-games-note', first ? `next at ${IceD ? IceD.time(first.start_time_utc) : new Date(first.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : 'all started');
       setMessage(message, '');
-      $('#dash-picks').replaceChildren(...games.map(dashPickRow));
+      dashCounts(games);
+      const goals = await dashGoalPicks(today);
+      $('#dash-picks').replaceChildren(...games.map((game) => dashPickRow(game, goals)));
+      applyDashFilter();
       return;
     }
     // No games today: show the next game day from the schedule (future picks are not shown early).
+    dashCounts([]);
     $('#dash-picks').replaceChildren();
     for (let offset = 1; offset <= 10; offset++) {
       const day = dashDay(offset);
@@ -1433,14 +1513,22 @@ async function loadDashboard() {
       if (!upcoming.length) continue;
       setText('#dash-games-note', `next games ${dayWords(day)}`);
       setMessage(message, `No games today. Next games: ${dayWords(day, {weekday: 'long', day: 'numeric', month: 'short'})}. Picks appear on the day.`);
-      $('#dash-picks').replaceChildren(...upcoming.slice(0, 8).map((game) => {
-        const row = node('a', 'dash-pick dash-fixture');
+      const shownFixtures = upcoming.slice(0, 8);
+      for (const [kind, n] of [['all', shownFixtures.length], ['live', 0], ['upcoming', shownFixtures.length], ['final', 0]]) setText(`#dash-count-${kind}`, String(n));
+      $('#dash-picks').replaceChildren(...shownFixtures.map((game) => {
+        const row = node('a', 'dash-pick dash-card dash-fixture');
+        row.setAttribute('data-kind', 'upcoming');
         row.href = '/schedule';
         const head = node('div', 'dash-pick-head');
-        head.append(node('strong', '', `${game.away_name} at ${game.home_name}`), node('span', 'dash-when', IceD ? IceD.time(game.start_time_utc) : ''));
-        row.append(head);
+        head.append(node('span', 'dash-chip upcoming', dayWords(day)), node('span', 'dash-when', dashTime(game.start_time_utc)));
+        const teams = node('div', 'dash-teams');
+        for (const [code, name] of [[game.away, game.away_name], [game.home, game.home_name]]) {
+          const line = node('div', 'dash-team'); line.append(node('b', 'dash-code', code || ''), node('span', 'dash-name', name || code || '')); teams.append(line);
+        }
+        row.append(head, teams);
         return row;
       }));
+      applyDashFilter();
       return;
     }
     setText('#dash-games-note', 'no games soon');
@@ -1479,6 +1567,10 @@ async function loadDashboard() {
   await Promise.all([picksJob, recordJob]);
 }
 if (page === 'dashboard') {
+  if ($('#dash-date') && IceD) setText('#dash-date', `${IceD.dayLabel ? IceD.dayLabel(IceD.today(), {weekday: 'short', day: 'numeric', month: 'short'}) : IceD.today()} · ${IceD.zoneWords}`);
+  for (const button of dashAll('#dash-filters .dash-filter')) {
+    button.addEventListener('click', () => { dashFilter = button.getAttribute('data-filter'); applyDashFilter(); });
+  }
   loadDashboard();
   setInterval(() => { if (!document.hidden) loadDashboard(); }, 60_000);
 }
