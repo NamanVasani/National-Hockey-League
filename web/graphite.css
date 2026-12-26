@@ -1017,3 +1017,40 @@ html[data-theme] .ie-calibration .cal-line { fill:none; stroke:#2f8fd1; stroke-w
 html[data-theme] .ie-calibration .cal-dot { fill:#69c1ff; stroke:#fff; stroke-width:2.5; }
 html[data-theme] .accuracy-card .chart-plot { height:auto; min-height:0; }
 html[data-theme] .cal-caption { font-size:16px; color:var(--muted); margin:6px 0 0; }
+
+/* Performance charts in theme colours, donut + histogram same size (26 Dec 2026) */
+html[data-theme] body[data-page="performance"] .accuracy-body { display:grid !important; grid-template-columns:1fr 1fr; gap:24px; align-items:stretch; }
+html[data-theme] body[data-page="performance"] .accuracy-main, html[data-theme] body[data-page="performance"] .accuracy-trend { background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:20px; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:380px; width:auto; }
+html[data-theme] body[data-page="performance"] .accuracy-trend { align-items:stretch; }
+html[data-theme] body[data-page="performance"] .accuracy-trend-label { font-size:16px; color:var(--muted); margin:0 0 8px; text-align:center; }
+html[data-theme] body[data-page="performance"] .ie-gauge { width:min(280px,100%); }
+html[data-theme] body[data-page="performance"] .ie-gauge .ie-gauge-text { height:auto; aspect-ratio:1; }
+html[data-theme] .ie-donut .track-arc { stroke:var(--soft); }
+html[data-theme] .ie-donut .value-arc { stroke:var(--accent); }
+html[data-theme] .ie-donut .home-mark { stroke:var(--accent2); }
+html[data-theme] .ie-legend i { background:var(--accent2) !important; }
+html[data-theme] svg.ie-hist { display:block; width:100%; height:auto; max-height:300px; }
+html[data-theme] .ie-hist .hist-grid { stroke:var(--line); stroke-width:1; }
+html[data-theme] .ie-hist .hist-axis { fill:var(--muted); font-size:16px; }
+html[data-theme] .ie-hist .hist-count { fill:var(--muted); font-size:14px; }
+html[data-theme] .ie-hist .hist-value { fill:var(--text); font-size:16px; font-weight:700; }
+html[data-theme] .ie-hist .hist-bar { fill:var(--accent); }
+html[data-theme] .ie-hist .hist-said { stroke:var(--accent2); stroke-width:3; stroke-dasharray:6 4; }
+html[data-theme] .chart-legend .lg-bar i { width:14px; height:14px; border-radius:3px; background:var(--accent); border:0; }
+html[data-theme] .chart-legend .lg-expected i { border-top:2px dashed var(--accent2) !important; }
+html[data-theme] .chart-legend .lg-home i { border-top:2px dashed var(--muted) !important; }
+html[data-theme] .chart-legend .lg-week i { border-top:3px solid var(--accent) !important; }
+html[data-theme] .chart-legend .lg-band i { background:var(--accent) !important; opacity:.25; }
+/* on-track area chart in theme colours */
+html[data-theme] .track-area .track-grid { stroke:var(--line); stroke-opacity:1; }
+html[data-theme] .track-area .track-axis { fill:var(--muted); fill-opacity:1; }
+html[data-theme] .track-area .track-band { fill:var(--accent); fill-opacity:.10; }
+html[data-theme] .track-area .track-fill { fill:var(--accent); fill-opacity:.18; }
+html[data-theme] .track-area .track-line { stroke:var(--accent); }
+html[data-theme] .track-area .track-dot { fill:var(--surface); stroke:var(--accent); }
+html[data-theme] .track-area .track-expected { stroke:var(--accent2); }
+html[data-theme] .track-area .track-home { stroke:var(--muted); }
+@media (max-width: 760px) { html[data-theme] body[data-page="performance"] .accuracy-body { grid-template-columns:1fr; } }
+
+html[data-theme] .ie-hist rect.hist-bar, html[data-theme] .ie-hist rect.hist-bar:nth-child(n) { fill:var(--accent) !important; }
+html[data-theme] svg.ie-hist { max-height:none; }
