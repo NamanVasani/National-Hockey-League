@@ -13,7 +13,7 @@
   <script src="/team-colors.js?v=1" defer></script>
   <script src="/app.js?v=multisport-3" defer></script>
   <script src="/motion.js?v=multisport-1" defer></script>
-  <link rel="stylesheet" href="/graphite.css?v=11">
+  <link rel="stylesheet" href="/graphite.css?v=12">
   <script src="/theme.js?v=3"></script>
 </head>
 <body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
@@ -33,6 +33,8 @@
       <a href="/goal-performance" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Goal performance</span></a>
       <a href="/archive" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/></svg><span>Season archive</span></a>
       <a href="/teams" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg><span>Team records</span></a>
+      <p class="nav-group">Learn</p>
+      <a href="/guide" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/></svg><span>Hockey guide</span></a>
     </nav>
     <div class="sidebar-bottom"><span class="pulse-dot" aria-hidden="true"></span><span>Updates automatically</span></div>
   </aside>
@@ -92,6 +94,7 @@
         <div class="dash-head"><h2 id="dash-recent-title">Recent days</h2><a class="module-inline-link" href="/performance">Performance ↗</a></div>
         <div id="dash-recent" class="dash-recent"><p class="empty-state">Loading results…</p></div>
       </article>
+      <a class="dash-guide-card" href="/guide"><span class="dash-guide-title">New to hockey?</span><span class="dash-guide-text">Read the 2-minute guide to the NHL, its rules and how to read IceEdge picks.</span><span class="dash-guide-go" aria-hidden="true">→</span></a>
     </section>
     <!-- /page -->
     <!-- page:live -->
@@ -265,6 +268,74 @@
         </div>
       </div>
       <details class="goal-history-details"><summary>Historical model check</summary><div id="goal-historical" class="model-content"></div></details>
+    </section>
+    <!-- /page -->
+    <!-- page:guide -->
+    <section class="panel guide-panel" aria-label="Hockey guide">
+      <nav class="guide-toc" aria-label="On this page">
+        <a href="#guide-nhl">What is the NHL</a><a href="#guide-season">The season</a><a href="#guide-game">How a game works</a><a href="#guide-rules">Key rules</a><a href="#guide-points">Standings points</a><a href="#guide-iceedge">Reading IceEdge</a>
+      </nav>
+      <article class="guide-section" id="guide-nhl">
+        <h2>What is the NHL?</h2>
+        <p>The National Hockey League (NHL) is the top professional ice hockey league in North America. It was founded in 1917 in Montreal, Canada.</p>
+        <div class="guide-facts">
+          <div><strong>1917</strong><span>Founded in Montreal</span></div>
+          <div><strong>32</strong><span>Teams in the USA and Canada</span></div>
+          <div><strong>Stanley Cup</strong><span>The trophy every team plays for</span></div>
+        </div>
+      </article>
+      <article class="guide-section" id="guide-season">
+        <h2>The season</h2>
+        <ul>
+          <li><strong>Regular season:</strong> roughly October to April. Every team plays 82 games.</li>
+          <li><strong>Playoffs:</strong> the best 16 teams play four rounds. Each round is best-of-seven, so the first team to win four games goes through.</li>
+          <li><strong>Champion:</strong> the team that wins the final round lifts the Stanley Cup.</li>
+        </ul>
+        <p class="guide-note">IceEdge shows every time in India time. Most NHL games start early in the morning in India, roughly between 4:30 and 8:30 AM IST.</p>
+      </article>
+      <article class="guide-section" id="guide-game">
+        <h2>How a game works</h2>
+        <ul>
+          <li>Each team has 6 players on the ice: 5 skaters and 1 goalie.</li>
+          <li>A game has three periods of 20 minutes each.</li>
+          <li>The clock stops often, so a full game takes about 2.5 hours.</li>
+        </ul>
+        <div class="guide-cards">
+          <div class="guide-card"><h3>Tied in the regular season</h3><p>5 minutes of 3-on-3 overtime. The first goal wins. If nobody scores, a shootout decides the game.</p></div>
+          <div class="guide-card"><h3>Tied in the playoffs</h3><p>Full 20-minute overtime periods, 5-on-5, until someone scores. There is no shootout.</p></div>
+        </div>
+      </article>
+      <article class="guide-section" id="guide-rules">
+        <h2>Key rules, simply</h2>
+        <div class="guide-cards">
+          <div class="guide-card"><h3>Penalties</h3><p>A minor penalty sends a player to the penalty box for 2 minutes. A major penalty is 5 minutes. While a player sits out, the other team has one more skater: this is called a power play.</p></div>
+          <div class="guide-card"><h3>Offside</h3><p>Attacking players cannot enter the attacking zone before the puck does.</p></div>
+          <div class="guide-card"><h3>Icing</h3><p>If a team shoots the puck from its own half past the far goal line and nobody touches it, play stops.</p></div>
+        </div>
+      </article>
+      <article class="guide-section" id="guide-points">
+        <h2>Standings points</h2>
+        <table class="guide-table">
+          <thead><tr><th scope="col">Result</th><th scope="col">Points</th></tr></thead>
+          <tbody>
+            <tr><td>Win (any way)</td><td>2</td></tr>
+            <tr><td>Loss in overtime or shootout (shown as OTL)</td><td>1</td></tr>
+            <tr><td>Loss in regular time</td><td>0</td></tr>
+          </tbody>
+        </table>
+      </article>
+      <article class="guide-section" id="guide-iceedge">
+        <h2>How to read IceEdge</h2>
+        <dl class="guide-terms">
+          <div><dt>Win chance</dt><dd>How likely a team is to win. 60% means it wins about 6 out of 10 games like this one. It is never a sure thing.</dd></div>
+          <div><dt>Winner pick</dt><dd>The team the model expects to win.</dd></div>
+          <div><dt>Goal pick</dt><dd>The predicted final score, for example “BOS 3–2 NYI”. It is saved before the game starts and never changed afterwards.</dd></div>
+          <div><dt>Winner pick correct / missed</dt><dd>After the game, shows whether the winner pick was right.</dd></div>
+          <div><dt>Team form (W / L / OT)</dt><dd>A team’s recent results: W = win, L = loss, OT = loss in overtime or a shootout.</dd></div>
+          <div><dt>Performance charts</dt><dd>The donut shows the share of picks that were right. The bars show results by day, week or month. The “Always pick home” line compares the model with simply picking the home team every time. “Is the model on track?” shows the range of accuracy we expect.</dd></div>
+        </dl>
+        <p class="guide-note">Win chances are estimates, not betting advice.</p>
+      </article>
     </section>
     <!-- /page -->
     <!-- page:account -->
