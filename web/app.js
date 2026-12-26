@@ -1441,7 +1441,7 @@ function dashPickRow(game, goals) {
   const chip = node('span', `dash-chip ${status.label.toLowerCase()}`, status.label);
   let when;
   if (kind === 'live') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
-  else if (kind === 'final') when = `Final ${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
+  else if (kind === 'final') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
   else when = status.label === 'Upcoming' ? dashTime(game.start_time_utc) : `${dashTime(game.start_time_utc)}${status.detail ? ' · ' + status.detail : ''}`;
   head.append(chip, node('span', `dash-when ${status.label.toLowerCase()}`, when));
   row.append(head);
@@ -1505,7 +1505,9 @@ async function loadDashboard() {
       if (!upcoming.length) continue;
       setText('#dash-games-note', `next games ${dayWords(day)}`);
       setMessage(message, `No games today. Next games: ${dayWords(day, {weekday: 'long', day: 'numeric', month: 'short'})}. Picks appear on the day.`);
-      $('#dash-picks').replaceChildren(...upcoming.slice(0, 8).map((game) => {
+      const shownFixtures = upcoming.slice(0, 8);
+      for (const [kind, n] of [['all', shownFixtures.length], ['live', 0], ['upcoming', shownFixtures.length], ['final', 0]]) setText(`#dash-count-${kind}`, String(n));
+      $('#dash-picks').replaceChildren(...shownFixtures.map((game) => {
         const row = node('a', 'dash-pick dash-card dash-fixture');
         row.setAttribute('data-kind', 'upcoming');
         row.href = '/schedule';
@@ -1518,6 +1520,7 @@ async function loadDashboard() {
         row.append(head, teams);
         return row;
       }));
+      applyDashFilter();
       return;
     }
     setText('#dash-games-note', 'no games soon');
