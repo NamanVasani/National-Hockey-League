@@ -1350,3 +1350,12 @@ html[data-theme] .nhl-intro-rules h3 { margin:0 0 6px; font-size:18px; }
 html[data-theme] .nhl-intro-rules p { margin:0; font-size:16px; line-height:1.5; color:var(--muted); }
 @media (max-width:900px) { html[data-theme] .nhl-intro-rules { grid-template-columns:1fr; } }
 html[data-theme] .live-status:has(#live-updated:empty) { display:none; }
+
+/* A day without games: what is happening today and when the next games are (26 Dec 2026). */
+html[data-theme] .no-games { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; margin:4px 0 8px; padding:16px 20px; border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:12px; background:var(--soft); }
+html[data-theme] .no-games-words { display:grid; gap:4px; }
+html[data-theme] .no-games-words strong { font-size:20px; color:var(--text); }
+html[data-theme] .no-games-words span { font-size:17px; color:var(--muted); }
+html[data-theme] .no-games-words b { color:var(--text); font-weight:700; }
+html[data-theme] .no-games-link,html[data-theme] .no-games-link:any-link { font-size:16px; font-weight:600; color:var(--accent); text-decoration:none; }
+html[data-theme] .no-games-link:hover { text-decoration:underline; }

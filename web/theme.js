@@ -109,6 +109,24 @@
     })().catch(function () { delete nextGames[day]; return null; });
     return nextGames[day];
   };
+  // A day without games says so in plain words and names the next game day (Naman, 26 Dec 2026).
+  // opts.link(next) gives the address of that day, or nothing when the page already shows those games.
+  window.IceNoGames = async function (box, day, opts) {
+    opts = opts || {};
+    var full = {weekday: 'long', day: 'numeric', month: 'long'}, today = IceDates.today();
+    var next = await window.IceNextGames(day);
+    if (opts.isCurrent && !opts.isCurrent()) return;
+    var card = el('div', 'no-games'), words = el('div', 'no-games-words');
+    words.append(el('strong', '', day === today ? 'No games today' : 'No games on ' + IceDates.dayLabel(day, full)));
+    if (next) {
+      var line = el('span', '', next < today ? 'The next games were on ' : 'The next games are on ');
+      line.append(el('b', '', IceDates.dayLabel(next, full))); words.append(line);
+    }
+    card.append(words);
+    var href = next && opts.link ? opts.link(next) : '';
+    if (href) { var a = el('a', 'no-games-link', 'See these games →'); a.href = href; card.append(a); }
+    box.replaceChildren(card);
+  };
   // Search messages appear right under the search box, where the person is looking.
   window.IceSearchNote = function (words) {
     var form = $('#club-search'); if (!form) return;

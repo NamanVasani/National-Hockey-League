@@ -52,13 +52,11 @@ function findTeam(teams, text) {
     teams.find((team) => plainName(team.name).includes(query)) || null;
 }
 // "No games on this day" also offers the way to the next game day (theme.js finds it from the schedule).
-async function showNextGames(message, day, isCurrent) {
-  if (!IceD || typeof window.IceNextGames !== 'function') return;
-  const next = await window.IceNextGames(day);
-  if (!next || !isCurrent()) return;
-  const link = node('a', 'module-inline-link next-games-link', `Next games: ${dayWords(next)} →`);
-  link.href = (page !== 'schedule' && next <= liveMaxDay() ? (page === 'live' ? '/live' : '/predictions') : '/schedule') + '?day=' + encodeURIComponent(next);
-  message.append(' ', link);
+async function showNextGames(message, day, isCurrent, linked = true) {
+  if (!IceD || typeof window.IceNoGames !== 'function') return;
+  const home = {live: '/live', schedule: '/schedule'}[page] || '/predictions';
+  await window.IceNoGames(message, day, {isCurrent, link: (next) => linked
+    && (next <= liveMaxDay() ? home : '/schedule') + '?day=' + encodeURIComponent(next)});
 }
 
 // Win-chance bars in club colours (team-colors.js): away colour on the left, home colour on the right, widths =
@@ -818,7 +816,7 @@ async function loadLive(gameDate, silent = false) {
     renderPredictionLedger(payload.games);
     if ($('#prediction-ledger-empty')) {
       const ledgerEmpty = $('#prediction-ledger-empty'), ledger = $('.prediction-ledger');
-      if (ledgerEmpty) ledgerEmpty.hidden = payload.games.length > 0;
+      if (ledgerEmpty) ledgerEmpty.hidden = payload.games.length > 0 || typeof window.IceNoGames === 'function';  // the message above already says it
       if (ledger) ledger.hidden = payload.games.length === 0;
     }
     await loadPredictionScore(gameDate, request, payload.prediction_scores);
@@ -828,7 +826,7 @@ async function loadLive(gameDate, silent = false) {
     const retrying = payload.coverage?.retrying_game_ids || [];
     setMessage(message, !payload.games.length ? `No games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`
       : retrying.length && page === 'predictions' ? 'Some picks are still being prepared and will appear shortly.' : '');
-    if (!payload.games.length && !next && page !== 'performance' && gameDate >= viewDay) showNextGames(message, gameDate, () => request === liveRequest);
+    if (!payload.games.length) showNextGames(message, gameDate, () => request === liveRequest, !next);
     setText('#live-updated', updatedText(payload));
   } catch (error) {
     if (request !== liveRequest) return;
@@ -854,7 +852,7 @@ async function loadSchedule(gameDate, silent = false) {
     scheduleReady = true;
     if (!payload.games.length) {
       setMessage(message, `No games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}. Choose another day.`);
-      if (gameDate >= viewDay) showNextGames(message, gameDate, () => request === scheduleRequest);
+      showNextGames(message, gameDate, () => request === scheduleRequest);
       return;
     }
     setMessage(message, `${payload.games.length} match${payload.games.length === 1 ? '' : 'es'} · ${localMode ? 'times in ' + IceD.zoneWords : 'times shown locally'}`);
