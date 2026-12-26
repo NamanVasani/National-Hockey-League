@@ -695,45 +695,13 @@ function renderPredictionLedger(games) {
 }
 
 async function loadPredictionScore(gameDate, request, scores) {
-  if (!$('#daily-score')) return;
+  if (!$('#accuracy-chart')) return;
   const payload = scores || await api('/api/predictions');
   if (request !== liveRequest) return;
   const days = localScoreDays(payload);
-  const today = days.find((day) => day.date === gameDate) || {
-    date: gameDate, success_points: 0, failure_points: 0, pending: 0, accuracy: null,
-  };
-  $('#success-points').textContent = String(today.success_points);
-  $('#failure-points').textContent = String(today.failure_points);
-  $('#pending-points').textContent = String(today.pending);
-  $('#daily-accuracy').textContent = today.accuracy === null ? '—' : percent(today.accuracy);
   renderAccuracyChart(days, payload.reliability?.overall?.home_baseline);
-  renderPerformanceStrip(days, payload.reliability?.overall);
-  // Confident picks card removed from Performance (owner request, 21 Dec 2026).
+  // Day score box and the 4-number strip removed from Performance (owner request, 26 Dec 2026).
   renderReliability(payload.reliability);
-  $('#daily-score-date').textContent = IceD ? IceD.dayLabel(today.date, {weekday: 'long', year: 'numeric', month: 'short', day: 'numeric'})
-    + (localMode ? ` · ${IceD.zoneWords}` : '') : new Date(`${today.date}T12:00:00Z`).toLocaleDateString([], {
-    weekday: 'long', year: 'numeric', month: 'short', day: 'numeric',
-  });
-  $('#score-history').replaceChildren(...days.slice(0, 14).map((day) => {
-    const item = node('button', 'score-day');
-    item.type = 'button';
-    item.classList.toggle('selected', day.date === gameDate);
-    item.setAttribute('aria-pressed', String(day.date === gameDate));
-    item.addEventListener('click', () => {
-      liveDate = day.date;
-      liveDayPinned = true;
-      if ($('#live-date')) $('#live-date').value = liveDate;
-      loadLive(liveDate);
-    });
-    item.append(
-      node('span', '', IceD ? IceD.dayLabel(day.date) : new Date(`${day.date}T12:00:00Z`).toLocaleDateString([], {month: 'short', day: 'numeric'})),
-      node('strong', '', day.accuracy === null ? '—' : shortPercent(day.accuracy)),
-      node('small', '', day.accuracy === null
-        ? day.not_scored ? `${day.not_scored} not scored` : `${day.pending} pending`
-        : `${day.success_points} of ${day.success_points + day.failure_points} right`),
-    );
-    return item;
-  }));
 }
 
 // One local (viewer) day = the games from its one or two NHL dates that start on that local day.
@@ -784,8 +752,6 @@ async function loadLive(gameDate, silent = false) {
     setLoading(message, 'Opening the official NHL live feed…');
     ($('#live-games') || $('#prediction-games'))?.replaceChildren();
     $('#prediction-ledger-body')?.replaceChildren();
-    for (const id of ['success-points', 'failure-points', 'pending-points', 'daily-accuracy']) setText('#' + id, '—');
-    setText('#daily-score-date', localMode ? `${dayWords(gameDate)} · ${IceD.zoneWords}` : `NHL game day ${gameDate}`);
     setText('#live-updated', 'Connecting…');
   }
   try {
@@ -1315,26 +1281,6 @@ function renderReliability(reliability) {
   card.firstChild.append(node('h3', '', 'Is the model on track?'));
 }
 
-function renderPerformanceStrip(days, overall) {
-  const strip = $('#perf-strip');
-  if (!strip) return;
-  const scored = days.filter((day) => day.accuracy !== null && day.success_points + day.failure_points > 0);
-  const successes = scored.reduce((sum, day) => sum + day.success_points, 0);
-  const total = scored.reduce((sum, day) => sum + day.success_points + day.failure_points, 0);
-  const cell = (label, value, note) => {
-    const item = node('div');
-    item.append(node('span', '', label), node('strong', '', value), node('small', '', note));
-    return item;
-  };
-  const cells = [cell('Finished picks', String(total), 'this season'),
-    cell('Correct picks', String(successes), total ? `out of ${total}` : 'saved before each game')];
-  if (overall) {
-    cells.push(cell('Expected accuracy', percent(overall.expected), 'if the odds are right'),
-      cell('Always home team', percent(overall.home_baseline), 'simple comparison'));
-  }
-  strip.replaceChildren(...cells);
-  strip.hidden = false;
-}
 
 function renderAccuracyChart(days, homeBaseline) {
   const scored = days.filter((day) => day.accuracy !== null &&

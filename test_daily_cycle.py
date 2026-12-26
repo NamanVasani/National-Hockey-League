@@ -526,7 +526,7 @@ def check_dashboard_markup():
     all_ids = set()
     page_controls = {'/': 'dash-picks', '/live': 'live-games', '/predictions': 'prediction-games',
                      '/my-team': 'prediction-form',
-                     '/schedule': 'schedule-form', '/performance': 'daily-score',
+                     '/schedule': 'schedule-form', '/performance': 'prediction-ledger-body',
                      '/archive': 'archive-seasons', '/teams': 'history-form', '/account': 'account-email'}
     for route, expected in page_controls.items():
         page = Page()
