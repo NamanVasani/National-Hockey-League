@@ -146,7 +146,7 @@ class Repin(TestCase):
             self.assertEqual(config['release'], 'x' * 32)  # same ledger, model and window
             self.assertEqual(nhl_fixed_pair_repin.repin(path), 'current')
             path = self.write(root, {'nhl_fixed_pair.py': 'something-else'})
-            self.assertEqual(nhl_fixed_pair_repin.repin(path), 'unknown_pins')
+            self.assertEqual(nhl_fixed_pair_repin.repin(path, env={}), 'unknown_pins')
             path.write_text('{"tampered": true}')
             self.assertEqual(nhl_fixed_pair_repin.repin(path), 'checksum_mismatch')
 
