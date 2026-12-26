@@ -698,7 +698,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   if (request !== liveRequest) return;
   const days = localScoreDays(payload);
   renderAccuracyChart(days, payload.reliability?.overall?.home_baseline);
-  renderCalibration(payload.reliability);
+  renderAccuracyBars(days, payload.reliability?.overall?.home_baseline);
   // Day score box and the 4-number strip removed from Performance (owner request, 26 Dec 2026).
   renderReliability(payload.reliability);
 }
@@ -1269,37 +1269,68 @@ function renderReliability(reliability) {
 }
 
 
-function renderCalibration(reliability) {
-  // Histogram (owner request 26 Dec 2026): one bar per confidence level = how often those picks came true.
+let accuracyBarsMode = 'week';
+let accuracyBarsData = null;
+function renderAccuracyBars(days, homeBaseline) {
+  // Owner request 26 Dec 2026: accuracy over time, Day / Week / Month buttons above, no % signs on bars.
   const host = $('#accuracy-chart');
   if (!host) return;
+  if (days) accuracyBarsData = {days, homeBaseline};
+  if (!accuracyBarsData) return;
   const label = host.parentElement && host.parentElement.querySelector('.accuracy-trend-label');
-  if (label) label.textContent = 'How often picks came true, by how sure the model was';
-  const bins = (reliability && reliability.bins || []).filter((bin) => bin.scored > 0);
-  if (!bins.length) { host.replaceChildren(node('p', 'empty-state', 'The chart appears after picks are settled.')); return; }
-  const W = Math.max(300, Math.round((host.clientWidth || 480))), H = 300, L = 52, R = 8, T = 30, B = 58;
+  if (label) label.textContent = 'Picks right over time';
+  const scored = accuracyBarsData.days.filter((d) => d.success_points + d.failure_points > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const groups = new Map();
+  const keyOf = (date) => {
+    if (accuracyBarsMode === 'day') return date;
+    if (accuracyBarsMode === 'month') return date.slice(0, 7);
+    const d = new Date(`${date}T12:00:00Z`); const back = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - back);
+    return d.toISOString().slice(0, 10);
+  };
+  for (const d of scored) {
+    const k = keyOf(d.date); const g = groups.get(k) || {key: k, right: 0, total: 0};
+    g.right += d.success_points; g.total += d.success_points + d.failure_points; groups.set(k, g);
+  }
+  const limit = {day: 14, week: 8, month: 12}[accuracyBarsMode];
+  const bars = [...groups.values()].slice(-limit);
+  const dayName = (iso, opts) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IN', {timeZone: 'UTC', ...opts});
+  const name = (g) => accuracyBarsMode === 'month' ? dayName(`${g.key}-01`, {month: 'short'})
+    : dayName(g.key, {day: 'numeric', month: 'short'});
+  const long = (g) => accuracyBarsMode === 'month' ? dayName(`${g.key}-01`, {month: 'long', year: 'numeric'})
+    : accuracyBarsMode === 'week' ? `Week of ${dayName(g.key, {day: 'numeric', month: 'short'})}` : dayName(g.key, {weekday: 'short', day: 'numeric', month: 'short'});
+  const tabs = node('div', 'acc-tabs');
+  tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show accuracy by');
+  for (const [mode, text] of [['day', 'Day'], ['week', 'Week'], ['month', 'Month']]) {
+    const btn = node('button', 'acc-tab' + (mode === accuracyBarsMode ? ' is-on' : ''), text);
+    btn.type = 'button'; btn.setAttribute('aria-pressed', String(mode === accuracyBarsMode));
+    btn.addEventListener('click', () => { accuracyBarsMode = mode; renderAccuracyBars(); });
+    tabs.append(btn);
+  }
+  if (!bars.length) { host.replaceChildren(tabs, node('p', 'empty-state', 'Bars appear after picks are settled.')); return; }
+  const W = Math.max(300, Math.round(host.clientWidth || 480)), H = 280, L = 40, R = 8, T = 30, B = 34;
   const y = (p) => T + (1 - Math.min(Math.max(p, 0), 1)) * (H - T - B);
   const svg = svgNode('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'ie-hist',
-    'aria-label': bins.map((b) => `${binName(b)}: came true ${percent(b.accuracy)} of ${b.scored} picks`).join('; ')});
+    'aria-label': bars.map((g) => `${long(g)}: ${g.right} of ${g.total} right`).join('; ')});
   const add = (tag, attrs, text, title) => { const el = svgNode(tag, attrs); if (text != null) el.textContent = text; if (title) { const t = svgNode('title'); t.textContent = title; el.append(t); } svg.append(el); return el; };
   for (const p of [0, 0.25, 0.5, 0.75, 1]) {
     add('line', {x1: L, x2: W - R, y1: y(p), y2: y(p), class: 'hist-grid'});
-    add('text', {x: L - 8, y: y(p) + 5, 'text-anchor': 'end', class: 'hist-axis'}, `${Math.round(p * 100)}%`);
+    add('text', {x: L - 8, y: y(p) + 5, 'text-anchor': 'end', class: 'hist-axis'}, String(Math.round(p * 100)));
   }
-  const slot = (W - L - R) / bins.length, bw = Math.min(64, slot * 0.62);
-  bins.forEach((b, i) => {
-    const cx = L + slot * (i + 0.5);
-    add('rect', {x: cx - bw / 2, y: y(b.accuracy), width: bw, height: y(0) - y(b.accuracy), rx: 6, class: 'hist-bar'}, null,
-      `${binName(b)}: came true ${percent(b.accuracy)} (${b.success_points} of ${b.scored}); model said about ${percent(b.expected)}`);
-    add('line', {x1: cx - bw / 2 - 6, x2: cx + bw / 2 + 6, y1: y(b.expected), y2: y(b.expected), class: 'hist-said'});
-    add('text', {x: cx, y: y(b.accuracy) - 8, 'text-anchor': 'middle', class: 'hist-value'}, shortPercent(b.accuracy));
-    const narrow = slot < 100;
-    add('text', {x: cx, y: H - 32, 'text-anchor': 'middle', class: 'hist-axis'}, narrow ? binName(b).replace(/%/g, '') : binName(b));
-    add('text', {x: cx, y: H - 10, 'text-anchor': 'middle', class: 'hist-count'}, narrow ? String(b.scored) : `${b.scored} picks`);
+  const home = accuracyBarsData.homeBaseline;
+  if (typeof home === 'number') add('line', {x1: L, x2: W - R, y1: y(home), y2: y(home), class: 'hist-said'}, null, `Always pick home: ${Math.round(home * 100)} out of 100`);
+  const slot = (W - L - R) / bars.length, bw = Math.min(48, slot * 0.64);
+  const labelEvery = Math.max(1, Math.ceil(64 / slot));
+  bars.forEach((g, i) => {
+    const cx = L + slot * (i + 0.5), rate = g.right / g.total;
+    add('rect', {x: cx - bw / 2, y: y(rate), width: bw, height: Math.max(2, y(0) - y(rate)), rx: 5, class: 'hist-bar'}, null, `${long(g)}: ${g.right} of ${g.total} right`);
+    if (slot >= 30) add('text', {x: cx, y: y(rate) - 8, 'text-anchor': 'middle', class: 'hist-value'}, String(Math.round(rate * 100)));
+    const lastI = bars.length - 1;
+    if (i === lastI || (i % labelEvery === 0 && lastI - i >= labelEvery)) add('text', {x: cx, y: H - 8, 'text-anchor': 'middle', class: 'hist-count'}, name(g));
   });
   const legend = node('p', 'chart-legend');
-  for (const [cls, text] of [['lg-bar', 'Came true'], ['lg-expected', 'Model said']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
-  host.replaceChildren(svg, legend);
+  for (const [cls, text] of [['lg-bar', 'Picks right (out of 100)'], ['lg-expected', 'Always pick home']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
+  host.replaceChildren(tabs, svg, legend);
 }
 function binName(bin) {
   return `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'}`;
