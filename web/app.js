@@ -1223,7 +1223,8 @@ function renderReliability(reliability) {
   }
   const overall = reliability.overall;
   const weeks = reliability.windows || [];
-  const W = 800, H = 300, L = 56, R = 16, T = 16, B = 40;
+  // Draw at the card's real width so labels stay 16px on phones too.
+  const W = Math.max(320, Math.round((card.clientWidth || 840) - 48)), H = W < 560 ? 260 : 300, L = 52, R = 16, T = 16, B = 40;
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1249,8 +1250,9 @@ function renderReliability(reliability) {
   weeks.forEach((w, i) => {
     svgPart(svg, 'circle', {cx: x(i), cy: y(w.accuracy), r: 5, class: 'track-dot'},
       `Week of ${w.start}: ${percent(w.accuracy)} (${w.success_points}/${w.scored}), likely range ${percent(w.low)}–${percent(w.high)}`);
-    const step = Math.max(1, Math.ceil(weeks.length / 8));
-    if (i % step === 0 || i === weeks.length - 1) {
+    const step = Math.max(1, Math.ceil(weeks.length / Math.max(2, Math.floor(W / 140))));
+    const last = weeks.length - 1;
+    if (i === last || (i % step === 0 && x(last) - x(i) >= 120)) {
       const t = svgPart(svg, 'text', {x: x(i), y: H - 12, 'text-anchor': 'middle', class: 'track-axis'});
       if (i === weeks.length - 1 && weeks.length > 1) t.setAttribute('text-anchor', 'end');
       t.textContent = IceD ? IceD.dayLabel(w.start, {day: 'numeric', month: 'short'}) : w.start;
@@ -1268,33 +1270,39 @@ function renderReliability(reliability) {
 
 
 function renderCalibration(reliability) {
+  // Histogram (owner request 26 Dec 2026): one bar per confidence level = how often those picks came true.
   const host = $('#accuracy-chart');
   if (!host) return;
   const label = host.parentElement && host.parentElement.querySelector('.accuracy-trend-label');
-  if (label) label.textContent = 'Calibration · how often each confidence level came true';
+  if (label) label.textContent = 'How often picks came true, by how sure the model was';
   const bins = (reliability && reliability.bins || []).filter((bin) => bin.scored > 0);
-  if (!bins.length) { host.replaceChildren(node('p', 'empty-state', 'The curve appears after picks are settled.')); return; }
-  const W = 520, H = 300, L = 56, R = 16, T = 16, B = 44, lo = 0.5, hi = 1;
-  const x = (p) => L + (Math.min(Math.max(p, lo), hi) - lo) / (hi - lo) * (W - L - R);
-  const y = (p) => T + (1 - (Math.min(Math.max(p, lo - 0.2), hi) - (lo - 0.2)) / (hi - lo + 0.2)) * (H - T - B);
-  const svg = svgNode('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'ie-calibration',
-    'aria-label': 'Calibration: ' + bins.map((b) => `said about ${percent(b.expected)}, came true ${percent(b.accuracy)} (${b.scored} picks)`).join('; ')});
-  const add = (tag, attrs, title, text) => { const el = svgNode(tag, attrs); if (text) el.textContent = text; if (title) { const t = svgNode('title'); t.textContent = title; el.append(t); } svg.append(el); return el; };
-  for (const p of [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]) {
-    add('line', {x1: L, x2: W - R, y1: y(p), y2: y(p), class: 'cal-grid'});
-    add('text', {x: L - 10, y: y(p) + 5, 'text-anchor': 'end', class: 'cal-axis'}, null, `${Math.round(p * 100)}%`);
+  if (!bins.length) { host.replaceChildren(node('p', 'empty-state', 'The chart appears after picks are settled.')); return; }
+  const W = Math.max(300, Math.round((host.clientWidth || 480))), H = 300, L = 52, R = 8, T = 30, B = 58;
+  const y = (p) => T + (1 - Math.min(Math.max(p, 0), 1)) * (H - T - B);
+  const svg = svgNode('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'ie-hist',
+    'aria-label': bins.map((b) => `${binName(b)}: came true ${percent(b.accuracy)} of ${b.scored} picks`).join('; ')});
+  const add = (tag, attrs, text, title) => { const el = svgNode(tag, attrs); if (text != null) el.textContent = text; if (title) { const t = svgNode('title'); t.textContent = title; el.append(t); } svg.append(el); return el; };
+  for (const p of [0, 0.25, 0.5, 0.75, 1]) {
+    add('line', {x1: L, x2: W - R, y1: y(p), y2: y(p), class: 'hist-grid'});
+    add('text', {x: L - 8, y: y(p) + 5, 'text-anchor': 'end', class: 'hist-axis'}, `${Math.round(p * 100)}%`);
   }
-  for (const p of [0.5, 0.6, 0.7, 0.8, 0.9, 1]) add('text', {x: x(p), y: H - 16, 'text-anchor': p === 1 ? 'end' : 'middle', class: 'cal-axis'}, null, `${Math.round(p * 100)}%`);
-  add('line', {x1: x(lo), y1: y(lo), x2: x(hi), y2: y(hi), class: 'cal-perfect'}, 'Perfect: came true exactly as often as said');
-  const pts = bins.map((b) => [x(b.expected), y(b.accuracy)]);
-  bins.forEach((b, i) => { if (b.low != null) add('line', {x1: pts[i][0], x2: pts[i][0], y1: y(b.low), y2: y(b.high), class: 'cal-range'}); });
-  if (pts.length > 1) add('polyline', {points: pts.map((p) => p.join(',')).join(' '), class: 'cal-line'});
-  bins.forEach((b, i) => add('circle', {cx: pts[i][0], cy: pts[i][1], r: 6 + Math.min(6, Math.sqrt(b.scored) / 3), class: 'cal-dot'},
-    `Said about ${percent(b.expected)} → came true ${percent(b.accuracy)} (${b.scored} picks)`));
-  const legend = node('p', 'chart-legend cal-legend');
-  for (const [cls, text] of [['lg-week', 'Model picks'], ['lg-home', 'Perfect line']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
-  const caption = node('p', 'cal-caption', 'Across: how sure the model was. Up: how often it was right. Dots near the dashed line = honest probabilities.');
-  host.replaceChildren(svg, legend, caption);
+  const slot = (W - L - R) / bins.length, bw = Math.min(64, slot * 0.62);
+  bins.forEach((b, i) => {
+    const cx = L + slot * (i + 0.5);
+    add('rect', {x: cx - bw / 2, y: y(b.accuracy), width: bw, height: y(0) - y(b.accuracy), rx: 6, class: 'hist-bar'}, null,
+      `${binName(b)}: came true ${percent(b.accuracy)} (${b.success_points} of ${b.scored}); model said about ${percent(b.expected)}`);
+    add('line', {x1: cx - bw / 2 - 6, x2: cx + bw / 2 + 6, y1: y(b.expected), y2: y(b.expected), class: 'hist-said'});
+    add('text', {x: cx, y: y(b.accuracy) - 8, 'text-anchor': 'middle', class: 'hist-value'}, shortPercent(b.accuracy));
+    const narrow = slot < 100;
+    add('text', {x: cx, y: H - 32, 'text-anchor': 'middle', class: 'hist-axis'}, narrow ? binName(b).replace(/%/g, '') : binName(b));
+    add('text', {x: cx, y: H - 10, 'text-anchor': 'middle', class: 'hist-count'}, narrow ? String(b.scored) : `${b.scored} picks`);
+  });
+  const legend = node('p', 'chart-legend');
+  for (const [cls, text] of [['lg-bar', 'Came true'], ['lg-expected', 'Model said']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
+  host.replaceChildren(svg, legend);
+}
+function binName(bin) {
+  return `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'}`;
 }
 
 function renderAccuracyChart(days, homeBaseline) {

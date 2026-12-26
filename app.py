@@ -239,8 +239,7 @@ def render_page(path, sport='nhl', competition=None):
         html = html.replace('<span>Match day</span>', '<span>Your date</span>')  # theme.js adds the zone, e.g. India time
     if fixed_goals:
         html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=3')
-    if key == 'goal-performance':
-        html = html.replace('</body>', '<script src="/backtest.js?v=3" defer></script></body>', 1)
+    # 'Tested on past games' removed from every page (owner request, 26 Dec 2026).
     if key == 'performance' or (key == 'goal-prediction' and not fixed_goals):
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html
