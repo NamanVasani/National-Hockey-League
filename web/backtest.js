@@ -98,10 +98,8 @@
       const sections = document.querySelectorAll('main section');
       const anchor = sections[sections.length - 1];
       if (anchor) anchor.after(goalSection(data.goal)); else document.querySelector('main')?.append(goalSection(data.goal));
-    } else {
-      const anchor = document.querySelector('#performance');
-      anchor?.after(winSection(data.win));
     }
+    // Performance page: 'Tested on past games' removed at Naman's request.
   }
   start();
 })();
