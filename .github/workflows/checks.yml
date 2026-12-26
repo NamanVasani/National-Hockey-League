@@ -31,7 +31,8 @@ jobs:
       - run: python test_render_deploy.py
         env:
           ICEEDGE_TEST_DATABASE_URL: postgresql://postgres:ci-only-throwaway@127.0.0.1:5432/iceedge_test
-      - run: python -m py_compile web_common.py web_snapshots.py deploy/render_web.py deploy/publish.py deploy/actions_job.py deploy/actions_state.py
+      - run: python test_page_render.py
+      - run: python -m py_compile web_common.py page_render.py web_snapshots.py deploy/render_web.py deploy/publish.py deploy/actions_job.py deploy/actions_state.py
       - run: python -m py_compile db_backend.py deploy/slim.py deploy/start.py deploy/state_sync.py deploy/migrate_accounts.py
       - run: python test_fixed_pair_pin.py
       - run: python test_goal_deadline_fix.py

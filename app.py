@@ -32,6 +32,7 @@ import db_backend
 from web_common import (AccountServerMixin, CommonHandler, FEED_UNAVAILABLE_MESSAGE, MAX_RATE_BUCKETS,
                         MAX_REQUEST_BYTES, OAUTH_COOKIE, PAGE_ROUTES, SESSION_COOKIE, friendly_feed_error)
 from sports import selection
+import page_render
 from goal_prediction import GoalPrediction, NHL_GOAL_PERFORMANCE_START
 from score_service import ScoreService
 from nhl_context_features import ServingContext, add_context, base_version, uses_context
@@ -185,64 +186,7 @@ def backtest_summary():
 def render_page(path, sport='nhl', competition=None):
     """Render one NHL page from web/index.html (IceEdge is NHL-only since 2026-12-16)."""
     selection(sport, competition)  # only the NHL is accepted
-    key, title, heading, description = PAGE_ROUTES[path]
-    html = (WEB_DIR / 'index.html').read_text(encoding='utf-8')
-    fixed_goals = key in ('goal-prediction', 'goal-performance') and (PROJECT_DIR/'data/goals/fixed-pair.json').is_file()
-    if fixed_goals:
-        from nhl_fixed_pair import page_html
-        html = re.sub(r'<!-- page:' + key + r' -->(.*?)<!-- /page -->',
-                      lambda match: '<!-- page:' + key + ' -->' + page_html() + '<!-- /page -->', html, flags=re.S)
-        heading, description = ('Goal predictions' if key == 'goal-prediction' else 'Goal prediction performance'), (
-            'Predicted final scores from each team’s recent attack and defence.' if key == 'goal-prediction'
-            else 'How the saved final-score predictions turned out.')
-        # The date card (theme.js) replaces the old day buttons; the retired model's results are no longer shown.
-        html = re.sub(r'\s*<button id="fixed-(?:prev|today|next)"[^>]*>.*?</button>', '', html)
-        html = re.sub(r'\s*<details><summary>Previous frozen trial</summary><div id="fixed-history"></div></details>', '', html)
-        html = html.replace('<span>NHL game day · New York</span>', '<span>Game day</span>')
-    html = re.sub(r'<!-- page:([a-z-]+) -->(.*?)<!-- /page -->',
-                  lambda match: match[2] if match[1] == key else '', html, flags=re.S)
-    for placeholder, value in {'PAGE_KEY': key, 'PAGE_TITLE': title,
-                               'PAGE_HEADING': heading, 'PAGE_DESCRIPTION': description,
-                               'PERFORMANCE_START_DATE': auth.PERFORMANCE_START_DATE}.items():
-        html = html.replace('{{' + placeholder + '}}', value)
-    html = html.replace(f'href="{path}" data-nav',
-                        f'href="{path}" data-nav class="active" aria-current="page"')
-    html = html.replace('{{SPORT}}', 'nhl').replace('{{COMPETITION}}', 'nhl')
-    if key == 'account':
-        html = html.replace('<a href="/account">', '<a href="/account" aria-current="page">', 1)
-    if key in ('schedule', 'live', 'account'):
-        # No probabilities on these pages, so no probability disclaimer and no model-update line (review 26 Dec).
-        html = html.replace('<span id="refresh-status">Awaiting data sync</span>', '<span id="refresh-status" hidden></span>')
-        html = html.replace('<span>Probabilities are estimates, not betting advice.</span>', '')
-    html = html.replace('/app.js?v=multisport-2', '/app.js?v=cleanup-1')  # NHL game centre
-    if key in ('goal-prediction', 'goal-performance'):
-        if key == 'goal-performance':
-            html = html.replace('<option value="pregame">Before the match</option><option value="live">First live forecast</option>',
-                '<option value="goal-count" selected>Archived whole-goal estimates</option>')
-            html = html.replace('data-page="goal-performance"',
-                f'data-page="goal-performance" data-goal-tracking-start="{NHL_GOAL_PERFORMANCE_START}"')
-            html = html.replace('aria-label="Goal performance match day" required',
-                f'aria-label="Goal performance match day" min="{NHL_GOAL_PERFORMANCE_START}" required')
-            html = html.replace('Historical model check', 'Exact-score policy and archived results')
-            html = html.replace('Exact-score results for pregame and genuinely observed live forecasts.',
-                'Strict exact-score model status and preserved earlier goal-count results.')
-        html = html.replace('Live goal & point predictions', 'Live goal predictions')
-        html = html.replace('<p class="archive-intro">',
-            '<section id="goal-trial" class="daily-score-wrap" aria-label="Experimental five-hour trial" aria-live="polite"></section><p class="archive-intro">', 1)
-        html = html.replace('Your teams. One predicted final score. Follow live matches as the score changes.',
-            'Exact-score forecasts require verified player inputs and a validated model.')
-        html = html.replace('Integer final-score predictions for actual fixtures, updated with the live game.',
-            'Verified player inputs, exact-score probability and expected goal error.')
-        html = re.sub(r'<script src="/app\.js[^"\s]*" defer></script>',
-                      '<script src="/goal-app.js?v=19" defer></script>', html)
-        html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
-        html = html.replace('<span>Match day</span>', '<span>Your date</span>')  # theme.js adds the zone, e.g. India time
-    if fixed_goals:
-        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=3')
-    # 'Tested on past games' removed from every page (owner request, 26 Dec 2026).
-    if key == 'performance' or (key == 'goal-prediction' and not fixed_goals):
-        html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
-    return html
+    return page_render.render_page(path, fixed_goals=(PROJECT_DIR / 'data/goals/fixed-pair.json').is_file())
 
 
 
