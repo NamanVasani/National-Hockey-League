@@ -119,8 +119,10 @@ def check_postgres_store_and_slim_server(url):
     assert signup['status'].startswith('200'), signup
     cookie = next(value.split(';')[0] for name, value in signup['headers']
                   if name == 'Set-Cookie' and value.startswith('ie_session='))
-    page = _request(application, '/', cookie=cookie)
-    assert page['status'].startswith('200') and page['body'] == page_render.render_page('/').encode(), page['status']
+    home = _request(application, '/', cookie=cookie)
+    assert home['status'].startswith('303') and dict(home['headers'])['Location'] == '/live', home
+    page = _request(application, '/live', cookie=cookie)
+    assert page['status'].startswith('200') and page['body'] == page_render.render_page('/live').encode(), page['status']
     assert dict(page['headers'])['Content-Security-Policy'].startswith("default-src 'self'")
     payload = json.loads(_request(application, f'/api/live?date={today}', cookie=cookie)['body'])
     assert payload['polled_at'] != 'old' and payload['data_age_seconds'] >= 0

@@ -38,10 +38,10 @@ SERVER_OPTIONS = {'host': '127.0.0.1', 'port': 8000, 'threads': 8,
     'connection_limit': 1024, 'asyncore_use_poll': sys.platform != 'darwin'}
 
 # Page paths -> (key, title, heading, description); moved from app.py so the slim web server knows them too.
+HOME_PAGE = '/live'  # the dashboard was removed (owner request, 26 Dec 2026)
 PAGE_ROUTES = {
     '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
     '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
-    '/': ('dashboard', 'Dashboard', 'Today on the ice', 'Today’s picks, live games and how the picks are doing.'),
     '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, goals and results, updated by themselves.'),
     '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
     '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),

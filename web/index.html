@@ -19,10 +19,9 @@
 <body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
   <a class="skip-link" href="#top">Skip to page content</a>
   <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
-    <a class="sidebar-brand" href="/"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL match centre</small></span></a>
+    <a class="sidebar-brand" href="/live"><img class="iceedge-mark" src="/iceedge-mark.svg" alt=""><span>IceEdge<small>NHL match centre</small></span></a>
     <nav id="site-nav" aria-label="Pages">
       <p class="nav-group">Today</p>
-      <a href="/" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Dashboard</span></a>
       <a href="/live" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg><span>Live scores</span></a>
       <a href="/predictions" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg><span>Match predictions</span></a>
       <a href="/goal-prediction" data-nav><svg class="nav-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V7h18v12M3 7l3 4h12l3-4M7 11v8M12 11v8M17 11v8"/></svg><span>Goal prediction</span></a>
@@ -54,7 +53,7 @@
   </div>
 
   <header class="site-header">
-    <a class="brand" href="/" aria-label="IceEdge home">
+    <a class="brand" href="/live" aria-label="IceEdge home">
       <img class="iceedge-mark" src="/iceedge-mark.svg" alt="">
       <span><strong>Ice</strong>Edge<small>Global hockey intelligence</small></span>
     </a>
@@ -70,39 +69,27 @@
   <main id="top">
     <div class="dashboard-heading"><div><p class="section-kicker" id="page-kicker">NHL match centre</p><h1>{{PAGE_HEADING}}</h1><p class="page-intro">{{PAGE_DESCRIPTION}}</p></div></div>
     <div id="page-message" class="message" role="status" aria-live="polite"></div>
-    <!-- page:dashboard -->
-    <section class="dash" id="dashboard" aria-label="Today at a glance">
-      <div class="dash-toolbar">
-        <p class="dash-date" id="dash-date">Today</p>
-        <div class="dash-filters" id="dash-filters" role="group" aria-label="Show games">
-          <button type="button" class="dash-filter is-on" data-filter="all" aria-pressed="true">All <b id="dash-count-all">–</b></button>
-          <button type="button" class="dash-filter" data-filter="live" aria-pressed="false">Live <b id="dash-count-live">–</b></button>
-          <button type="button" class="dash-filter" data-filter="upcoming" aria-pressed="false">Upcoming <b id="dash-count-upcoming">–</b></button>
-          <button type="button" class="dash-filter" data-filter="final" aria-pressed="false">Final <b id="dash-count-final">–</b></button>
-        </div>
-      </div>
-      <div class="perf-strip dash-strip" id="dash-strip" aria-label="Today and this season">
-        <div><span>Games today</span><strong id="dash-games">—</strong><small id="dash-games-note">Loading…</small></div>
-        <div><span>Live now</span><strong id="dash-live">—</strong><small id="dash-live-note">&nbsp;</small></div>
-        <div><span>Season accuracy</span><strong id="dash-accuracy">—</strong><small id="dash-accuracy-note">&nbsp;</small></div>
-        <div><span>Last 7 days</span><strong id="dash-week">—</strong><small id="dash-week-note">&nbsp;</small></div>
-      </div>
-      <div class="dash-head dash-games-head"><h2 id="dash-picks-title">Today’s picks</h2><a class="module-inline-link" href="/predictions">All match predictions ↗</a></div>
-      <p id="dash-picks-message" class="message" role="status" aria-live="polite"></p>
-      <div id="dash-picks" class="dash-picks dash-cards" aria-labelledby="dash-picks-title"></div>
-      <article class="panel dash-panel dash-recent-panel" aria-labelledby="dash-recent-title">
-        <div class="dash-head"><h2 id="dash-recent-title">Recent days</h2><a class="module-inline-link" href="/performance">Performance ↗</a></div>
-        <div id="dash-recent" class="dash-recent"><p class="empty-state">Loading results…</p></div>
-      </article>
-      <a class="dash-guide-card" href="/guide"><span class="dash-guide-title">New to hockey?</span><span class="dash-guide-text">Read the 2-minute guide to the NHL, its rules and how to read IceEdge picks.</span><span class="dash-guide-go" aria-hidden="true">→</span></a>
-    </section>
-    <!-- /page -->
     <!-- page:live -->
     <section class="live-center panel" id="live-center" aria-label="Live scores and results">
       <label class="live-date-picker"><span>Game day</span><input id="live-date" type="date" aria-label="Live and previous game day"></label>
       <p class="live-status"><span class="live-beacon"><i></i></span><span id="live-updated">Connecting…</span></p>
       <div id="live-message" class="message" role="status" aria-live="polite"></div>
+      <h2 id="live-next-title" class="live-next-title" hidden></h2>
       <div id="live-games" class="live-games"></div>
+    </section>
+    <section class="panel nhl-intro" aria-labelledby="nhl-intro-title">
+      <div class="section-head"><h2 id="nhl-intro-title">New to the NHL?</h2><a class="module-inline-link" href="/guide">Full hockey guide →</a></div>
+      <p>The National Hockey League is the top ice hockey league in North America. Teams from the USA and Canada play for the Stanley Cup.</p>
+      <div class="guide-facts">
+        <div><strong>1917</strong><span>Founded in Montreal, Canada</span></div>
+        <div><strong>32 teams</strong><span>84 games each, October to April</span></div>
+        <div><strong>Stanley Cup</strong><span>The best 16 teams play for it</span></div>
+      </div>
+      <div class="nhl-intro-rules">
+        <div><h3>The game</h3><p>5 skaters and 1 goalie per team. Three periods of 20 minutes. Most goals wins.</p></div>
+        <div><h3>If it is tied</h3><p>5 minutes of overtime, and the first goal wins. Still tied? A shootout decides it.</p></div>
+        <div><h3>Penalties</h3><p>A player who breaks a rule sits out, usually for 2 minutes. The other team then has one more skater: a power play.</p></div>
+      </div>
     </section>
     <!-- /page -->
     <!-- page:my-team -->

@@ -765,6 +765,16 @@ function mergeLocalPayload(payloads, games) {
   return base;
 }
 
+let nextDayCache = null;
+async function nextDayGames(day) {
+  if (nextDayCache && nextDayCache.from === day && Date.now() - nextDayCache.at < 600_000) return nextDayCache;
+  try {
+    const next = IceD && typeof window.IceNextGames === 'function' ? await window.IceNextGames(day) : null;
+    if (!next || next > liveMaxDay()) return null;
+    const {games} = await localDayGames('/api/live', next);
+    return games.length ? (nextDayCache = {from: day, day: next, games, at: Date.now()}) : null;
+  } catch (_error) { return null; }  // the plain "Next games" link still shows
+}
 async function loadLive(gameDate, silent = false) {
   if (page === 'performance' && gameDate < performanceStart) {
     gameDate = liveDate = performanceStart;
@@ -798,7 +808,12 @@ async function loadLive(gameDate, silent = false) {
     // update only where picks are shown (not on Live scores, review 26 Dec).
     if (page !== 'live') $('#refresh-status').textContent = formatRefresh(payload.refreshed_at).replace('Data refreshed', 'Model updated');
     const host = $('#live-games') || $('#prediction-games');
-    if (host) host.replaceChildren(...payload.games.map(liveGameCard));
+    // Live scores is the home page (26 Dec 2026): a day without games shows the next game day instead of an empty page.
+    const next = page === 'live' && !payload.games.length && gameDate === viewDay ? await nextDayGames(gameDate) : null;
+    if (request !== liveRequest) return;
+    const nextTitle = $('#live-next-title');
+    if (nextTitle) { nextTitle.hidden = !next; nextTitle.textContent = next ? `Next games · ${dayWords(next.day)}` : ''; }
+    if (host) host.replaceChildren(...(next ? next.games : payload.games).map(liveGameCard));
     renderDayScores(payload.games);
     renderPredictionLedger(payload.games);
     if ($('#prediction-ledger-empty')) {
@@ -813,7 +828,7 @@ async function loadLive(gameDate, silent = false) {
     const retrying = payload.coverage?.retrying_game_ids || [];
     setMessage(message, !payload.games.length ? `No games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`
       : retrying.length && page === 'predictions' ? 'Some picks are still being prepared and will appear shortly.' : '');
-    if (!payload.games.length && page !== 'performance' && gameDate >= viewDay) showNextGames(message, gameDate, () => request === liveRequest);
+    if (!payload.games.length && !next && page !== 'performance' && gameDate >= viewDay) showNextGames(message, gameDate, () => request === liveRequest);
     setText('#live-updated', updatedText(payload));
   } catch (error) {
     if (request !== liveRequest) return;
@@ -1451,219 +1466,6 @@ $('#club-search').addEventListener('submit', async (event) => {
   $('#history-team').value = team.abbreviation;
   await loadTeamHistory(team.abbreviation);
 });
-
-// ---------- Dashboard: today's picks, live games and recent accuracy (review 26 Dec: it was only an animation) ----------
-function dashDay(offset = 0) {
-  const base = IceD ? IceD.today() : nhlGameDay();
-  return offset ? new Date(Date.parse(base + 'T12:00:00Z') + offset * 86400000).toISOString().slice(0, 10) : base;
-}
-async function dayGames(path, day) {
-  if (IceD) return (await localDayGames(path, day)).games;
-  return (await api(`${path}?date=${encodeURIComponent(day)}`)).games || [];
-}
-// Option B (26 Dec): rectangle game cards with team rows, win bar, winner pick and goal pick, plus working filters.
-let dashFilter = 'all';
-const dashAll = (selector) => Array.from((typeof document.querySelectorAll === 'function' && document.querySelectorAll(selector)) || []);
-function dashKind(game) {
-  if (['LIVE', 'CRIT'].includes(game.state)) return 'live';
-  if (game.state === 'OFF') return 'final';
-  return 'upcoming';
-}
-function dashTime(value) {
-  if (!value) return '';
-  const words = IceD ? IceD.time(value) : new Date(value).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-  return IceD && IceD.india && !/IST/.test(words) ? `${words} IST` : words;
-}
-function applyDashFilter() {
-  const cards = dashAll('#dash-picks .dash-card');
-  let shown = 0;
-  for (const card of cards) {
-    const show = dashFilter === 'all' || card.getAttribute('data-kind') === dashFilter;
-    card.hidden = !show;
-    if (show) shown++;
-  }
-  for (const button of dashAll('#dash-filters .dash-filter')) {
-    const on = button.getAttribute('data-filter') === dashFilter;
-    button.classList.toggle('is-on', on);
-    button.setAttribute('aria-pressed', String(on));
-  }
-  let empty = dashAll('#dash-picks .dash-filter-empty')[0];
-  if (cards.length && !shown) {
-    if (!empty) { empty = node('p', 'empty-state dash-filter-empty', ''); $('#dash-picks').append(empty); }
-    empty.textContent = {live: 'No live games right now.', upcoming: 'No games still to start today.', final: 'No finished games yet today.'}[dashFilter] || '';
-  } else if (empty) empty.remove();
-}
-function dashCounts(games) {
-  const count = (kind) => games.filter((game) => kind === 'all' || dashKind(game) === kind).length;
-  for (const kind of ['all', 'live', 'upcoming', 'final']) setText(`#dash-count-${kind}`, String(count(kind)));
-}
-async function dashGoalPicks(day) {
-  // Goal picks come from the same saved board as the Goal prediction page (read only).
-  const days = IceD && IceD.nhlDays ? IceD.nhlDays(day) : [day];
-  const picks = new Map();
-  await Promise.all(days.map(async (nhlDay) => {
-    try {
-      const response = await fetch('/api/goals?' + new URLSearchParams({sport: 'nhl', competition: 'nhl', action: 'board', date: nhlDay}));
-      if (!response.ok) return;
-      const payload = await response.json();
-      for (const row of (payload.fixed_pair && payload.fixed_pair.records) || []) {
-        if (row.prediction && Array.isArray(row.prediction.score)) picks.set(String(row.game_id || row.away + row.home), row);
-      }
-    } catch (_error) { /* goal picks are optional on the dashboard */ }
-  }));
-  return picks;
-}
-function dashTeamRow(code, name, probability, score, picked) {
-  const row = node('div', `dash-team${picked ? ' is-pick' : ''}`);
-  row.append(node('b', 'dash-code', code || ''), node('span', 'dash-name', name || code || ''));
-  if (score !== undefined && score !== null && score !== '') row.append(node('strong', 'dash-score', String(score)));
-  row.append(node('strong', 'dash-prob', Number.isFinite(probability) ? shortPercent(probability) : '—'));
-  return row;
-}
-function dashPickRow(game, goals) {
-  const kind = dashKind(game);
-  const row = node('a', `dash-pick dash-card is-${kind}`);
-  row.setAttribute('data-kind', kind);
-  row.href = '/predictions?day=' + encodeURIComponent(IceD && game.start_time_utc ? IceD.dayOf(game.start_time_utc) : game.game_date || '');
-  const status = liveState(game);
-  const head = node('div', 'dash-pick-head');
-  const chip = node('span', `dash-chip ${status.label.toLowerCase()}`, status.label);
-  let when;
-  if (kind === 'live') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
-  else if (kind === 'final') when = `${game.away} ${game.away_score}–${game.home_score} ${game.home}${status.detail ? ' · ' + status.detail : ''}`;
-  else when = status.label === 'Upcoming' ? dashTime(game.start_time_utc) : `${dashTime(game.start_time_utc)}${status.detail ? ' · ' + status.detail : ''}`;
-  head.append(chip, node('span', `dash-when ${status.label.toLowerCase()}`, when));
-  row.append(head);
-  const ready = game.forecasts_ready !== false;
-  const finalHome = Number(game.pregame_home_probability);
-  const away = kind === 'final' ? (Number.isFinite(finalHome) ? 1 - finalHome : NaN) : Number(game.away_probability);
-  const pickName = game.pregame_winner_name || '';
-  const pickedAway = pickName && pickName === game.away_name;
-  const pickedHome = pickName && pickName === game.home_name;
-  const showScore = kind !== 'upcoming';
-  const teams = node('div', 'dash-teams');
-  teams.append(dashTeamRow(game.away, game.away_name, ready ? away : NaN, showScore ? game.away_score : null, pickedAway),
-    dashTeamRow(game.home, game.home_name, ready ? 1 - away : NaN, showScore ? game.home_score : null, pickedHome));
-  row.append(teams);
-  if (!ready) { row.append(node('small', 'dash-note', 'Pick is being prepared')); return row; }
-  if (Number.isFinite(away)) row.append(winBar(game, away, kind === 'live' ? 'Live estimate' : 'Pregame'));
-  const boxes = node('div', 'dash-boxes');
-  const winner = node('div', 'dash-box');
-  const pickProb = pickedHome ? finalHome : pickedAway ? 1 - finalHome : NaN;
-  winner.append(node('span', '', 'Winner pick'), node('strong', '', pickName ? `${pickedAway ? game.away : pickedHome ? game.home : pickName}${Number.isFinite(pickProb) ? ' · ' + shortPercent(pickProb) : ''}` : '—'));
-  const goal = node('div', 'dash-box');
-  const goalRow = goals && goals.get(String(game.game_id));
-  // prediction.score is [home, away]; show it away first like the teams above.
-  goal.append(node('span', '', 'Goal pick'), node('strong', '', goalRow ? `${game.away} ${goalRow.prediction.score[1]}–${goalRow.prediction.score[0]} ${game.home}` : 'Not saved yet'));
-  boxes.append(winner, goal);
-  row.append(boxes);
-  if (kind === 'final') {
-    const verdict = game.pregame_result === 'true' ? 'Winner pick right' : game.pregame_result === 'false' ? 'Winner pick wrong' : 'Winner pick not scored';
-    row.append(node('small', game.pregame_result === 'true' ? 'pick-correct' : game.pregame_result === 'false' ? 'pick-missed' : 'dash-note', verdict));
-  }
-  return row;
-}
-async function loadDashboard() {
-  if (page !== 'dashboard' || !$('#dashboard')) return;
-  const message = $('#dash-picks-message');
-  const today = dashDay();
-  const picksJob = (async () => {
-    let games;
-    try { games = await dayGames('/api/estimates', today); } catch (error) { setMessage(message, error.message); return; }
-    const live = games.filter((game) => ['LIVE', 'CRIT'].includes(game.state)).length;
-    setText('#dash-games', String(games.length));
-    setText('#dash-live', String(live));
-    setText('#dash-live-note', live ? 'scores update by themselves' : games.some((game) => game.state === 'OFF') ? 'finished games below' : 'none right now');
-    if (games.length) {
-      const first = games.find((game) => ['FUT', 'PRE'].includes(game.state));
-      setText('#dash-games-note', first ? `next at ${IceD ? IceD.time(first.start_time_utc) : new Date(first.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : 'all started');
-      setMessage(message, '');
-      setText('#dash-picks-title', 'Today’s picks');
-      dashCounts(games);
-      const goals = await dashGoalPicks(today);
-      $('#dash-picks').replaceChildren(...games.map((game) => dashPickRow(game, goals)));
-      applyDashFilter();
-      return;
-    }
-    // No games today: show the next game day from the schedule (future picks are not shown early).
-    for (let offset = 1; offset <= 10; offset++) {
-      const day = dashDay(offset);
-      let upcoming = [];
-      try { upcoming = await dayGames('/api/schedule', day); } catch (_error) { break; }
-      if (!upcoming.length) continue;
-      // Tonight's NHL games fall on tomorrow's India date, so their picks can already be saved: show them.
-      const picked = new Map();
-      if (day <= liveMaxDay()) {
-        try { for (const game of await dayGames('/api/estimates', day)) if (game.forecasts_ready !== false && game.pregame_winner_name) picked.set(String(game.game_id), game); } catch (_error) { /* the fixtures still show */ }
-      }
-      const goals = picked.size ? await dashGoalPicks(day) : null;
-      setText('#dash-picks-title', `Next games · ${dayWords(day)}`);
-      setText('#dash-games-note', `next games ${dayWords(day)}`);
-      setMessage(message, picked.size ? '' : 'Picks for these games are not out yet.');
-      dashCounts(upcoming);
-      $('#dash-picks').replaceChildren(...upcoming.map((game) => {
-        const estimate = picked.get(String(game.game_id));
-        if (estimate) return dashPickRow(estimate, goals);
-        const row = node('a', 'dash-pick dash-card dash-fixture');
-        row.setAttribute('data-kind', 'upcoming');
-        row.href = '/schedule?day=' + encodeURIComponent(day);
-        const head = node('div', 'dash-pick-head');
-        head.append(node('span', 'dash-chip upcoming', dayWords(day)), node('span', 'dash-when', dashTime(game.start_time_utc)));
-        const teams = node('div', 'dash-teams');
-        for (const [code, name] of [[game.away, game.away_name], [game.home, game.home_name]]) {
-          const line = node('div', 'dash-team'); line.append(node('b', 'dash-code', code || ''), node('span', 'dash-name', name || code || '')); teams.append(line);
-        }
-        row.append(head, teams);
-        return row;
-      }));
-      applyDashFilter();
-      return;
-    }
-    dashCounts([]);
-    $('#dash-picks').replaceChildren();
-    setText('#dash-games-note', 'no games soon');
-    setMessage(message, 'No games in the next few days.');
-  })();
-  const recordJob = (async () => {
-    let payload;
-    try { payload = await api('/api/predictions'); } catch (error) { $('#dash-recent').replaceChildren(node('p', 'empty-state', error.message)); return; }
-    const days = (IceD && Array.isArray(payload.games)
-      ? IceD.regroup(payload.games, (result) => result, {success_points: 0, failure_points: 0, pending: 0, not_scored: 0}) : payload.days)
-      .filter((day) => day.success_points + day.failure_points > 0);
-    const sum = (list) => list.reduce((acc, day) => [acc[0] + day.success_points, acc[1] + day.success_points + day.failure_points], [0, 0]);
-    const [right, total] = sum(days);
-    setText('#dash-accuracy', total ? percent(right / total) : '—');
-    setText('#dash-accuracy-note', total ? `${right} of ${total} picks right` : 'no finished picks yet');
-    const weekStart = dashDay(-6);  // today and the 6 days before it = 7 dates
-    const [weekRight, weekTotal] = sum(days.filter((day) => day.date >= weekStart));
-    setText('#dash-week', weekTotal ? percent(weekRight / weekTotal) : '—');
-    setText('#dash-week-note', weekTotal ? `${weekRight} of ${weekTotal} right` : 'no finished picks');
-    const recent = [...days].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-    if (!recent.length) { $('#dash-recent').replaceChildren(node('p', 'empty-state', 'Results appear after the first finished games.')); return; }
-    $('#dash-recent').replaceChildren(...recent.map((day) => {
-      const scored = day.success_points + day.failure_points;
-      const row = node('a', 'dash-day');
-      row.href = '/performance?day=' + encodeURIComponent(day.date);
-      const meter = node('span', 'dash-day-meter');
-      const fill = node('i');
-      fill.style.width = `${(day.success_points / scored * 100).toFixed(1)}%`;
-      meter.append(fill);
-      meter.setAttribute('aria-hidden', 'true');
-      row.append(node('span', 'dash-day-date', dayWords(day.date)), meter,
-        node('strong', '', shortPercent(day.success_points / scored)), node('small', '', `${day.success_points} of ${scored}`));
-      return row;
-    }));
-  })();
-  await Promise.all([picksJob, recordJob]);
-}
-if (page === 'dashboard') {
-  if ($('#dash-date') && IceD) setText('#dash-date', `${IceD.dayLabel ? IceD.dayLabel(IceD.today(), {weekday: 'short', day: 'numeric', month: 'short'}) : IceD.today()} · ${IceD.zoneWords}`);
-  for (const button of dashAll('#dash-filters .dash-filter')) {
-    button.addEventListener('click', () => { dashFilter = button.getAttribute('data-filter'); applyDashFilter(); });
-  }
-  loadDashboard();
-  setInterval(() => { if (!document.hidden) loadDashboard(); }, 60_000);
-}
 
 // ---------- Account page: email, change-password link, sign out ----------
 if (page === 'account') {
