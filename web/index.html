@@ -11,9 +11,9 @@
   <link rel="stylesheet" href="/sports.css?v=20">
   <script src="/sport-ui.js?v=8" defer></script>
   <script src="/team-colors.js?v=1" defer></script>
-  <script src="/app.js?v=multisport-2" defer></script>
+  <script src="/app.js?v=multisport-3" defer></script>
   <script src="/motion.js?v=multisport-1" defer></script>
-  <link rel="stylesheet" href="/graphite.css?v=10">
+  <link rel="stylesheet" href="/graphite.css?v=11">
   <script src="/theme.js?v=3"></script>
 </head>
 <body class="dashboard-page" data-sport="{{SPORT}}" data-competition="{{COMPETITION}}" data-page="{{PAGE_KEY}}" data-performance-start="{{PERFORMANCE_START_DATE}}">
@@ -70,23 +70,28 @@
     <div id="page-message" class="message" role="status" aria-live="polite"></div>
     <!-- page:dashboard -->
     <section class="dash" id="dashboard" aria-label="Today at a glance">
+      <div class="dash-toolbar">
+        <p class="dash-date" id="dash-date">Today</p>
+        <div class="dash-filters" id="dash-filters" role="group" aria-label="Show games">
+          <button type="button" class="dash-filter is-on" data-filter="all" aria-pressed="true">All <b id="dash-count-all">0</b></button>
+          <button type="button" class="dash-filter" data-filter="live" aria-pressed="false">Live <b id="dash-count-live">0</b></button>
+          <button type="button" class="dash-filter" data-filter="upcoming" aria-pressed="false">Upcoming <b id="dash-count-upcoming">0</b></button>
+          <button type="button" class="dash-filter" data-filter="final" aria-pressed="false">Final <b id="dash-count-final">0</b></button>
+        </div>
+      </div>
       <div class="perf-strip dash-strip" id="dash-strip" aria-label="Today and this season">
         <div><span>Games today</span><strong id="dash-games">—</strong><small id="dash-games-note">Loading…</small></div>
         <div><span>Live now</span><strong id="dash-live">—</strong><small id="dash-live-note">&nbsp;</small></div>
         <div><span>Season accuracy</span><strong id="dash-accuracy">—</strong><small id="dash-accuracy-note">&nbsp;</small></div>
         <div><span>Last 7 days</span><strong id="dash-week">—</strong><small id="dash-week-note">&nbsp;</small></div>
       </div>
-      <div class="dash-grid">
-        <article class="panel dash-panel" aria-labelledby="dash-picks-title">
-          <div class="dash-head"><h2 id="dash-picks-title">Today’s picks</h2><a class="module-inline-link" href="/predictions">All match predictions ↗</a></div>
-          <p id="dash-picks-message" class="message" role="status" aria-live="polite"></p>
-          <div id="dash-picks" class="dash-picks"></div>
-        </article>
-        <article class="panel dash-panel" aria-labelledby="dash-recent-title">
-          <div class="dash-head"><h2 id="dash-recent-title">Recent days</h2><a class="module-inline-link" href="/performance">Performance ↗</a></div>
-          <div id="dash-recent" class="dash-recent"><p class="empty-state">Loading results…</p></div>
-        </article>
-      </div>
+      <div class="dash-head dash-games-head"><h2 id="dash-picks-title">Today’s picks</h2><a class="module-inline-link" href="/predictions">All match predictions ↗</a></div>
+      <p id="dash-picks-message" class="message" role="status" aria-live="polite"></p>
+      <div id="dash-picks" class="dash-picks dash-cards" aria-labelledby="dash-picks-title"></div>
+      <article class="panel dash-panel dash-recent-panel" aria-labelledby="dash-recent-title">
+        <div class="dash-head"><h2 id="dash-recent-title">Recent days</h2><a class="module-inline-link" href="/performance">Performance ↗</a></div>
+        <div id="dash-recent" class="dash-recent"><p class="empty-state">Loading results…</p></div>
+      </article>
     </section>
     <!-- /page -->
     <!-- page:live -->
