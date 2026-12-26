@@ -1466,7 +1466,8 @@ class AppHandler(CommonHandler):
                 from nhl_five_hour import progress as frozen_progress
                 games, stale = self.server.predictor.fixtures_with_freshness(day)
                 import nhl_goal_tolerance
-                fixed = self.server.fixed_pair.progress(day)
+                import nhl_goal_display
+                fixed = nhl_goal_display.progress(self.server.fixed_pair, day)
                 if fixed:
                     fixed['within_one'] = nhl_goal_tolerance.progress(self.server.goals, fixed['release'])
                     import nhl_goal_rule
@@ -1494,7 +1495,7 @@ class AppHandler(CommonHandler):
                 'completed_games': self.server.predictor.game_count,
                 'input_collection': self.server.input_status,
                 'goal_probability_validation': self.server.goals.probability_status,
-                'selected_goal_model': self.server.fixed_pair.progress() if self.server.fixed_pair.enabled else None,
+                'selected_goal_model': __import__('nhl_goal_display').progress(self.server.fixed_pair) if self.server.fixed_pair.enabled else None,
                 'starter_validation': self.server.goals.starter_status,
                 'goalie_features': 'Last known starter history; upcoming starter confirmation is not established.',
                 'data_quality': self.server.predictor.data_quality_status,

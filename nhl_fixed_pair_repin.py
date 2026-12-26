@@ -12,6 +12,7 @@ Run:  python nhl_fixed_pair_repin.py   (deploy/actions_job.py also runs it befor
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 
 from nhl_fixed_pair import fingerprints
 from update_data import PROJECT_DIR
@@ -30,7 +31,13 @@ REASON = ('24 Dec 2026 reviewed change: keep the last failure reason on missed_d
           'allow up to 7-day-old history for the team-strength goal model, add goal model v2 code (not enabled).')
 
 
-def repin(path=None):
+def merged_main_code(env=None):
+    """True only inside the GitHub Actions pipeline running the merged main branch (reviewed code, PR merged)."""
+    env = os.environ if env is None else env
+    return env.get('GITHUB_ACTIONS') == 'true' and env.get('GITHUB_REF') == 'refs/heads/main' and bool(env.get('GITHUB_SHA'))
+
+
+def repin(path=None, env=None):
     path = path or PROJECT_DIR / 'data/goals/fixed-pair.json'
     if not path.is_file():
         return 'absent'
@@ -41,15 +48,24 @@ def repin(path=None):
     current = fingerprints()
     if config.get('code_sha256') == current:
         return 'current'
-    if config.get('code_sha256') != REVIEWED_PREVIOUS:
+    env = os.environ if env is None else env
+    if config.get('code_sha256') == REVIEWED_PREVIOUS:
+        reason, result = REASON, 'repinned'
+    elif merged_main_code(env):
+        # 26 Dec 2026 (owner: "goal picks every day, one-time solution"): any merged PR that touched a fingerprinted
+        # file used to stop EVERY goal pick ("unknown_pins") until someone noticed. Code on main is reviewed and
+        # merged, so the pipeline now re-pins to it and keeps an audit trail (commit + previous pins). Release id,
+        # model weights (still checksummed), capture window and settlement are unchanged; saved picks are untouched.
+        reason, result = f"auto re-pin to merged main commit {env['GITHUB_SHA']}", 'repinned_main'
+    else:
         return 'unknown_pins'
-    config.setdefault('code_changes', []).append({'at': datetime.now(timezone.utc).isoformat(), 'reason': REASON,
+    config.setdefault('code_changes', []).append({'at': datetime.now(timezone.utc).isoformat(), 'reason': reason,
                                                   'previous_code_sha256': config['code_sha256']})
     config['code_sha256'] = current
     data = json.dumps(config, indent=1).encode()
     path.write_bytes(data)
     path.with_suffix('.json.sha256').write_text(hashlib.sha256(data).hexdigest())
-    return 'repinned'
+    return result
 
 
 if __name__ == '__main__':

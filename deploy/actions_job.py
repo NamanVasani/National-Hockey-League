@@ -157,6 +157,27 @@ def winner_model_switch():
     return result
 
 
+GOAL_ALERT_HOURS = 6.0
+
+
+def goal_pick_alert(service, hours=GOAL_ALERT_HOURS, now=None):
+    """Loud alert (GitHub ::error:: annotation + failed step) for any game starting within `hours` with no frozen pick.
+
+    The fixed goal pick is frozen in the window that ends 5 hours before puck drop, so at 6 hours every game that is
+    still unpicked is at risk; past the deadline it is missed. Never changes a saved row."""
+    import nhl_goal_display
+    missing = nhl_goal_display.missing_picks(service.fixed_pair, hours, now)
+    for row in missing:
+        message = (f"Goal pick missing for game {row['game_id']} ({row['game_date']}, starts {row['start_time_utc']}): "
+                   f"status {row['status']}; {row['reason'] or 'no reason saved'}")
+        LOG.error(message)
+        print(f'::error title=Goal pick missing::{message}', flush=True)
+    if missing:
+        raise RuntimeError(f'{len(missing)} game(s) within {hours:g} h of puck drop have no goal pick')
+    LOG.info('goal pick alert: every game within %g h of puck drop has a frozen pick (or none is due)', hours)
+    return missing
+
+
 def run_pipeline(service, mode, timings):
     from app import PROJECT_DIR
     from catchup import CatchUp
@@ -175,6 +196,11 @@ def run_pipeline(service, mode, timings):
         step('fixed_pair_repin', repin_fixed_pair, timings)
         step('fixed_pair', service.fixed_pair.poll, timings)
     step('goals', lambda: service.goals.cycle(OnePass()), timings)
+    if service.fixed_pair.enabled:
+        # Second chance in the same run: a pick that failed above (slow feed, busy winner model) is retried now
+        # instead of waiting ~40 min for the next run, which GitHub may cancel.
+        step('fixed_pair_retry', service.fixed_pair.poll, timings)
+        step('goal_pick_alert', lambda: goal_pick_alert(service), timings)
     step('results_and_learning', lambda: (service.daily_cycle(capture=False), wait_for_learning(service)), timings)
     if mode == 'daily' and not trained:
         step('goal_training', lambda: service.goals.training_cycle(OnePass()), timings)
