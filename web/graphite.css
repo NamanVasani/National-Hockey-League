@@ -1137,3 +1137,35 @@ html[data-theme] .dash-guide-card:hover { border-color:var(--accent); }
 html[data-theme] .dash-guide-title { font-weight:600; color:var(--accent); }
 html[data-theme] .dash-guide-text { flex:1 1 260px; color:var(--muted); }
 html[data-theme] .dash-guide-go { color:var(--accent); font-weight:600; }
+
+/* Clear charts (26 Dec 2026): right/wrong pick bars and a stronger on-track chart */
+html[data-theme] .acc-summary { margin:0 0 6px; text-align:center; font-size:17px; color:var(--text); }
+html[data-theme] .acc-detail { margin:8px 0 0; text-align:center; font-size:16px; font-weight:600; color:var(--text); }
+html[data-theme] .chart-legend.picks-legend { justify-content:center; margin:0 0 6px; font-size:16px; }
+html[data-theme] .chart-legend .lg-right i, html[data-theme] .chart-legend .lg-wrong i { width:14px; height:14px; border:0; border-radius:3px; background:var(--accent); }
+html[data-theme] .chart-legend .lg-wrong i { background:var(--accent2); }
+html[data-theme] svg.ie-picks { display:block; width:100%; height:auto; overflow:visible; }
+html[data-theme] .ie-picks rect { animation:none; transform:none; }
+html[data-theme] .ie-picks .picks-hit { fill:transparent !important; }
+html[data-theme] .ie-picks .picks-right { fill:var(--accent) !important; }
+html[data-theme] .ie-picks .picks-wrong { fill:var(--accent2) !important; }
+html[data-theme] .ie-picks .picks-base { stroke:var(--line); stroke-width:1.5; }
+html[data-theme] .ie-picks .picks-count { fill:var(--on-accent); font-size:16px; font-weight:700; pointer-events:none; }
+html[data-theme] .ie-picks .picks-date { fill:var(--muted); font-size:16px; }
+html[data-theme] .ie-picks .picks-bar { cursor:pointer; outline:none; }
+html[data-theme] .ie-picks .picks-bar.is-picked .picks-hit { fill:var(--accent) !important; fill-opacity:.12; }
+html[data-theme] .ie-picks .picks-bar.is-picked .picks-date { fill:var(--text); font-weight:700; }
+html[data-theme] .ie-picks .picks-bar:focus-visible .picks-hit { stroke:var(--accent); stroke-width:2; }
+html[data-theme] .track-answer { margin:0 0 14px; font-size:17px; line-height:1.5; color:var(--text); }
+html[data-theme] .track-area .fade-top { stop-color:var(--accent); stop-color:color-mix(in srgb, var(--accent) 78%, var(--surface)); stop-opacity:1; }
+html[data-theme] .track-area .fade-end { stop-color:var(--accent); stop-color:color-mix(in srgb, var(--accent) 30%, var(--surface)); stop-opacity:1; }
+html[data-theme] .track-area .track-fill { fill:url(#track-fade); fill-opacity:1; }
+html[data-theme] .track-area .track-band { fill:var(--accent2); fill-opacity:.24; }
+html[data-theme] .track-area .track-band-edge { fill:none; stroke:var(--accent2); stroke-width:1.5; stroke-opacity:.6; }
+html[data-theme] .track-area .track-line { stroke-width:4; }
+html[data-theme] .track-area .track-dot { fill:var(--accent); stroke:var(--surface); stroke-width:3; r:7px; }
+html[data-theme] .track-area .track-expected { stroke-width:3; }
+html[data-theme] .track-area .track-home { stroke:var(--text); stroke-width:2.5; stroke-opacity:.75; }
+html[data-theme] .chart-legend .lg-week i { border-top-width:4px !important; }
+html[data-theme] .chart-legend .lg-band i { background:var(--accent2) !important; opacity:.4; }
+html[data-theme] .accuracy-card>.chart-heading { margin-bottom:14px; }
