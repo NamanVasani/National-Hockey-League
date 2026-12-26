@@ -105,14 +105,14 @@ async function checkPage(route, page) {
   assert.match(upcoming.textContent, /vs/);
   assert.doesNotMatch(upcoming.textContent, /Live estimate|0 — 0/);
   if (page.key === 'predictions') {
-    assert.equal(context.liveState({...game,period_type:'SO'}).detail,'SO');
-    assert.match(context.liveState({...game,state:'LIVE',period_type:'SO',clock:'00:00'}).detail,/^SO/);
-    assert.match(context.liveState({...game,state:'LIVE',period_type:'OT',clock:'03:21'}).detail,/^OT · 03:21$/);
+    assert.equal(context.liveState({...game,period_type:'SO'}).detail,'Shootout');
+    assert.match(context.liveState({...game,state:'LIVE',period_type:'SO',clock:'00:00'}).detail,/^Shootout/);
+    assert.match(context.liveState({...game,state:'LIVE',period_type:'OT',clock:'03:21'}).detail,/^Overtime · 03:21$/);
     assert.match(context.liveState({...game,state:'LIVE'}).detail,/Clock unavailable/);
     assert.equal(context.liveState({...game,state:'FUT',time_confirmed:false}).label,'Delayed');
     assert.equal(context.liveState({...game,state:'CANCELLED'}).label,'Cancelled');
     assert.doesNotMatch(context.liveGameCard({...game,state:'CANCELLED',away_score:0,home_score:0},0).textContent,/0 — 0/);
-    assert.match(context.gameCard({...game,period_type:'SO'},0).textContent,/Final · SO/);
+    assert.match(context.gameCard({...game,period_type:'SO'},0).textContent,/Final · Shootout/);
     assert.equal(context.liveState({...game, state: 'PRE'}).label, 'Upcoming');
     // The external game link was removed; the whole card opens the game centre (review 26 Dec).
     assert.match(context.liveGameCard({...game, forecasts_ready: false, prediction_error: 'History unavailable; retrying'}, 0).textContent,
@@ -137,7 +137,7 @@ async function checkPage(route, page) {
       injuries: {away: [], home: [{name: 'P. Player', position: 'D', status: 'Out'}]}})}; };
     centre.open = true; await centre.events.toggle();
     assert.deepEqual(seen, ['/api/nhl/game-centre?game=2026020499']);
-    assert.match(centre.textContent, /Goalie matchup.*D\. Levi.*15-4-0.*SV 0\.902/);
+    assert.match(centre.textContent, /Goalie matchup.*D\. Levi.*15-4-0.*Save rate 90\.2%/);
     assert.match(centre.textContent, /No goalie data yet/);
     assert.match(centre.textContent, /29\.0% \(#2\) Power play % 16\.0% \(#29\)/);
     assert.match(centre.textContent, /Season series · WPG 1 – 0 DET/);
@@ -172,8 +172,8 @@ async function checkPage(route, page) {
       away: {abbreviation: 'WPG', name: teams[0].name, score: 3, result: 'WIN'},
       home: {abbreviation: 'DET', name: teams[1].name, score: 2, result: 'LOSS'}};
     const pregame = {predicted_winner: 'WPG', predicted_winner_name: teams[0].name, home: 'DET', home_probability: .35};
-    assert.match(context.archiveGameCard({...archived, pregame}).textContent, /Winnipeg Jets · 65.0%.*Correct/);
-    assert.match(context.archiveGameCard({...archived, pregame, pregame_result: 'false'}).textContent, /Missed/);
+    assert.match(context.archiveGameCard({...archived, pregame}).textContent, /Winnipeg Jets · 65.0%.*Right/);
+    assert.match(context.archiveGameCard({...archived, pregame, pregame_result: 'false'}).textContent, /Wrong/);
     assert.match(context.archiveGameCard({...archived, pregame: null, pregame_result: 'not_scored'}).textContent,
       /No recorded pregame prediction.*Not scored/);
   }
@@ -286,7 +286,8 @@ async function checkBundledLiveScores() {
   await loading;
   assert.equal(requests.length, 1, 'A live poll must not fetch scores separately when bundled');
   // One freshness line (audit 21 Dec): the delay and plain age live in #live-updated, not the message.
-  assert.match(controls['#live-updated'].textContent, /Live feed delayed · Data from just now/);
+  // Every game in this fixture is finished, so the page must not call the feed "delayed" (audit 26 Dec).
+  assert.equal(controls['#live-updated'].textContent, 'All games finished');
   assert.doesNotMatch(controls['#live-message'].textContent, /seconds ago/);
 }
 

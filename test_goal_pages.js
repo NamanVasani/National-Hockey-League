@@ -186,9 +186,9 @@ async function check(data) {
     }
     assert.equal(controls['#goal-match-count'].textContent,sport==='nhl'?'5':'3');
     assert.equal(controls['#goal-live-count'].textContent,'1');
-    const images=[];function walk(item){if(item.tag==='img')images.push(item);for(const child of item.children)walk(child);}walk(controls['#goal-board']);
+    const images=[];function walk(item){if(sport==='nhl'?String(item.className||'').includes('team-shield'):item.tag==='img')images.push(item);for(const child of item.children)walk(child);}walk(controls['#goal-board']);
     assert.ok(images.length>=4,'Both teams need badges in each card');
-    assert.ok(images.every(item=>sport==='nhl'?item.src.startsWith('/logos/'):item.src.startsWith('/api/sports/'+sport+'/')));
+    assert.ok(images.every(item=>sport==='nhl'?item.tag!=='img'&&/^[A-Za-z]{1,3}$/.test(item.textContent):item.src.startsWith('/api/sports/'+sport+'/')));
     assert.equal(controls['#goal-form'],undefined);
     assert.equal(calls.some(url=>url.includes('action=predict')),false);
     await controls['#goal-prev'].events.click();

@@ -90,6 +90,90 @@
   })();
   window.IceDates = IceDates;
 
+  /* ---------- Shared helpers for every page (26 Dec) ---------- */
+  // The next day (viewer's date) that has NHL games, from the schedule; null when none is found within 10 days.
+  var nextGames = {};
+  window.IceNextGames = function (day) {
+    if (!nextGames[day]) nextGames[day] = (async function () {
+      var seen = {};
+      for (var n = 1; n <= 10; n++) {
+        var next = addDays(day, n), nhl = IceDates.nhlDays(next);
+        for (var i = 0; i < nhl.length; i++) {
+          if (!seen[nhl[i]]) seen[nhl[i]] = fetch('/api/schedule?date=' + nhl[i], {credentials: 'same-origin'})
+            .then(function (r) { return r.ok ? r.json() : {games: []}; });
+          var games = (await seen[nhl[i]]).games || [];
+          if (games.some(function (g) { return IceDates.dayOf(g.start_time_utc) === next; })) return next;
+        }
+      }
+      return null;
+    })().catch(function () { delete nextGames[day]; return null; });
+    return nextGames[day];
+  };
+  // Search messages appear right under the search box, where the person is looking.
+  window.IceSearchNote = function (words) {
+    var form = $('#club-search'); if (!form) return;
+    var note = $('#club-search-note');
+    if (!note) {
+      note = el('p', 'club-search-note'); note.id = 'club-search-note'; note.setAttribute('role', 'status');
+      form.append(note);
+      form.addEventListener('input', function () { note.hidden = true; });
+    }
+    note.hidden = !words; note.textContent = words || '';
+  };
+  window.IceCloseMenu = function () { document.body.classList.remove('nav-open'); var b = $('#menu-toggle'); if (b) { b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Open menu'); } };
+
+  // Header boxes (bell, account): opening one closes the other; a click outside or Esc closes them.
+  function setupPopovers() {
+    var menus = Array.prototype.slice.call(document.querySelectorAll('.notification-menu, .profile-menu'));
+    menus.forEach(function (menu) {
+      menu.addEventListener('toggle', function () {
+        if (!menu.open) return;
+        menus.forEach(function (other) { if (other !== menu) other.open = false; });
+        if (menu.classList.contains('notification-menu')) fillBell();
+      });
+    });
+    document.addEventListener('click', function (e) { menus.forEach(function (menu) { if (menu.open && !menu.contains(e.target)) menu.open = false; }); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      menus.forEach(function (menu) { if (menu.open) { menu.open = false; var s = menu.querySelector('summary'); if (s) s.focus(); } });
+    });
+  }
+  // The bell: today's games with their scores, or the next game day.
+  function fillBell() {
+    var box = $('#match-notifications'); if (!box) return;
+    var day = IceDates.today(), nhl = IceDates.nhlDays(day);
+    function link(text, href) { var a = el('a', '', text); a.href = href; return a; }
+    Promise.all(nhl.map(function (d) { return fetch('/api/schedule?date=' + d, {credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }); })).then(async function (all) {
+      var games = [].concat.apply([], all.map(function (p) { return p.games || []; })).filter(function (g) { return IceDates.dayOf(g.start_time_utc) === day; });
+      if (games.length) {
+        var list = el('ul', 'bell-list');
+        games.slice(0, 6).forEach(function (g) {
+          var scored = g.home_score != null && g.away_score != null && g.state !== 'FUT' && g.state !== 'PRE';
+          list.append(el('li', '', scored ? g.away + ' ' + g.away_score + ' – ' + g.home_score + ' ' + g.home : g.away + ' vs ' + g.home + ' · ' + IceDates.time(g.start_time_utc)));
+        });
+        box.replaceChildren(el('p', '', 'Today: ' + games.length + (games.length === 1 ? ' game' : ' games')), list, link('Open Live scores →', '/live'));
+        return;
+      }
+      var next = await window.IceNextGames(day);
+      box.replaceChildren(el('p', '', 'No games today.' + (next ? ' Next games: ' + IceDates.dayLabel(next) + '.' : '')), link(next ? 'See the schedule →' : 'Open Live scores →', next ? '/schedule?day=' + next : '/live'));
+    }).catch(function () { box.replaceChildren(el('p', '', 'Scores could not be loaded just now.'), link('Open Live scores →', '/live')); });
+  }
+  // Phones and small tablets: search, account and sign out live inside the menu, because the header has no room.
+  function setupPhoneMenu() {
+    var sidebar = $('#sidebar'), search = $('#club-search'), actions = $('.header-actions');
+    if (!sidebar || !window.matchMedia) return;
+    var account = el('div', 'sidebar-account'), settings = el('a', '', 'Account settings'), out = el('button', '', 'Sign out');
+    settings.href = '/account'; out.type = 'button';
+    out.addEventListener('click', function () { var b = $('#signout'); if (b) b.click(); });
+    account.append(el('p', 'nav-group', 'Account'), settings, out);
+    var nav = $('#site-nav'); if (nav) nav.after(account);
+    if (!search || !actions) return;
+    var small = window.matchMedia('(max-width: 900px)');
+    function place() { if (small.matches) { if (nav) nav.before(search); } else actions.prepend(search); }
+    place();
+    if (small.addEventListener) small.addEventListener('change', place);
+  }
+
   /* ---------- Phone menu ---------- */
   function setupMenu() {
     var button = $('#menu-toggle'), sidebar = $('#sidebar');
@@ -110,7 +194,7 @@
     sidebar.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) set(false); });
   }
 
-  /* ---------- Date card: Season + Manual date + week strip (one shared component, Dec 2026) ---------- */
+  /* ---------- Date card: Season + Pick a date + week strip (one shared component, Dec 2026) ---------- */
   // Every manual date / season picker uses this card. Dates are the viewer's own date (India time for India);
   // the page's own input stays the source of truth, so its existing listeners and India-date logic are unchanged.
   function todayLocal() { try { return IceDates.today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
@@ -132,10 +216,10 @@
     seasonField.append(el('span', 'ie-dc-label', 'Season'), el('span', 'ie-dc-control ie-dc-select'));
     seasonField.lastChild.append(seasonSel);
     var dateField = el('label', 'ie-dc-field'), dateWrap = el('span', 'ie-dc-control ie-dc-date');
-    dateField.append(el('span', 'ie-dc-label', 'Manual date'), dateWrap);
+    dateField.append(el('span', 'ie-dc-label', 'Pick a date'), dateWrap);
     var oldLabel = input.closest('label');
     if (oldLabel && oldLabel.contains(input)) oldLabel.replaceWith(card); else if (input.parentNode) input.replaceWith(card);
-    if (!input.getAttribute('aria-label')) input.setAttribute('aria-label', 'Manual date');
+    if (!input.getAttribute('aria-label')) input.setAttribute('aria-label', 'Pick a date');
     dateWrap.append(input);
     fields.append(seasonField, dateField);
     var head = el('div', 'ie-dc-head'), month = el('strong', 'ie-dc-month'), side = el('div', 'ie-dc-side');
@@ -323,7 +407,7 @@
       name.title = email;
       var full = $('#profile-email'); if (full) full.textContent = email;
       var avatar = $('#profile-avatar'); if (avatar) avatar.textContent = local.slice(0, 2).toUpperCase();
-      var verify = $('#profile-verify'); if (verify && me.email_verified) verify.hidden = true;
+      var verify = $('#profile-verify'); if (verify) verify.hidden = Boolean(me.email_verified) || me.verification_available === false;
       document.dispatchEvent(new CustomEvent('iceedge:account', {detail: me}));
     }).catch(function () { /* keep the generic label */ });
   }
@@ -336,7 +420,11 @@
       try { localStorage.setItem(KEY, next); } catch (e) { /* private mode: still switch for this page */ }
       apply(next);
     });
+    var kicker = $('#page-kicker'), season = seasonOf(todayLocal());
+    if (kicker) kicker.textContent = 'NHL · ' + seasonLabel(season) + ' season';
+    setupPhoneMenu();
     setupMenu();
+    setupPopovers();
     setupProfile();
     setupStrips();
     setupTips();

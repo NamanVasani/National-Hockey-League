@@ -220,8 +220,8 @@
   document.addEventListener('click', event => {
     if (event.target.closest('#auth-card')) return;
     if (event.target === opener) { viaKeyboard = event.detail === 0; shoot(); return; }
+    // Once the form is open, a click beside it does nothing, so typed text is never lost (Esc still closes it).
     if (state === 'idle') { viaKeyboard = false; shoot(); }
-    else if (state === 'open' || state === 'direct') closeCard();
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { if (state === 'open' || state === 'direct') closeCard(); return; }

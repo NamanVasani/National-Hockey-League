@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 import json
 
 from nhl_five_hour import moment
+from score_decision import rule_success
 
 
 def merge_releases(rows, current):
@@ -27,9 +28,30 @@ def merge_releases(rows, current):
     return sorted(chosen.values(), key=lambda row: order[row['game_id']])
 
 
+def shown_status(row, now=None):
+    """Status for display: a game that has started without a frozen pick is "no pick saved", not still waiting.
+
+    The stored row is never changed (some 10 Dec 2026 rows stayed 'scheduled' for good after their release ended).
+    """
+    if row['status'] == 'scheduled' and not row['captured_at']:
+        try:
+            if moment(json.loads(row['fixture'])['start_time_utc']) < (now or datetime.now(timezone.utc)):
+                return 'missed_deadline'
+        except (KeyError, TypeError, ValueError):
+            pass
+    return row['status']
+
+
+def _rule_result(row):
+    """The owner's winner rule for one settled saved pick: True, False, or None when there is nothing to judge."""
+    if row['status'] == 'excluded' or not (row['captured_at'] and row['prediction'] and row['actual']):
+        return None
+    return rule_success(json.loads(row['prediction'])['score'], json.loads(row['actual'])[:2])
+
+
 def _record(row):
     return {**json.loads(row['fixture']), 'prediction': json.loads(row['prediction']) if row['prediction'] else None,
-            'captured_at': row['captured_at'], 'result': row['status'], 'reason': row['reason'],
+            'captured_at': row['captured_at'], 'result': shown_status(row), 'rule_result': _rule_result(row), 'reason': row['reason'],
             'actual': json.loads(row['actual']) if row['actual'] else None, 'release': row['release']}
 
 
@@ -50,7 +72,8 @@ def progress(fixed_pair, day=None):
     result['records'] = [_record(row) for row in (records if day else records[:200])]
     counts = {}
     for row in every:
-        counts[row['status']] = counts.get(row['status'], 0) + 1
+        status = shown_status(row)
+        counts[status] = counts.get(status, 0) + 1
     settled = sum(counts.get(key, 0) for key in ('exact', 'near_correct', 'missed'))
     successful = counts.get('exact', 0) + counts.get('near_correct', 0)
     result['summary'] = {**counts, 'settled': settled, 'successful': successful,

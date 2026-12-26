@@ -37,6 +37,7 @@ jobs:
       - run: python test_fixed_pair_pin.py
       - run: python test_goal_deadline_fix.py
       - run: python test_goal_picks_every_day.py
+      - run: python test_nhl_goal_rule.py
       - run: python test_live_model_switch.py
       - run: python test_winner_feed.py
       - run: python -m py_compile nhl_winner_feed.py research/data_feed_eval_2026_12.py

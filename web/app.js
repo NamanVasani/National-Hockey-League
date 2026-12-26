@@ -22,11 +22,43 @@ function ageText(seconds) {
   return h < 24 ? `${h} ${h === 1 ? 'hour' : 'hours'} ago` : `${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? 'day' : 'days'} ago`;
 }
 function updatedText(payload) {
-  const age = Number(payload.data_age_seconds);
-  if (Number.isFinite(age) && (age >= 90 || payload.feed_stale)) {
-    return `${payload.feed_stale ? 'Live feed delayed · ' : ''}Data from ${ageText(age)} · refreshes about every 30 minutes`;
-  }
-  return `Updated ${new Date(payload.polled_at).toLocaleTimeString()}`;
+  // Finished or upcoming days cannot be "delayed": the warning only shows while a game is really being played.
+  const games = payload.games || [], age = Number(payload.data_age_seconds);
+  const playing = games.some((game) => ['LIVE', 'CRIT'].includes(game.state));
+  if (!playing) return games.length && games.every((game) => game.state === 'OFF') ? 'All games finished' : '';
+  if (payload.feed_stale) return `Live scores are running late · last update ${ageText(Number.isFinite(age) ? age : 0)}`;
+  return Number.isFinite(age) && age >= 90 ? `Updated ${ageText(age)}` : `Updated ${IceD ? IceD.time(payload.polled_at) : 'just now'}`;
+}
+// Plain period names for people new to hockey: "3rd period", "Overtime", "Shootout".
+function periodWords(period, type) {
+  if (type === 'SO') return 'Shootout';
+  if (type === 'OT') return 'Overtime';
+  const n = Number(period);
+  if (!n) return 'Period unavailable';
+  return n > 3 ? 'Overtime' : `${['1st', '2nd', '3rd'][n - 1]} period`;
+}
+function latestGoalText(game) {
+  if (game.period_type === 'SO' && game.state === 'OFF') return 'Won in shootout';
+  const goal = game.latest_goal;
+  return `Latest goal · ${goal.team} · ${goal.scorer || 'Scorer pending'} · ${periodWords(goal.period)} ${goal.time}`;
+}
+const dayWithYear = (day) => (IceD ? IceD.dayLabel(day, {year: 'numeric'}) : day);
+// "montreal" finds Montréal and "st louis" finds St. Louis (accents and dots are ignored).
+const plainName = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f.]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+function findTeam(teams, text) {
+  const query = plainName(text);
+  if (!query) return null;
+  return teams.find((team) => [team.name, team.abbreviation].some((name) => plainName(name) === query)) ||
+    teams.find((team) => plainName(team.name).includes(query)) || null;
+}
+// "No games on this day" also offers the way to the next game day (theme.js finds it from the schedule).
+async function showNextGames(message, day, isCurrent) {
+  if (!IceD || typeof window.IceNextGames !== 'function') return;
+  const next = await window.IceNextGames(day);
+  if (!next || !isCurrent()) return;
+  const link = node('a', 'module-inline-link next-games-link', `Next games: ${dayWords(next)} →`);
+  link.href = (page !== 'schedule' && next <= liveMaxDay() ? (page === 'live' ? '/live' : '/predictions') : '/schedule') + '?day=' + encodeURIComponent(next);
+  message.append(' ', link);
 }
 
 // Win-chance bars in club colours (team-colors.js): away colour on the left, home colour on the right, widths =
@@ -136,7 +168,7 @@ const localScoreDays = (payload) => (IceD && localMode && Array.isArray(payload.
 const viewToday = () => (localMode ? IceD.today() : nhlGameDay());
 let viewDay = viewToday();
 // Latest local day that still holds games of today's NHL date (in India: tonight's games fall on tomorrow's date).
-const liveMaxDay = () => (localMode ? [viewToday(), IceD.dayOf(Date.parse(nhlGameDay() + 'T23:30:00-05:00'))].sort().at(-1) : nhlGameDay());
+const liveMaxDay = () => (IceD ? [IceD.today(), IceD.dayOf(Date.parse(nhlGameDay() + 'T23:30:00-05:00'))].sort().at(-1) : nhlGameDay());
 let liveDate = viewDay;
 const requestedDay = new URLSearchParams(window.location.search).get('day');
 let liveDayPinned = false;
@@ -146,6 +178,7 @@ if (requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay <= 
   liveDayPinned = true;
 }
 const futureLimit = new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+const scheduleDay = requestedDay && /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && requestedDay >= '2025-07-01' && requestedDay <= futureLimit ? requestedDay : viewDay;
 const previousScores = new Map();
 let liveLoading = false;
 let liveRequest = 0;
@@ -181,7 +214,7 @@ function setGameDayRange(keepValue) {
 setGameDayRange(false);
 if ($('#schedule-date')) {
   const input = $('#schedule-date');
-  input.value = viewDay;
+  input.value = scheduleDay;
   input.min = '2025-07-01';
   input.max = futureLimit;
 }
@@ -362,7 +395,7 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
     if (oldRing && typeof oldRing.remove === 'function') oldRing.remove();
     (ringHost.prepend || ringHost.append).call(ringHost, ringSVG(winnerProbability));
     $('#matchup-bar').replaceChildren(winBar({away: result.away, home: result.home,
-      away_name: result.away_name, home_name: result.home_name}, result.away_probability, 'Away · Home'));
+      away_name: result.away_name, home_name: result.home_name}, result.away_probability));
     $('#prediction-result').hidden = false;
     setMessage(message, [forecastCaution(winnerProbability), result.forecast_message].filter(Boolean).join(' '));
   } catch (error) {
@@ -372,49 +405,44 @@ $('#prediction-form')?.addEventListener('submit', async (event) => {
   }
 });
 
-function teamBlock(code, name, probability) {
-  const wrapper = node('div');
-  const top = node('div', 'team-code');
-  top.append(teamBadge(code), node('strong', '', name));
-  wrapper.append(top, node('small', '', probability === undefined ? code : `${code} · ${percent(probability)}`));
-  return wrapper;
-}
-
 function teamBadge(code) {
-  const badge = node('img', 'team-shield');
-  badge.src = `/logos/${encodeURIComponent(code)}.svg`;
-  badge.alt = code;
-  badge.decoding = 'async';
-  badge.addEventListener('error', () => badge.replaceWith(node('span', 'team-shield', code)), {once: true});
-  return badge;
+  return TeamColors && TeamColors.badge ? TeamColors.badge(code) : node('span', 'team-shield', code);
 }
 
+// One rectangle card for Match schedule and Season archive: status on top, one row and one score per team.
+function sheetCard({chip, final, when, teams, extra}) {
+  const card = node('article', 'sheet-card');
+  const head = node('div', 'sheet-head');
+  head.append(node('span', 'dash-chip' + (final ? ' final' : ''), chip), node('span', 'sheet-when', when));
+  const rows = node('div', 'sheet-teams');
+  const scores = teams.map((team) => team.score);
+  const played = scores.every((score) => score !== null && score !== undefined);
+  for (const team of teams) {
+    const row = node('div', 'sheet-team' + (final && played && team.score === Math.max(...scores) ? ' is-winner' : ''));
+    row.append(teamBadge(team.code), node('span', 'sheet-name', team.name));
+    if (team.note) row.append(node('small', 'sheet-note', team.note));
+    if (played) row.append(node('strong', 'sheet-score', String(team.score)));
+    rows.append(row);
+  }
+  card.append(head, rows, ...extra.filter(Boolean));
+  return card;
+}
 function gameCard(game, index) {
-  const card = node('article', 'game-card');
-  card.style.setProperty('--card-index', String(index));
-
-  const start = new Date(game.start_time_utc);
-  const time = node('div', 'game-time');
-  time.append(
-    node('span', '', IceD ? IceD.date(start) : start.toLocaleDateString([], {month: 'short', day: 'numeric'})),
-    node('strong', '', IceD ? IceD.time(start) : start.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})),
-  );
-
-  const content = node('div', 'game-content');
-  const teams = node('div', 'game-teams');
-  teams.append(
-    teamBlock(game.away, game.away_name),
-    node('b', '', game.state === 'OFF' ? `${game.away_score} — ${game.home_score}` : 'vs'),
-    teamBlock(game.home, game.home_name),
-  );
   const status = liveState(game);
-  const detail = node('div', 'fixture-detail', `${status.label}${game.state === 'OFF' && status.detail ? ' · '+status.detail : ''} · ${game.game_type || 'NHL match'}${game.venue ? ' · ' + game.venue : ''}`);
+  const played = ['LIVE', 'CRIT', 'OFF'].includes(game.state);
+  const start = game.start_time_utc;
   const source = node('a', 'module-inline-link', 'NHL game ↗');
   source.href = `https://www.nhl.com/gamecenter/${Number(game.game_id)}`;
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
-  content.append(teams, detail, source);
-  card.append(time, content);
+  const foot = node('div', 'sheet-foot');
+  foot.append(node('span', '', [game.game_type || 'NHL match', game.venue].filter(Boolean).join(' · ')), source);
+  const card = sheetCard({final: game.state === 'OFF',
+    chip: status.label + (status.detail && status.label !== 'Upcoming' ? ' · ' + status.detail : ''),
+    when: IceD ? IceD.dateTime(start) : new Date(start).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'}),
+    teams: [{code: game.away, name: game.away_name, score: played ? game.away_score : null},
+      {code: game.home, name: game.home_name, score: played ? game.home_score : null}], extra: [foot]});
+  card.style.setProperty('--card-index', String(index));
   return card;
 }
 
@@ -422,9 +450,9 @@ function liveState(game) {
   if (game.state === 'CANCELLED') return {label:'Cancelled',detail:''};
   if (game.time_confirmed === false && game.state !== 'OFF') return {label:'Delayed',detail:'Schedule unconfirmed'};
   if (['FUT', 'PRE'].includes(game.state)) return {label: 'Upcoming', detail: IceD ? IceD.time(game.start_time_utc) : new Date(game.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})};
-  if (game.state === 'OFF') return {label: 'Final', detail: ['OT','SO'].includes(game.period_type) ? game.period_type : ''};
+  if (game.state === 'OFF') return {label: 'Final', detail: ['OT','SO'].includes(game.period_type) ? periodWords(0, game.period_type) : ''};
   if (!['LIVE','CRIT'].includes(game.state)) return {label:'Delayed',detail:'Status unavailable'};
-  const period = ['OT','SO'].includes(game.period_type) ? game.period_type : game.period ? `P${game.period}` : 'Period unavailable';
+  const period = periodWords(game.period, game.period_type);
   return {label: 'Live', detail: `${period} · ${game.clock || 'Clock unavailable'}`};
 }
 
@@ -453,7 +481,7 @@ function liveGameCard(game, index) {
   if (showScore) home.append(node('strong', '', String(game.home_score)));
   home.append(node('b', '', game.home_name), teamBadge(game.home));
   board.append(away, divider, home);
-  const latestGoal = () => node('small', 'latest-goal', `Latest goal · ${game.latest_goal.team} · ${game.latest_goal.scorer || 'Scorer pending'} · P${game.latest_goal.period} ${game.latest_goal.time}`);
+  const latestGoal = () => node('small', 'latest-goal', latestGoalText(game));
 
   if (page !== 'predictions') {
     card.append(top, board);
@@ -474,7 +502,7 @@ function liveGameCard(game, index) {
     if (Number.isFinite(pregameHome) && game.pregame_recorded !== false) probability.append(winBar(game, 1 - pregameHome, 'Pregame'));
     const actualWinner = game.home_score > game.away_score ? game.home_name : game.away_name;
     const correct = game.pregame_result === 'true';
-    const verdict = game.pregame_result === 'not_scored' ? 'not scored' : correct ? 'correct' : 'missed';
+    const verdict = game.pregame_result === 'not_scored' ? 'not scored' : correct ? 'right' : 'wrong';
     picks.append(
       node('span', 'result-line', `Winner · ${actualWinner}`),
       node('span', game.pregame_result === 'not_scored' ? '' : correct ? 'pick-correct' : 'pick-missed',
@@ -552,9 +580,9 @@ function goalieColumn(team, data) {
   const column = node('div', 'centre-goalie');
   column.append(node('strong', '', team));
   if (!data || (!data.goalies.length && !data.team_record)) { column.append(node('small', '', 'No goalie data yet')); return column; }
-  if (data.team_record) column.append(node('small', '', `Team ${data.team_record}${data.team_save_pct ? ' · SV ' + data.team_save_pct.toFixed(3) : ''}`));
+  if (data.team_record) column.append(node('small', '', `Team ${data.team_record}${data.team_save_pct ? ' · Save rate ' + percent(data.team_save_pct) : ''}`));
   for (const goalie of data.goalies) {
-    column.append(node('span', '', `${goalie.name} · ${goalie.record || '—'} · GAA ${goalie.gaa ?? '—'} · SV ${goalie.save_pct ? goalie.save_pct.toFixed(3) : '—'}`));
+    column.append(node('span', '', `${goalie.name} · ${goalie.record || '—'} · Goals against per game ${goalie.gaa ?? '—'} · Save rate ${goalie.save_pct ? percent(goalie.save_pct) : '—'}`));
   }
   return column;
 }
@@ -567,7 +595,7 @@ function renderGameCentre(body, game, data) {
     for (const [side, team] of [['away', game.away], ['home', game.home]]) {
       const column = node('div', 'centre-goalie');
       column.append(node('strong', '', team));
-      for (const g of data.goalies_in_game[side]) column.append(node('span', '', `${g.name} · ${g.saves ?? '—'}/${g.shots ?? '—'} saves${g.save_pct ? ' · SV ' + g.save_pct.toFixed(3) : ''}${g.decision ? ' · ' + g.decision : ''}`));
+      for (const g of data.goalies_in_game[side]) column.append(node('span', '', `${g.name} · ${g.saves ?? '—'}/${g.shots ?? '—'} saves${g.save_pct ? ' · Save rate ' + percent(g.save_pct) : ''}${g.decision ? ' · ' + ({W: 'Win', L: 'Loss', O: 'Overtime loss'}[g.decision] || g.decision) : ''}`));
       row.append(column);
     }
     block.append(row); parts.push(block);
@@ -599,7 +627,6 @@ function renderGameCentre(body, game, data) {
     block.append(row); parts.push(block);
   }
   if (!parts.length) parts.push(node('p', 'forecast-caution', 'The NHL feed has no game-centre numbers for this game yet.'));
-  if (data.note) parts.push(node('p', 'model-note', data.note));
   body.replaceChildren(...parts);
 }
 function gameCentre(game) {
@@ -629,7 +656,7 @@ async function loadOfficialStandings() {
   try {
     const data = await api('/api/nhl/standings');
     if (!data.divisions.length) return;
-    const heading = node('h3', '', `Official NHL standings · ${dayWords(data.date, {day: 'numeric', month: 'short', year: 'numeric'})} `);
+    const heading = node('h3', '', `Official NHL standings · ${dayWithYear(data.date)} `);
     const parts = [heading];
     const selected = $('#history-team')?.value;
     for (const division of data.divisions) {
@@ -684,7 +711,7 @@ function renderPredictionLedger(games) {
       current.append(node('strong', '', `${game.away_score} — ${game.home_score}`));
       if (game.winner_name) current.append(node('small', '', `Live pick · ${game.winner_name}`));
     }
-    const result = game.pregame_result === 'true' ? 'True' : game.pregame_result === 'false' ? 'False' : game.pregame_result === 'not_scored' ? 'Not scored' : 'Pending';
+    const result = game.pregame_result === 'true' ? 'Right' : game.pregame_result === 'false' ? 'Wrong' : game.pregame_result === 'not_scored' ? 'Not scored' : 'Pending';
     const verdict = node('td', `ledger-result ${game.pregame_result}`, result);
     row.append(match, pick, current, verdict);
     return row;
@@ -772,7 +799,7 @@ async function loadLive(gameDate, silent = false) {
     if (page !== 'live') $('#refresh-status').textContent = formatRefresh(payload.refreshed_at).replace('Data refreshed', 'Model updated');
     const host = $('#live-games') || $('#prediction-games');
     if (host) host.replaceChildren(...payload.games.map(liveGameCard));
-    renderDayScores(payload.games, gameDate);
+    renderDayScores(payload.games);
     renderPredictionLedger(payload.games);
     if ($('#prediction-ledger-empty')) {
       const ledgerEmpty = $('#prediction-ledger-empty'), ledger = $('.prediction-ledger');
@@ -786,6 +813,7 @@ async function loadLive(gameDate, silent = false) {
     const retrying = payload.coverage?.retrying_game_ids || [];
     setMessage(message, !payload.games.length ? `No games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}.`
       : retrying.length && page === 'predictions' ? 'Some picks are still being prepared and will appear shortly.' : '');
+    if (!payload.games.length && page !== 'performance' && gameDate >= viewDay) showNextGames(message, gameDate, () => request === liveRequest);
     setText('#live-updated', updatedText(payload));
   } catch (error) {
     if (request !== liveRequest) return;
@@ -811,6 +839,7 @@ async function loadSchedule(gameDate, silent = false) {
     scheduleReady = true;
     if (!payload.games.length) {
       setMessage(message, `No games on this day${localMode ? ' (' + IceD.zoneWords + ')' : ''}. Choose another day.`);
+      if (gameDate >= viewDay) showNextGames(message, gameDate, () => request === scheduleRequest);
       return;
     }
     setMessage(message, `${payload.games.length} match${payload.games.length === 1 ? '' : 'es'} · ${localMode ? 'times in ' + IceD.zoneWords : 'times shown locally'}`);
@@ -878,7 +907,7 @@ async function loadTeamHistory(team) {
       const row = node('tr');
       // Each cell carries its column name so phones can show the row as a small labelled card.
       const cells = [
-        ['Date', node('td', 'history-date', new Date(`${(IceD && game.start_time_utc && IceD.dayOf(game.start_time_utc)) || game.game_date}T12:00:00Z`).toLocaleDateString([], {year: 'numeric', month: 'short', day: 'numeric'}))],
+        ['Date', node('td', 'history-date', dayWithYear((IceD && game.start_time_utc && IceD.dayOf(game.start_time_utc)) || game.game_date))],
         ['Venue', node('td', 'history-venue', game.home_away)],
         ['Opponent', node('td', 'history-opponent', `${game.opponent_name} · ${game.opponent}`)],
         ['Score', node('td', 'history-score', `${game.team_score} — ${game.opponent_score}`)],
@@ -922,9 +951,9 @@ function archiveSeasonList(seasons) {
   });
 }
 function jumpToArchiveDay(day) {
-  const hit = $('#archive-games')?.querySelector(`.archive-game[data-day="${day}"]`) ||
-    [...($('#archive-games')?.querySelectorAll('.archive-game[data-day]') || [])].find((card) => card.getAttribute('data-day') <= day);
-  if (hit) hit.scrollIntoView({block: 'center'});
+  showArchiveDays(day);
+  const hit = [...($('#archive-games')?.querySelectorAll('.archive-day[data-day]') || [])].find((group) => group.getAttribute('data-day') <= day);
+  if (hit) hit.scrollIntoView({block: 'start'});
 }
 function renderSeasonButtons(seasons) {
   if (window.IceDateCard && seasons.length) {
@@ -965,46 +994,51 @@ function savedPickText(game) {
 }
 
 function savedPickResult(game) {
-  return ({true: 'Correct', false: 'Missed', pending: 'Pending', not_scored: 'Not scored'})[game.pregame_result] || 'Not scored';
+  return ({true: 'Right', false: 'Wrong', pending: 'Pending', not_scored: 'Not scored'})[game.pregame_result] || 'Not scored';
 }
 
+const resultWords = (result) => ({WIN: 'Win', LOSS: 'Loss', OTL: 'Overtime loss', DRAW: 'Draw'}[result] ||
+  (result ? result.charAt(0) + result.slice(1).toLowerCase() : ''));
 function archiveGameCard(game) {
-  const card = node('article', 'archive-game');
-  card.setAttribute('data-day', IceD && game.start_time_utc ? IceD.dayOf(game.start_time_utc) : game.game_date);
-  const top = node('div', 'archive-game-head');
-  const label = game.state === 'FINAL' ? 'Final' + (['OT', 'SO'].includes(game.period_type) ? ' · ' + game.period_type : '') :
-    ['LIVE', 'CRIT'].includes(game.state) ? 'In progress' :
-    ['FUT', 'PRE'].includes(game.state) ? 'Upcoming' : game.state;
-  top.append(node('span', 'state-tag ' + (game.state === 'FINAL' ? 'final' : 'upcoming'), label),
-    node('span', '', game.game_type));
-  const board = node('div', 'archive-scoreboard');
-  for (const [index, team] of [game.away, game.home].entries()) {
-    if (index) board.append(node('span', 'archive-divider', '—'));
-    const block = node('div', 'archive-team ' + (index ? 'home' : 'away'));
-    const copy = node('div', 'archive-team-copy');
-    copy.append(node('small', '', index ? 'Home' : 'Away'), node('strong', '', team.name));
-    block.append(teamBadge(team.abbreviation), copy,
-      node('b', 'archive-score', team.score === null ? '—' : String(team.score)));
-    block.append(node('span', 'archive-outcome ' + (team.result ? team.result.toLowerCase() : 'pending'),
-      team.result ? team.result.charAt(0) + team.result.slice(1).toLowerCase() : 'Not settled'));
-    board.append(block);
-  }
+  const final = game.state === 'FINAL';
+  const label = final ? 'Final' + (['OT', 'SO'].includes(game.period_type) ? ' · ' + periodWords(0, game.period_type) : '') :
+    ['LIVE', 'CRIT'].includes(game.state) ? 'In progress' : ['FUT', 'PRE'].includes(game.state) ? 'Upcoming' : game.state;
   const pick = game.pregame;
-  const pregameBar = pick && Number.isFinite(Number(pick.home_probability)) ? winBar({away: game.away.abbreviation, home: game.home.abbreviation,
-    away_name: game.away.name, home_name: game.home.name}, 1 - Number(pick.home_probability), 'Pregame') : null;
-  const footer = node('div', 'archive-game-footer');
-  footer.append(node('strong', '', game.winner_name ? 'Winner · ' + game.winner_name :
-    game.state === 'FINAL' ? 'Draw · no winning team' : 'Win / loss is shown after the final result.'));
-  if (game.venue) footer.append(node('span', '', game.venue));
-  footer.append(node('span', '', 'Saved pregame prediction · ' + savedPickText(game)),
+  const bar = pick && Number.isFinite(Number(pick.home_probability)) ? winBar({away: game.away.abbreviation, home: game.home.abbreviation,
+    away_name: game.away.name, home_name: game.home.name}, 1 - Number(pick.home_probability), 'Win chance before the game') : null;
+  const verdict = node('div', 'sheet-foot');
+  verdict.append(node('span', '', (pick ? 'Winner pick · ' : '') + savedPickText(game)),
     node('strong', `ledger-result ${game.pregame_result || 'not_scored'}`, savedPickResult(game)));
-  if (game.pregame && game.game_date >= performanceStart) {
-    const link = node('a', 'module-inline-link', 'View daily prediction performance ↗');
+  const foot = node('div', 'sheet-foot');
+  foot.append(node('span', '', [game.game_type, game.venue].filter(Boolean).join(' · ')));
+  if (pick && game.game_date >= performanceStart) {
+    const link = node('a', 'module-inline-link', 'That day’s results ↗');
     link.href = '/performance?day=' + encodeURIComponent(IceD && game.start_time_utc ? IceD.dayOf(game.start_time_utc) : game.game_date);
-    footer.append(link);
+    foot.append(link);
   }
-  card.append(top, board, ...(pregameBar ? [pregameBar] : []), footer);
-  return card;
+  return sheetCard({final, chip: label, when: IceD && game.start_time_utc ? IceD.time(game.start_time_utc) : '',
+    teams: [game.away, game.home].map((team) => ({code: team.abbreviation, name: team.name, score: team.score, note: resultWords(team.result)})),
+    extra: [bar, verdict, foot]});
+}
+
+// A few days at a time on the normal page scroll; the date card and "Show more days" open the rest.
+const ARCHIVE_STEP = 4;
+let archiveDays = [];
+let archiveDayKeys = [];
+let archiveShown = ARCHIVE_STEP;
+function renderArchiveDays() {
+  const parts = archiveDays.slice(0, archiveShown).map((build) => build());
+  if (archiveDays.length > archiveShown) {
+    const more = node('button', 'secondary-button archive-more', 'Show more days');
+    more.type = 'button';
+    more.addEventListener('click', () => { archiveShown += ARCHIVE_STEP; renderArchiveDays(); });
+    parts.push(more);
+  }
+  $('#archive-games').replaceChildren(...parts);
+}
+function showArchiveDays(day) {
+  const index = archiveDayKeys.findIndex((key) => key <= day);
+  if (index >= archiveShown) { archiveShown = index + ARCHIVE_STEP; renderArchiveDays(); }
 }
 
 async function loadArchiveSeason(season, silent = false) {
@@ -1037,23 +1071,24 @@ async function loadArchiveSeason(season, silent = false) {
       if (!groups.has(day)) groups.set(day, []);
       groups.get(day).push(game);
     }
-    const fragment = document.createDocumentFragment();
-    for (const [day, matches] of [...groups].sort((a, b) => b[0].localeCompare(a[0]))) {
+    archiveDays = [...groups].sort((a, b) => b[0].localeCompare(a[0])).map(([day, matches]) => () => {
       const group = node('section', 'archive-day');
+      group.setAttribute('data-day', day);
       const header = node('div', 'archive-day-head');
-      const label = new Date(day + 'T12:00:00Z').toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-      header.append(node('h3', '', label), node('span', '', matches.length + (matches.length === 1 ? ' match' : ' matches')));
+      header.append(node('h3', '', dayWithYear(day)), node('span', '', matches.length + (matches.length === 1 ? ' match' : ' matches')));
       const games = node('div', 'archive-games');
       games.append(...matches.map(archiveGameCard));
       group.append(header, games);
-      fragment.append(group);
-    }
-    const scrollPosition = silent ? $('#archive-games').scrollTop : 0;
-    $('#archive-games').replaceChildren(fragment);
-    $('#archive-games').scrollTop = scrollPosition;
+      return group;
+    });
+    archiveDayKeys = [...groups.keys()].sort().reverse();
+    if (!silent) archiveShown = ARCHIVE_STEP;
+    renderArchiveDays();
     const summary = $('#archive-summary');
     summary.replaceChildren(...[
-      ['Matches so far', archive.total_games], ['Completed', archive.completed_games], ['Goals scored', archive.total_goals],
+      ['Matches so far', archive.total_games],
+      ...(archive.completed_games === archive.total_games ? [] : [['Completed', archive.completed_games]]),  // the same number twice says nothing
+      ['Goals scored', archive.total_goals],
     ].map(([label, value]) => {
       const item = node('div');
       item.append(node('strong', '', String(value)), node('span', '', label));
@@ -1360,12 +1395,12 @@ function renderAccuracyChart(days, homeBaseline) {
   const successes = scored.reduce((sum, day) => sum + day.success_points, 0);
   const total = scored.reduce((sum, day) => sum + day.success_points + day.failure_points, 0);
   $('#trend-value').textContent = total ? percent(successes / total) : '—';
-  $('#trend-value').append(node('small', '', total ? `${successes} / ${total} correct` : 'No settled picks'));
+  $('#trend-value').append(node('small', '', total ? `${successes} of ${total} right` : 'No settled picks'));
   const gaugeHost = $('#accuracy-gauge');
   if (gaugeHost) {
     if (total) {
       const text = node('div', 'ie-gauge-text');
-      text.append(node('strong', '', percent(successes / total)), node('small', '', `${successes} / ${total} correct`));
+      text.append(node('strong', '', percent(successes / total)), node('small', '', `${successes} of ${total} right`));
       gaugeHost.replaceChildren(gaugeSVG(successes / total, homeBaseline), text);
       if (typeof homeBaseline === 'number') {
         const legend = node('p', 'ie-legend');
@@ -1382,11 +1417,8 @@ function renderAccuracyChart(days, homeBaseline) {
   // 7-day trend replaced by the calibration curve (renderCalibration), owner request 26 Dec 2026.
 }
 
-function renderDayScores(games, day) {
-  const updates = games.filter((game) => game.latest_goal).map((game) =>
-    node('p', '', `${game.away} @ ${game.home} · ${game.latest_goal.team} goal · ${game.latest_goal.scorer || 'Scorer pending'} · P${game.latest_goal.period} ${game.latest_goal.time}`));
-  $('#match-notifications').replaceChildren(node('p', '', `Game day · ${dayWords(day)}`), ...updates.slice(0, 5));
-  if (!updates.length) $('#match-notifications').append(node('p', '', 'No goal updates for the selected day yet.'));
+// The bell's box itself is filled by theme.js on every page.
+function renderDayScores(games) {
   $('.notification-dot').hidden = !games.some((game) => ['LIVE', 'CRIT'].includes(game.state) && game.latest_goal);
 }
 
@@ -1398,24 +1430,24 @@ function renderClubForm(history) {
   $('#form-caption').textContent = `${history.team_name} · oldest → latest`;
   $('#club-form').replaceChildren(...recent.reverse().map((game) => {
     const marker = node('span', game.result === 'L' ? 'loss' : game.result === 'OTL' ? 'ot' : '', game.result === 'OTL' ? 'OT' : game.result);
-    marker.title = `${game.game_date} · ${game.opponent_name} · ${game.team_score}–${game.opponent_score} · ${game.result}`;
+    marker.title = `${dayWithYear(game.game_date)} · ${game.opponent_name} · ${game.team_score}–${game.opponent_score} · ${game.result}`;
     return marker;
   }));
 }
 
 $('#club-search').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const query = $('#club-query').value.trim().toLowerCase();
-  const team = dashboardTeams.find((club) => [club.name, club.abbreviation].some((name) => name.toLowerCase() === query)) ||
-    (query ? dashboardTeams.find((club) => club.name.toLowerCase().includes(query)) : null);
+  const team = findTeam(dashboardTeams, $('#club-query').value);
   if (!team) {
-    setMessage($('#page-message'), 'Choose an NHL team name or abbreviation from the search list.');
+    const words = 'No team found. Try a name like Boston or a code like BOS.';
+    if (typeof window.IceSearchNote === 'function') window.IceSearchNote(words); else setMessage($('#page-message'), words);
     return;
   }
   if (page !== 'teams') {
     window.location.assign('/teams?team=' + encodeURIComponent(team.abbreviation));
     return;
   }
+  if (typeof window.IceCloseMenu === 'function') window.IceCloseMenu();
   $('#history-team').value = team.abbreviation;
   await loadTeamHistory(team.abbreviation);
 });
@@ -1526,7 +1558,7 @@ function dashPickRow(game, goals) {
   boxes.append(winner, goal);
   row.append(boxes);
   if (kind === 'final') {
-    const verdict = game.pregame_result === 'true' ? 'Winner pick correct' : game.pregame_result === 'false' ? 'Winner pick missed' : 'Winner pick not scored';
+    const verdict = game.pregame_result === 'true' ? 'Winner pick right' : game.pregame_result === 'false' ? 'Winner pick wrong' : 'Winner pick not scored';
     row.append(node('small', game.pregame_result === 'true' ? 'pick-correct' : game.pregame_result === 'false' ? 'pick-missed' : 'dash-note', verdict));
   }
   return row;
@@ -1546,6 +1578,7 @@ async function loadDashboard() {
       const first = games.find((game) => ['FUT', 'PRE'].includes(game.state));
       setText('#dash-games-note', first ? `next at ${IceD ? IceD.time(first.start_time_utc) : new Date(first.start_time_utc).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}` : 'all started');
       setMessage(message, '');
+      setText('#dash-picks-title', 'Today’s picks');
       dashCounts(games);
       const goals = await dashGoalPicks(today);
       $('#dash-picks').replaceChildren(...games.map((game) => dashPickRow(game, goals)));
@@ -1553,21 +1586,27 @@ async function loadDashboard() {
       return;
     }
     // No games today: show the next game day from the schedule (future picks are not shown early).
-    dashCounts([]);
-    $('#dash-picks').replaceChildren();
     for (let offset = 1; offset <= 10; offset++) {
       const day = dashDay(offset);
       let upcoming = [];
       try { upcoming = await dayGames('/api/schedule', day); } catch (_error) { break; }
       if (!upcoming.length) continue;
+      // Tonight's NHL games fall on tomorrow's India date, so their picks can already be saved: show them.
+      const picked = new Map();
+      if (day <= liveMaxDay()) {
+        try { for (const game of await dayGames('/api/estimates', day)) if (game.forecasts_ready !== false && game.pregame_winner_name) picked.set(String(game.game_id), game); } catch (_error) { /* the fixtures still show */ }
+      }
+      const goals = picked.size ? await dashGoalPicks(day) : null;
+      setText('#dash-picks-title', `Next games · ${dayWords(day)}`);
       setText('#dash-games-note', `next games ${dayWords(day)}`);
-      setMessage(message, `No games today. Next games: ${dayWords(day, {weekday: 'long', day: 'numeric', month: 'short'})}. Picks appear on the day.`);
-      const shownFixtures = upcoming.slice(0, 8);
-      for (const [kind, n] of [['all', shownFixtures.length], ['live', 0], ['upcoming', shownFixtures.length], ['final', 0]]) setText(`#dash-count-${kind}`, String(n));
-      $('#dash-picks').replaceChildren(...shownFixtures.map((game) => {
+      setMessage(message, picked.size ? '' : 'Picks for these games are not out yet.');
+      dashCounts(upcoming);
+      $('#dash-picks').replaceChildren(...upcoming.map((game) => {
+        const estimate = picked.get(String(game.game_id));
+        if (estimate) return dashPickRow(estimate, goals);
         const row = node('a', 'dash-pick dash-card dash-fixture');
         row.setAttribute('data-kind', 'upcoming');
-        row.href = '/schedule';
+        row.href = '/schedule?day=' + encodeURIComponent(day);
         const head = node('div', 'dash-pick-head');
         head.append(node('span', 'dash-chip upcoming', dayWords(day)), node('span', 'dash-when', dashTime(game.start_time_utc)));
         const teams = node('div', 'dash-teams');
@@ -1580,6 +1619,8 @@ async function loadDashboard() {
       applyDashFilter();
       return;
     }
+    dashCounts([]);
+    $('#dash-picks').replaceChildren();
     setText('#dash-games-note', 'no games soon');
     setMessage(message, 'No games in the next few days.');
   })();
@@ -1593,7 +1634,7 @@ async function loadDashboard() {
     const [right, total] = sum(days);
     setText('#dash-accuracy', total ? percent(right / total) : '—');
     setText('#dash-accuracy-note', total ? `${right} of ${total} picks right` : 'no finished picks yet');
-    const weekStart = dashDay(-7);
+    const weekStart = dashDay(-6);  // today and the 6 days before it = 7 dates
     const [weekRight, weekTotal] = sum(days.filter((day) => day.date >= weekStart));
     setText('#dash-week', weekTotal ? percent(weekRight / weekTotal) : '—');
     setText('#dash-week-note', weekTotal ? `${weekRight} of ${weekTotal} right` : 'no finished picks');
@@ -1628,14 +1669,16 @@ if (page === 'dashboard') {
 if (page === 'account') {
   const show = (me) => {
     setText('#account-email', me.email);
-    setText('#account-verified', me.email_verified ? 'Verified' : 'Not verified yet');
-    if (!me.email_verified && $('#account-verified')) {
+    const canEmail = me.verification_available !== false;
+    setText('#account-verified', me.email_verified ? 'Verified' : canEmail ? 'Not verified yet' : 'Email checks are not available yet. Your account works without one.');
+    if (!me.email_verified && canEmail && $('#account-verified')) {
       const link = node('a', 'module-inline-link', 'Verify now ↗');
       link.href = '/verify-email';
       $('#account-verified').append(' · ', link);
     }
-    $('#account-password').disabled = me.verification_available === false;
-    if (me.verification_available === false) setText('#account-message', 'Password links need email delivery, which is not set up on this server yet.');
+    // What cannot work is not offered: without email delivery there is no link to send.
+    $('#account-password').hidden = !canEmail;
+    setText('#account-password-state', canEmail ? 'We can email you a link to change it.' : 'Password change by email is not available yet.');
     $('#account-password').dataset.email = me.email;
   };
   api('/api/account').then(show).catch((error) => setText('#account-message', error.message));

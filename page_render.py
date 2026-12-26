@@ -36,7 +36,7 @@ def render_page(path, fixed_goals=False):
                       lambda match: '<!-- page:' + key + ' -->' + FIXED_GOALS_HTML + '<!-- /page -->', html, flags=re.S)
         heading, description = ('Goal predictions' if key == 'goal-prediction' else 'Goal prediction performance'), (
             'Predicted final scores from each team’s recent attack and defence.' if key == 'goal-prediction'
-            else 'How the saved final-score predictions turned out.')
+            else 'Every saved goal pick, checked against the real final score.')
         # The date card (theme.js) replaces the old day buttons; the retired model's results are no longer shown.
         html = re.sub(r'\s*<button id="fixed-(?:prev|today|next)"[^>]*>.*?</button>', '', html)
         html = re.sub(r'\s*<details><summary>Previous frozen trial</summary><div id="fixed-history"></div></details>', '', html)
@@ -80,8 +80,8 @@ def render_page(path, fixed_goals=False):
         html = html.replace('/sports.css?v=1', '/sports.css?v=7').replace('/sports.css?v=5', '/sports.css?v=7').replace('/sports.css?v=6', '/sports.css?v=7')
         html = html.replace('<span>Match day</span>', '<span>Your date</span>')  # theme.js adds the zone, e.g. India time
     if fixed_goals:
-        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=3')
+        html = html.replace('/goal-app.js?v=19', '/fixed-goals.js?v=4')
     # 'Tested on past games' removed from every page (owner request, 26 Dec 2026).
-    if key == 'performance' or (key == 'goal-prediction' and not fixed_goals):
+    if key == 'goal-prediction' and not fixed_goals:
         html = re.sub(r'<p class="page-intro">.*?</p>', '', html, flags=re.S)
     return html

@@ -45,8 +45,7 @@
   const bg = background.getContext('2d');
   const clubs = {};
   for (const code of ['EDM', 'TOR']) {
-    const badge = new Image(); badge.src = '/logos/' + code + '.svg';
-    badge.onload = () => { clubs[code] = badge; if (paused) draw(); };
+    clubs[code] = null;  // no club artwork (26 Dec 2026)
   }
   function path(context, d, fill, stroke, lineWidth = 1) {
     const p = new Path2D(d);

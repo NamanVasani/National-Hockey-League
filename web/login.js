@@ -28,6 +28,22 @@ for (const provider of ['google', 'apple']) {
   });
 }
 
+// Only offer what works: hide sign-in buttons that are not set up, and say so before a click when a
+// password reset email cannot be sent. If this check fails, everything stays visible as before.
+(async () => {
+  try {
+    const response = await fetch('/api/auth/providers');
+    if (!response.ok) return;
+    const status = await response.json();
+    for (const provider of ['google', 'apple']) $(`#${provider}-login`).hidden = !status[provider];
+    if ($('#social-block')) $('#social-block').hidden = !status.google && !status.apple;
+    if (status.password_reset === false && $('#forgot-link')) {
+      $('#forgot-link').hidden = true;
+      $('#forgot-note').hidden = false;
+    }
+  } catch (_error) { /* keep the page as it is */ }
+})();
+
 function setMode(next) {
   mode = next;
   const signup = mode === 'signup';
@@ -39,6 +55,8 @@ function setMode(next) {
   $('#auth-toggle').textContent = signup ? 'Sign in' : 'Create an account';
   $('#auth-password').autocomplete = signup ? 'new-password' : 'current-password';
   if ($('#password-rule')) $('#password-rule').hidden = !signup;
+  if ($('#auth-row')) $('#auth-row').classList.toggle('is-signup', signup);
+  $('#auth-password').placeholder = signup ? 'For example Hockey@24' : 'Your password';
   $('#auth-message').textContent = '';
 }
 $('#auth-toggle').addEventListener('click', () => setMode(mode === 'login' ? 'signup' : 'login'));

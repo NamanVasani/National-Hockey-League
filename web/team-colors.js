@@ -63,7 +63,18 @@
   function currentTheme() {
     try { return root.document && root.document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; }
   }
-  var api = {TEAMS: TEAMS, SIMILAR: SIMILAR, pair: pair, contrast: contrast, distance: distance, textOn: textOn, currentTheme: currentTheme};
+  // Team letters on the club's own colour. No NHL or club artwork is used anywhere (26 Dec 2026).
+  function badge(code, name) {
+    var item = root.document.createElement('span'), color = (club(code) || [NEUTRAL])[0];
+    item.className = 'team-shield team-letters';
+    item.textContent = String(code || '');
+    item.title = name || String(code || '');
+    item.setAttribute('aria-hidden', 'true');  // the team name is always written next to it
+    item.style.background = color;
+    item.style.color = textOn(color);
+    return item;
+  }
+  var api = {TEAMS: TEAMS, badge: badge, SIMILAR: SIMILAR, pair: pair, contrast: contrast, distance: distance, textOn: textOn, currentTheme: currentTheme};
   root.IceTeamColors = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

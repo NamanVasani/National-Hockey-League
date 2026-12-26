@@ -42,11 +42,11 @@ PAGE_ROUTES = {
     '/goal-prediction': ('goal-prediction', 'Goal prediction', 'Live goal & point predictions', 'Integer final-score predictions for actual fixtures, updated with the live game.'),
     '/goal-performance': ('goal-performance', 'Goal performance', 'Goal prediction performance', 'Exact-score results for pregame and genuinely observed live forecasts.'),
     '/': ('dashboard', 'Dashboard', 'Today on the ice', 'Today’s picks, live games and how the picks are doing.'),
-    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, periods, goals and results—without prediction picks.'),
+    '/live': ('live', 'Live Scores', 'Live scores & results', 'Scores, goals and results, updated by themselves.'),
     '/predictions': ('predictions', 'Match Predictions', 'Match predictions', 'Today’s pregame picks and changing in-game estimates, in one place.'),
     '/my-team': ('my-team', 'Will My Team Win?', 'Will my team win?', 'Build your own matchup and explore your favourite team’s chances.'),
     '/schedule': ('schedule', 'Match Schedule', 'Match schedule', 'Past and upcoming games by date.'),
-    '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
+    '/performance': ('performance', 'Performance', 'Prediction performance', 'How often the winner picks were right this season.'),
     '/archive': ('archive', 'Season Archive', 'Season archive', 'Every played game, score and result, newest first.'),
     '/teams': ('teams', 'Team Records', 'Team records', 'Standings, recent form and previous game results.'),
     '/guide': ('guide', 'Hockey Guide', 'Hockey guide', 'The NHL, its rules and how to read IceEdge, in two minutes.'),
@@ -441,11 +441,9 @@ class CommonHandler(BaseHTTPRequestHandler):
             self._asset('iceedge-cinematic-poster.png', 'image/png')
         elif parsed.path == '/iceedge-mark.svg':
             self._asset('iceedge-mark.svg', 'image/svg+xml')
-        elif parsed.path.startswith('/logos/') and parsed.path in {f"/logos/{team['abbreviation']}.svg"
-                             for team in self._active_teams()}:
-            self._asset('logos/' + parsed.path.rsplit('/', 1)[-1], 'image/svg+xml')
         elif parsed.path == '/api/auth/providers':
-            self._json(200, auth.provider_status(self._base_url()))
+            self._json(200, {**auth.provider_status(self._base_url()),
+                             'password_reset': auth.mail_settings(self._base_url()) is not None})
         elif parsed.path in ('/api/auth/google', '/api/auth/apple'):
             provider = parsed.path.rsplit('/', 1)[-1]
             query = parse_qs(parsed.query, keep_blank_values=True)

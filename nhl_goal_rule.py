@@ -55,7 +55,7 @@ def summarize(rows, day=None):
     ordered = sorted(days.values(), key=lambda entry: entry['date'], reverse=True)
     success = sum(entry['success_points'] for entry in ordered)
     failure = sum(entry['failure_points'] for entry in ordered)
-    return {'rule': 'Predicted winner wins and one score exact or both within ±1 (or both exact).',
+    return {'rule': 'The predicted winner wins, and one score is exact or both are within 1 goal.',
             'overall': {'success_points': success, 'failure_points': failure,
                         'pending': sum(entry['pending'] for entry in ordered),
                         'not_predicted': sum(entry['not_predicted'] for entry in ordered),
@@ -64,8 +64,11 @@ def summarize(rows, day=None):
 
 
 def performance(service, release, day=None):
+    # Every release counts, one row per game (26 Dec 2026): a new goal-model release used to hide all earlier picks
+    # here. Saved rows are only read; merging and the "no pick saved" status exist on screen only.
+    from nhl_goal_display import merge_releases, shown_status
+    keys = ('game_id', 'game_date', 'fixture', 'prediction', 'captured_at', 'status', 'actual', 'release')
     with service.ledger() as db:
-        rows = db.execute('SELECT game_id, game_date, fixture, prediction, captured_at, status, actual '
-                          'FROM fixed_pair_picks WHERE release=?', (release,)).fetchall()
-    keys = ('game_id', 'game_date', 'fixture', 'prediction', 'captured_at', 'status', 'actual')
-    return summarize([dict(zip(keys, row)) for row in rows], day)
+        rows = db.execute(f'SELECT {", ".join(keys)} FROM fixed_pair_picks ORDER BY game_id').fetchall()
+    merged = merge_releases([dict(zip(keys, row)) for row in rows], release)
+    return summarize([{**row, 'status': shown_status(row)} for row in merged], day)
