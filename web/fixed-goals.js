@@ -227,15 +227,13 @@
     const ordered=[...fixed.records];
     if(D) ordered.sort((a,b)=>String(a.start_time_utc).localeCompare(String(b.start_time_utc))||0);
     $('#fixed-games').replaceChildren(...ordered.map(row=>{const item=card(row);if(verdict(row)==='not_predicted')item.className+=' goal-capture-missed';return item;}));
-    if(!fixed.records.length) $('#fixed-games').append(make('p','No NHL games on this day'+(D?' ('+D.zoneWords+')':'')+'.','sport-empty'));
+    if(!fixed.records.length&&typeof window.IceNoGames!=='function') $('#fixed-games').append(make('p','No NHL games on this day'+(D?' ('+D.zoneWords+')':'')+'.','sport-empty'));
     // A delay only matters while a game of this day is being played; finished and future days say nothing.
     const playing=fixed.records.some(r=>!r.actual&&r.captured_at&&Date.now()-new Date(r.start_time_utc)>0&&Date.now()-new Date(r.start_time_utc)<4*3600000);
     $('#fixed-status').textContent=fixed.error|| (payload.feed_stale&&playing ? 'Scores are running late and will update by themselves.' : '');
     const day=$('#fixed-date').value;
-    if(!fixed.records.length&&day>=today()&&typeof window.IceNextGames==='function') window.IceNextGames(day).then(next=>{
-      if(!next||$('#fixed-date').value!==day||$('#fixed-status').querySelector('a')) return;
-      const link=make('a','Next games: '+dayLabel(next)+' →','module-inline-link next-games-link');
-      link.href=window.location.pathname+'?day='+encodeURIComponent(next);$('#fixed-status').append(link);});
+    if(!fixed.records.length&&!fixed.error&&typeof window.IceNoGames==='function') window.IceNoGames($('#fixed-status'),day,{
+      isCurrent:()=>$('#fixed-date').value===day,link:next=>'/goal-prediction?day='+encodeURIComponent(next)});
     // The retired goal model's results are no longer shown (review 26 Dec).
   }
   async function load() {
