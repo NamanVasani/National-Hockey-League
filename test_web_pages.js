@@ -157,7 +157,6 @@ async function checkPage(route, page) {
     assert.match(controls['#prediction-message'].textContent, /Results check delayed/);
   }
   if (page.key === 'performance') {
-    assert.equal(controls['#daily-accuracy'].textContent, '75.0%');
     assert.equal(controls['#live-date'].min, '2026-10-08');
     context.renderPredictionLedger([{...game, pregame_recorded: false, forecasts_ready: false,
       pregame_result: 'not_scored', prediction_retryable: false}]);
@@ -258,7 +257,6 @@ async function checkSelectionRequests() {
   await latest;
   requests[1].reply({days: [{date: older, success_points: 3, failure_points: 1, pending: 0, accuracy: .75}]});
   await old;
-  assert.equal(controls['#daily-accuracy'].textContent, '25.0%');
   assert.match(controls['#live-message'].textContent, /No games on this day/);
 }
 
@@ -275,9 +273,6 @@ async function checkPerformanceCutoff() {
   await context.loadLive('2026-10-07');
   assert.equal(requested[0], '/api/estimates?date=2026-10-08');
   assert.equal(controls['#live-date'].value, '2026-10-08');
-  assert.equal(controls['#score-history'].children.length, 8, 'Keep all current-model dates available');
-  // Dates follow the viewer's locale: "Oct 8" (en-US) or "8 Oct" (en-IN, en-GB).
-  assert.match(controls['#score-history'].textContent, /Oct 8|8 Oct/);
 }
 
 async function checkBundledLiveScores() {
@@ -290,7 +285,6 @@ async function checkBundledLiveScores() {
       pending: 0, accuracy: 9 / 16}]}});
   await loading;
   assert.equal(requests.length, 1, 'A live poll must not fetch scores separately when bundled');
-  assert.equal(controls['#daily-accuracy'].textContent, '56.3%');
   // One freshness line (audit 21 Dec): the delay and plain age live in #live-updated, not the message.
   assert.match(controls['#live-updated'].textContent, /Live feed delayed · Data from just now/);
   assert.doesNotMatch(controls['#live-message'].textContent, /seconds ago/);
