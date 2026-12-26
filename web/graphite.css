@@ -984,3 +984,36 @@ html[data-theme] .account-actions { display:flex; flex-wrap:wrap; gap:10px; }
 }
 html[data-theme] .chart-plot svg * { vector-effect:non-scaling-stroke; }
 html[data-theme] #match-lab #prediction-form,html[data-theme] #match-lab .team-picker,html[data-theme] #match-lab .form-bottom,html[data-theme] #match-lab .ie-date-card { max-width:none; width:100%; box-sizing:border-box; }
+
+/* Is the model on track? — single area chart (26 Dec 2026) */
+html[data-theme] #reliability-card .track-plot { height:auto; min-height:0; }
+html[data-theme] #reliability-card svg.track-area { display:block; width:100%; height:auto; overflow:visible; }
+html[data-theme] .track-area .track-grid { stroke:currentColor; stroke-opacity:.12; stroke-width:1; }
+html[data-theme] .track-area .track-axis { fill:currentColor; fill-opacity:.7; font-size:16px; }
+html[data-theme] .track-area .track-band { fill:#69c1ff; fill-opacity:.16; }
+html[data-theme] .track-area .track-fill { fill:#69c1ff; fill-opacity:.28; }
+html[data-theme] .track-area .track-line { fill:none; stroke:#2f8fd1; stroke-width:3; stroke-linejoin:round; }
+html[data-theme] .track-area .track-dot { fill:#fff; stroke:#2f8fd1; stroke-width:2.5; }
+html[data-theme] .track-area .track-expected { stroke:#C9952B; stroke-width:2; stroke-dasharray:8 6; }
+html[data-theme] .track-area .track-home { stroke:#8A94A3; stroke-width:2; stroke-dasharray:3 5; }
+html[data-theme] #reliability-card .chart-legend { font-size:16px; margin-top:12px; }
+
+/* line gaps + last label fix for the on-track chart */
+html[data-theme] .track-area .track-line, html[data-theme] .ie-calibration .cal-line { stroke-dasharray:none !important; animation:none !important; }
+html[data-theme] .chart-legend .lg-week i { width:18px; border-top:3px solid #2f8fd1; }
+html[data-theme] .chart-legend .lg-band i { width:18px; height:10px; background:#69c1ff; opacity:.35; }
+/* Donut for overall accuracy */
+html[data-theme] .ie-gauge { width:220px; }
+html[data-theme] .ie-gauge svg.ie-donut .value-arc { animation:none; stroke-dashoffset:0; }
+html[data-theme] .ie-gauge .ie-gauge-text { position:absolute; left:0; right:0; top:0; height:220px; margin:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+html[data-theme] .ie-gauge .ie-legend { margin-top:12px; text-align:center; }
+/* Calibration curve */
+html[data-theme] svg.ie-calibration { display:block; width:100%; height:auto; overflow:visible; }
+html[data-theme] .ie-calibration .cal-grid { stroke:currentColor; stroke-opacity:.12; }
+html[data-theme] .ie-calibration .cal-axis { fill:currentColor; fill-opacity:.7; font-size:16px; }
+html[data-theme] .ie-calibration .cal-perfect { stroke:#8A94A3; stroke-width:2; stroke-dasharray:6 6; }
+html[data-theme] .ie-calibration .cal-range { stroke:#2f8fd1; stroke-opacity:.35; stroke-width:6; stroke-linecap:round; }
+html[data-theme] .ie-calibration .cal-line { fill:none; stroke:#2f8fd1; stroke-width:3; }
+html[data-theme] .ie-calibration .cal-dot { fill:#69c1ff; stroke:#fff; stroke-width:2.5; }
+html[data-theme] .accuracy-card .chart-plot { height:auto; min-height:0; }
+html[data-theme] .cal-caption { font-size:16px; color:var(--muted); margin:6px 0 0; }
