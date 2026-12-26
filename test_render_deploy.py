@@ -135,8 +135,8 @@ def check_postgres_store_and_slim_server(url):
     assert b'Select two current NHL teams.' in error['body']
     missing = _request(application, '/api/schedule?date=2099-01-01', cookie=cookie)
     assert missing['status'].startswith('400') and b'not available' in missing['body']
-    assert _request(application, '/logos/TOR.svg', cookie=cookie)['status'].startswith('200')
-    assert _request(application, '/logos/XYZ.svg', cookie=cookie)['status'].startswith('404')
+    # Team letters replaced the league artwork (26 Dec 2026): no logo file is served any more.
+    assert _request(application, '/logos/TOR.svg', cookie=cookie)['status'].startswith('404')
     assert _request(application, '/ready')['status'].startswith('200')
     login = _request(application, '/api/auth/login', 'POST',
                      {'email': 'reader@render-test.invalid', 'password': 'wrong-password-123456'})

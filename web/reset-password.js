@@ -9,6 +9,15 @@ requestForm.hidden = Boolean(token);
 confirmForm.hidden = !token;
 select('#recovery-again').hidden = !token;
 if (token) message.textContent = 'Choose a password with at least 8 characters, a capital letter, a number and a symbol like @. Submitting will sign out all previous sessions.';
+// Without email delivery a link can never arrive, so say that instead of showing the form.
+if (!token) (async () => {
+  try {
+    const response = await fetch('/api/auth/providers');
+    if (!response.ok || (await response.json()).password_reset !== false) return;
+    requestForm.hidden = true;
+    select('#recovery-intro').textContent = 'Password reset is not available yet, because IceEdge cannot send emails. If you know your password, you can still sign in.';
+  } catch (_error) { /* keep the form */ }
+})();
 let busy = false;
 async function submit(path, payload) {
   if (busy) return;

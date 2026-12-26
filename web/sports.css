@@ -136,7 +136,7 @@
 .centre-table{width:100%;border-collapse:collapse;font-size:1rem}
 .centre-table td,.centre-table th{padding:.25rem .4rem;border-bottom:1px solid rgba(255,255,255,.08);text-align:center}
 .centre-table tr th:nth-child(2){font-weight:500;opacity:.75}
-.centre-table td.centre-lead{font-weight:800;color:#7fe3d8}
+.centre-table td.centre-lead{font-weight:800;color:var(--accent)}
 .centre-goalies{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .centre-goalie{display:flex;flex-direction:column;gap:.15rem;font-size:1rem}
 .centre-series{font-size:1rem;margin:.4rem 0}

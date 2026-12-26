@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#07121d">
   <link rel="icon" href="/iceedge-mark.svg" type="image/svg+xml">
   <title>Access IceEdge — NHL Live Intelligence</title>
-  <link rel="stylesheet" href="/shot-login.css?v=2">
+  <link rel="stylesheet" href="/shot-login.css?v=3">
   <link rel="preload" href="/shot-arena.jpg" as="image">
-  <script src="/login.js" defer></script>
-  <script src="/shot.js?v=3" defer></script>
+  <script src="/login.js?v=2" defer></script>
+  <script src="/shot.js?v=4" defer></script>
 </head>
 <body class="shot-page">
   <h1 class="visually-hidden">Sign in to IceEdge</h1>
@@ -26,23 +26,26 @@
       <label class="field"><span>Email</span><input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required></label>
       <label class="field"><span>Password</span>
         <span class="password-wrap">
-          <input id="auth-password" type="password" autocomplete="current-password" placeholder="8+ characters, e.g. Hockey@24" minlength="8" maxlength="128" required>
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="Your password" minlength="8" maxlength="128" required>
           <button id="password-toggle" class="password-toggle" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
         </span>
       </label>
       <p id="password-rule" class="password-rule" hidden>Use 8+ characters with a capital letter, a number and a symbol.</p>
-      <div class="auth-row">
+      <div class="auth-row" id="auth-row">
         <label class="remember"><input id="auth-remember" type="checkbox" checked> Remember me</label>
-        <a href="/reset-password">Forgot password?</a>
+        <a id="forgot-link" href="/reset-password">Forgot password?</a>
+        <span id="forgot-note" class="forgot-note" hidden>Password reset is not available yet.</span>
       </div>
       <button id="auth-submit" class="auth-submit" type="submit">Sign in</button>
     </form>
     <p id="auth-message" class="auth-message" role="status" aria-live="polite"></p>
     <p class="auth-switch"><span id="auth-switch-text">New to IceEdge?</span> <button id="auth-toggle" class="auth-toggle" type="button">Create an account</button></p>
+    <div id="social-block">
     <div class="auth-divider"><span>or</span></div>
     <div class="social-login" aria-label="Other ways to sign in">
       <a id="apple-login" href="/api/auth/apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.9-1.1-2.9-4.3ZM13.9 5.2c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z"/></svg> Sign in with Apple</a>
       <a id="google-login" href="/api/auth/google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8.1Z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.8 14.2a6.6 6.6 0 0 1 0-4.3V7.1H2.1a11 11 0 0 0 0 9.9l3.7-2.8Z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4Z"/></svg> Sign in with Google</a>
+    </div>
     </div>
   </section>
 </body>

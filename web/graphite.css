@@ -850,25 +850,25 @@ html[data-theme] #fixed-model~.goal-performance-controls .ie-date-card .ie-dc-ar
 /* Club-colour win bar: away colour left, home colour right, widths = probabilities. Text on a colour is black or
    white (team-colors.js picks the one with 4.5:1 or more). */
 html[data-theme] .win-bar-wrap { margin:12px 0 6px; }
-html[data-theme] .win-bar-label { margin-bottom:6px; color:var(--muted); font-size:15px; font-weight:600; letter-spacing:.01em; }
+html[data-theme] .win-bar-label { margin-bottom:6px; color:var(--muted); font-size:16px; font-weight:600; letter-spacing:.01em; }
 html[data-theme] .win-bar { display:flex; height:30px; border-radius:8px; overflow:hidden; background:var(--soft); gap:2px; }
-html[data-theme] .win-bar>span { display:flex; align-items:center; min-width:0; padding:0 10px; overflow:hidden; white-space:nowrap; font-size:15px; font-weight:700; line-height:1; transition:width .9s cubic-bezier(.2,.85,.25,1); }
+html[data-theme] .win-bar>span { display:flex; align-items:center; min-width:0; padding:0 10px; overflow:hidden; white-space:nowrap; font-size:16px; font-weight:700; line-height:1; transition:width .9s cubic-bezier(.2,.85,.25,1); }
 html[data-theme] .win-bar>.win-bar-home { justify-content:flex-end; }
-html[data-theme] .win-bar-values { margin-top:6px; color:var(--muted); font-size:15px; }
+html[data-theme] .win-bar-values { margin-top:6px; color:var(--muted); font-size:16px; }
 html[data-theme] .live-probability .prediction-calls { display:flex; flex-wrap:wrap; gap:4px 14px; }
 html[data-theme] .result-line { color:var(--text); }
 
 /* Whole match card opens the game centre. */
 html[data-theme] .live-game.has-centre { cursor:pointer; }
 html[data-theme] .live-game.has-centre:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
-html[data-theme] .live-game.has-centre::after { content:"Game centre ›"; display:block; margin-top:10px; color:var(--accent); font-size:15px; font-weight:600; }
+html[data-theme] .live-game.has-centre::after { content:"Game centre ›"; display:block; margin-top:10px; color:var(--accent); font-size:16px; font-weight:600; }
 html[data-theme] .live-game.has-centre.centre-open::after { content:"Close game centre ‹"; }
 html[data-theme] .live-game .match-centre { border:0; margin:0; padding:0; }
 html[data-theme] .live-game .match-centre[open] { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); cursor:auto; }
 html[data-theme] .live-game .match-centre>summary.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
 /* One small status line under the date card. */
-html[data-theme] .live-status { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:10px 0 4px; color:var(--muted); font-size:15px; }
+html[data-theme] .live-status { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:10px 0 4px; color:var(--muted); font-size:16px; }
 html[data-theme] .live-status .live-beacon { padding:0; background:none; border:0; }
 html[data-theme] .live-status .module-inline-link { margin:0 0 0 auto; }
 html[data-theme] .live-status:empty { display:none; }
@@ -884,14 +884,14 @@ html[data-theme] .accuracy-body { display:grid; grid-template-columns:minmax(220
 html[data-theme] .accuracy-main .chart-number:not(.visually-hidden) { font-size:44px; }
 html[data-theme] .accuracy-main .ie-gauge { width:100%; max-width:260px; }
 html[data-theme] .accuracy-trend { min-width:0; }
-html[data-theme] .accuracy-trend-label { margin:0 0 6px; color:var(--muted); font-size:15px; }
+html[data-theme] .accuracy-trend-label { margin:0 0 6px; color:var(--muted); font-size:16px; }
 html[data-theme] .accuracy-trend .chart-plot svg { display:block; width:100%; height:190px; }
-html[data-theme] .accuracy-trend .chart-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:15px; }
+html[data-theme] .accuracy-trend .chart-labels { display:flex; justify-content:space-between; color:var(--muted); font-size:16px; }
 #reliability-card { display:block !important; }
 html[data-theme] .track-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:20px 48px; align-items:start; }
 html[data-theme] .track-right .chart-plot svg { display:block; width:100%; height:220px; }
 html[data-theme] .track-range { margin:0 0 10px; }
-html[data-theme] .chart-legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0 0; color:var(--muted); font-size:15px; }
+html[data-theme] .chart-legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0 0; color:var(--muted); font-size:16px; }
 html[data-theme] .chart-legend span { display:inline-flex; align-items:center; gap:6px; }
 html[data-theme] .chart-legend i { display:inline-block; width:18px; height:0; border-top:2px solid var(--accent); }
 html[data-theme] .chart-legend .lg-band i { height:10px; border:0; border-radius:2px; background:var(--accent-soft); }
@@ -908,7 +908,7 @@ html[data-theme] .prediction-ledger-wrap .empty-state { margin:8px 0 0; color:va
 html[data-theme] .history-stats { grid-template-columns:repeat(6,minmax(0,1fr)); }
 html[data-theme] .history-stats article { border-bottom:0; }
 html[data-theme] .history-stats article:last-child { border-right:0; }
-html[data-theme] .club-form-card .chart-heading .module-inline-link { margin:0; font-size:15px; }
+html[data-theme] .club-form-card .chart-heading .module-inline-link { margin:0; font-size:16px; }
 html[data-theme] .history-form { grid-template-columns:minmax(0,420px); }
 
 /* Season archive: render every day (content-visibility left offscreen days blank = the empty grey boxes). */
@@ -923,24 +923,24 @@ html[data-theme] #prediction-result .probability-bars { display:block; }
 
 /* Goal performance: tile row. */
 html[data-theme] .goal-rule-strip { margin-bottom:22px; }
-html[data-theme] .goal-rule-text { margin:12px 0 0; color:var(--muted); font-size:15px; }
+html[data-theme] .goal-rule-text { margin:12px 0 0; color:var(--muted); font-size:16px; }
 
 /* Dashboard */
 html[data-theme] .dash-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:22px; align-items:start; }
 html[data-theme] .dash-panel { margin:0 !important; }
 html[data-theme] .dash-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:6px; }
 html[data-theme] .dash-head h2 { margin:0; font-size:21px; }
-html[data-theme] .dash-head .module-inline-link { margin:0; font-size:15px; white-space:nowrap; }
+html[data-theme] .dash-head .module-inline-link { margin:0; font-size:16px; white-space:nowrap; }
 html[data-theme] .dash-picks { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px; }
 html[data-theme] .dash-pick { display:block; padding:14px 16px; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg); color:var(--text); text-decoration:none; transition:border-color .2s ease,transform .25s ease; }
 html[data-theme] .dash-pick:hover { border-color:var(--accent); transform:translateY(-1px); }
 html[data-theme] .dash-pick-head { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
 html[data-theme] .dash-pick-head strong { font-size:16px; line-height:1.3; }
-html[data-theme] .dash-when { flex:none; color:var(--muted); font-size:15px; }
+html[data-theme] .dash-when { flex:none; color:var(--muted); font-size:16px; }
 html[data-theme] .dash-when.live { color:var(--good); font-weight:600; }
 html[data-theme] .dash-pick .win-bar-wrap { margin:10px 0 4px; }
 html[data-theme] .dash-pick .win-bar-label { display:none; }
-html[data-theme] .dash-pick small { font-size:15px; font-weight:600; }
+html[data-theme] .dash-pick small { font-size:16px; font-weight:600; }
 html[data-theme] .dash-note { color:var(--muted); }
 html[data-theme] .dash-recent { display:grid; gap:4px; }
 html[data-theme] .dash-day { display:grid; grid-template-columns:96px minmax(0,1fr) 48px; grid-template-rows:auto auto; column-gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); color:var(--text); text-decoration:none; }
@@ -949,7 +949,7 @@ html[data-theme] .dash-day-date { font-weight:600; }
 html[data-theme] .dash-day-meter { height:8px; border-radius:999px; background:var(--soft); overflow:hidden; }
 html[data-theme] .dash-day-meter i { display:block; height:100%; border-radius:999px; background:var(--accent); }
 html[data-theme] .dash-day strong { text-align:right; }
-html[data-theme] .dash-day small { grid-column:2 / 4; color:var(--muted); font-size:15px; }
+html[data-theme] .dash-day small { grid-column:2 / 4; color:var(--muted); font-size:16px; }
 
 /* Account page */
 html[data-theme] .account-list { display:grid; gap:0; margin:0 0 18px; }
@@ -978,7 +978,7 @@ html[data-theme] .account-actions { display:flex; flex-wrap:wrap; gap:10px; }
   html[data-theme] .history-stats article,html[data-theme] .history-stats article:nth-child(3n) { border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
   html[data-theme] .history-stats article:nth-child(2n) { border-right:0; }
   html[data-theme] .history-stats article:nth-last-child(-n+2) { border-bottom:0; }
-  html[data-theme] .win-bar>span { padding:0 7px; font-size:14px; }
+  html[data-theme] .win-bar>span { padding:0 7px; font-size:16px; }
   html[data-theme] .dash-day { grid-template-columns:84px minmax(0,1fr) 44px; }
   html[data-theme] .account-list>div { grid-template-columns:minmax(0,1fr); gap:2px; }
 }
@@ -1034,7 +1034,7 @@ html[data-theme] .dash-cards { grid-template-columns:repeat(2,minmax(0,1fr)); ga
 html[data-theme] .dash-card { display:flex; flex-direction:column; gap:12px; padding:18px 20px; background:var(--surface); }
 html[data-theme] .dash-card[hidden] { display:none; }
 html[data-theme] .dash-card .dash-pick-head { align-items:center; }
-html[data-theme] .dash-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--muted); font-size:15px; font-weight:600; }
+html[data-theme] .dash-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--muted); font-size:16px; font-weight:600; }
 html[data-theme] .dash-chip.live { color:var(--bad); }
 html[data-theme] .dash-chip.live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--bad); }
 html[data-theme] .dash-chip.final { color:var(--good); }
@@ -1077,7 +1077,7 @@ html[data-theme] .ie-legend i { background:var(--accent2) !important; }
 html[data-theme] svg.ie-hist { display:block; width:100%; height:auto; max-height:300px; }
 html[data-theme] .ie-hist .hist-grid { stroke:var(--line); stroke-width:1; }
 html[data-theme] .ie-hist .hist-axis { fill:var(--muted); font-size:16px; }
-html[data-theme] .ie-hist .hist-count { fill:var(--muted); font-size:14px; }
+html[data-theme] .ie-hist .hist-count { fill:var(--muted); font-size:16px; }
 html[data-theme] .ie-hist .hist-value { fill:var(--text); font-size:16px; font-weight:700; }
 html[data-theme] .ie-hist .hist-bar { fill:var(--accent); }
 html[data-theme] .ie-hist .hist-said { stroke:var(--accent2); stroke-width:3; stroke-dasharray:6 4; }
@@ -1108,7 +1108,7 @@ html[data-theme] .acc-tab.is-on { background:var(--accent); border-color:var(--a
 html[data-theme] .acc-tab:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 html[data-theme] .ie-hist .hist-said { stroke-width:2; }
 /* Hockey guide page + dashboard link card */
-html[data-theme] .guide-panel { display:grid; gap:18px; max-width:920px; }
+html[data-theme] .guide-panel { display:grid; gap:18px; }
 html[data-theme] .guide-toc { display:flex; flex-wrap:wrap; gap:8px; }
 html[data-theme] .guide-toc a { padding:6px 14px; border:1px solid var(--line); border-radius:999px; color:var(--text); font-size:16px; text-decoration:none; background:var(--surface); }
 html[data-theme] .guide-toc a:hover { border-color:var(--accent); }
@@ -1169,3 +1169,172 @@ html[data-theme] .track-area .track-home { stroke:var(--text); stroke-width:2.5;
 html[data-theme] .chart-legend .lg-week i { border-top-width:4px !important; }
 html[data-theme] .chart-legend .lg-band i { background:var(--accent2) !important; opacity:.4; }
 html[data-theme] .accuracy-card>.chart-heading { margin-bottom:14px; }
+
+/* ---------- Polish (26 Dec 2026): front-end review fixes ---------- */
+html[data-theme] [hidden] { display:none !important; }
+
+/* Team letters on club colours (no league artwork). */
+html[data-theme] .team-letters, html[data-theme] .live-game .team-letters, html[data-theme] .live-games>.live-game .score-team .team-letters {
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; width:52px; height:36px; padding:0; border-radius:8px;
+  background:var(--club,var(--soft)); color:var(--club-text,var(--text)); font-size:16px; font-weight:700; line-height:1; letter-spacing:0; }
+
+/* Rectangle game sheets: schedule, archive and goal pages. */
+html[data-theme] .sheet-card { display:flex; flex-direction:column; gap:12px; min-width:0; padding:16px 18px; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg); color:var(--text); }
+html[data-theme] .sheet-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+html[data-theme] .sheet-when { color:var(--muted); font-size:16px; }
+html[data-theme] .sheet-teams { display:grid; gap:8px; }
+html[data-theme] .sheet-team { display:flex; align-items:center; gap:12px; min-width:0; font-size:17px; }
+html[data-theme] .sheet-name { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+html[data-theme] .sheet-note { color:var(--muted); font-size:16px; white-space:nowrap; }
+html[data-theme] .sheet-score { min-width:28px; text-align:right; font-size:22px; line-height:1.1; }
+html[data-theme] .sheet-team.is-winner .sheet-name, html[data-theme] .sheet-team.is-winner .sheet-score { font-weight:700; }
+html[data-theme] .sheet-team:not(.is-winner) .sheet-score { font-weight:500; }
+html[data-theme] .sheet-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 14px; margin:auto 0 0; padding-top:10px; border-top:1px solid var(--line); color:var(--muted); font-size:16px; }
+html[data-theme] .sheet-foot .module-inline-link { margin:0; }
+html[data-theme] .dash-chip.pick-correct { background:var(--good-soft); color:var(--good); }
+html[data-theme] .dash-chip.pick-missed { background:var(--bad-soft); color:var(--bad); }
+
+/* Goal cards: predicted and final score in two equal columns. */
+html[data-theme] #fixed-games.live-games { align-items:stretch; }
+html[data-theme] .goal-table { display:grid; gap:8px; }
+html[data-theme] .goal-row { display:grid; grid-template-columns:minmax(0,1fr) 84px 92px; align-items:center; gap:8px; }
+html[data-theme] .goal-row>strong { text-align:center; font-size:24px; line-height:1.2; }
+html[data-theme] .goal-titles { color:var(--muted); font-size:16px; }
+html[data-theme] .goal-titles span:not(:first-child) { text-align:center; }
+html[data-theme] .goal-team { display:flex; align-items:center; gap:12px; min-width:0; font-size:17px; font-weight:600; }
+html[data-theme] #fixed-games .goal-capture-missed { align-self:stretch; opacity:1; border-style:dashed; }
+html[data-theme] #fixed-games .goal-capture-missed .goal-row>strong { color:var(--muted); }
+
+/* Goal performance: donut + line graph, two equal boxes. */
+html[data-theme] .goal-charts { margin-bottom:22px; }
+html[data-theme] .goal-charts>h2 { margin:0 0 14px; font-size:22px; }
+html[data-theme] .goal-charts-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; align-items:stretch; }
+html[data-theme] .goal-chart-box { display:flex; flex-direction:column; align-items:stretch; min-width:0; min-height:440px; padding:20px; border:1px solid var(--line); border-radius:16px; background:var(--bg); }
+html[data-theme] .goal-chart-box h3 { margin:0 0 12px; text-align:center; font-size:19px; }
+html[data-theme] .goal-chart-words { margin:0 0 8px; text-align:center; font-size:17px; line-height:1.5; }
+html[data-theme] .goal-chart-axis { margin:4px 0 0; text-align:center; color:var(--muted); font-size:16px; }
+html[data-theme] .goal-charts-note { margin:16px 0 0; color:var(--muted); font-size:16px; line-height:1.6; }
+html[data-theme] .goal-donut-wrap { position:relative; width:min(270px,100%); aspect-ratio:1; margin:auto; }
+html[data-theme] .goal-donut-wrap svg { display:block; width:100%; height:100%; }
+html[data-theme] .goal-donut-wrap circle { fill:none; stroke-width:24; }
+html[data-theme] .donut-track { stroke:var(--line); }
+html[data-theme] .donut-value { stroke:var(--accent); }
+html[data-theme] .goal-donut-text { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+html[data-theme] .goal-donut-text strong { font-size:40px; line-height:1.1; }
+html[data-theme] .goal-donut-text span { color:var(--muted); font-size:17px; }
+html[data-theme] #goal-donut .goal-chart-words { margin:12px 0 0; }
+html[data-theme] .goal-line-svg { display:block; width:100%; height:auto; margin:auto 0 0; overflow:visible; }
+html[data-theme] .line-grid { stroke:var(--line); stroke-width:1; }
+html[data-theme] .line-axis { fill:var(--muted); font-size:16px; }
+html[data-theme] .line-path { fill:none; stroke:var(--accent); stroke-width:3.5; stroke-linejoin:round; stroke-linecap:round; }
+html[data-theme] .line-hit { fill:transparent; }
+html[data-theme] .line-dot { fill:var(--accent); stroke:var(--bg); stroke-width:2.5; }
+html[data-theme] .line-value { fill:var(--text); font-size:16px; font-weight:700; }
+html[data-theme] .line-point { cursor:pointer; outline:none; }
+html[data-theme] .line-point.is-picked .line-dot { r:9px; fill:var(--accent2); }
+html[data-theme] .line-point.is-picked .line-axis { fill:var(--text); font-weight:700; }
+html[data-theme] .line-point:focus-visible .line-hit { stroke:var(--accent); stroke-width:2; }
+@media (max-width:900px) { html[data-theme] .goal-charts-grid { grid-template-columns:minmax(0,1fr); } html[data-theme] .goal-chart-box { min-height:0; padding:16px; } html[data-theme] .goal-donut-wrap { margin:4px auto; } }
+
+/* The chosen date stays readable while the mouse is on it. */
+html[data-theme] #fixed-model~.goal-performance-controls .ie-date-card .ie-dc-day[aria-pressed="true"]:hover:not(:disabled),
+html[data-theme] .ie-date-card .ie-dc-day[aria-pressed="true"]:hover:not(:disabled) { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+html[data-theme] .ie-date-card .ie-dc-day[aria-pressed="true"]:hover * { color:var(--on-accent); }
+html[data-theme] .goal-center #fixed-model:empty, html[data-theme] #fixed-status:empty { display:none; }
+
+/* Header boxes stay on screen and close to their button. */
+@media (max-width:900px) { html[data-theme] .header-popover { position:fixed; top:calc(var(--header-height) + 6px); right:14px; left:auto; width:min(320px,calc(100vw - 28px)); } }
+html[data-theme] .bell-list { display:grid; gap:6px; margin:8px 0 12px; padding:0; list-style:none; }
+html[data-theme] .club-search { position:relative; }
+html[data-theme] .club-search:focus-within { outline:3px solid var(--accent); outline-offset:2px; }
+html[data-theme] .club-search input:focus-visible { outline:none; }
+html[data-theme] .club-search-note { position:absolute; top:calc(100% + 8px); left:0; right:0; z-index:30; margin:0; padding:10px 14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--text); font-size:16px; box-shadow:var(--shadow); }
+
+/* Phone menu: search on top, account and sign out below the pages. */
+html[data-theme] .sidebar-account { display:none; }
+@media (max-width:900px) {
+  html[data-theme] .sidebar .club-search { display:flex; flex:none; width:auto; margin:4px 12px 10px; }
+  html[data-theme] .sidebar .club-search-note { position:static; flex:1 0 100%; margin-bottom:8px; box-shadow:none; }
+  html[data-theme] .sidebar .club-search:has(.club-search-note:not([hidden])) { flex-wrap:wrap; }
+  html[data-theme] .sidebar .club-search input { flex:1 1 0; width:0; }
+  html[data-theme] .sidebar-account { display:grid; gap:4px; padding:0 12px 12px; }
+  html[data-theme] .sidebar-account a, html[data-theme] .sidebar-account button { display:flex; align-items:center; min-height:46px; padding:0 14px; border:0; border-radius:var(--radius); background:transparent; color:var(--text); font:500 16px/1.3 var(--font); text-align:left; text-decoration:none; cursor:pointer; }
+  html[data-theme] .sidebar-account a:hover, html[data-theme] .sidebar-account button:hover { background:var(--soft); }
+}
+
+/* Season archive scrolls with the page. */
+html[data-theme] .archive-season-games { max-height:none; overflow:visible; padding-right:0; }
+html[data-theme] .archive-more { display:block; margin:20px auto 0; }
+
+/* An open game centre uses the full row. */
+html[data-theme] .live-games>.live-game.centre-open { grid-column:1 / -1; }
+
+html[data-theme] .perf-strip small { overflow:visible; white-space:normal; line-height:1.35; }
+html[data-theme] .dash-filters { row-gap:8px; }
+html[data-theme] .win-bar-wrap .win-bar { width:100%; }
+html[data-theme] #match-lab .win-bar-wrap { width:100%; }
+html[data-theme] .chart-legend .lg-home i { border-top-style:dotted !important; border-top-color:var(--text) !important; }
+html[data-theme] .track-area .track-home { stroke-dasharray:2 6; stroke-linecap:round; }
+
+/* Dropdowns look the same everywhere. */
+html[data-theme] .team-picker select, html[data-theme] .history-form select { min-height:52px; width:100%; padding:0 44px 0 16px; border:1px solid var(--line); border-radius:8px; -webkit-appearance:none; appearance:none; color:var(--text); font-size:16px;
+  background-color:var(--surface); background-image:linear-gradient(45deg,transparent 50%,var(--text) 50%),linear-gradient(135deg,var(--text) 50%,transparent 50%); background-size:7px 7px; background-position:right 24px center,right 17px center; background-repeat:no-repeat; }
+
+/* Standings: the columns line up from one table to the next. */
+@media (min-width:901px) { html[data-theme] .standings-table { table-layout:fixed; width:100%; } html[data-theme] .standings-table th:first-child, html[data-theme] .standings-table td:first-child { width:26%; } }
+
+/* Hockey guide: uses the full width, sections in two columns. */
+html[data-theme] .guide-panel { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
+html[data-theme] .guide-toc, html[data-theme] #guide-iceedge { grid-column:1 / -1; }
+html[data-theme] #guide-iceedge .guide-terms { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 32px; }
+@media (max-width:1100px) { html[data-theme] .guide-panel, html[data-theme] #guide-iceedge .guide-terms { grid-template-columns:minmax(0,1fr); } }
+
+/* Account and password pages. */
+html[data-theme] .account-panel { max-width:760px; }
+html[data-theme] .account-list>div { align-items:baseline; }
+html[data-theme] .account-actions button { width:auto; min-width:140px; justify-content:center; }
+html[data-theme] body.reset-page { display:grid; place-items:center; min-height:100svh; }
+html[data-theme] .reset-page .auth-card { width:min(460px,100%); min-height:0; margin:0; padding:32px; border:1px solid var(--line); border-radius:16px; background:var(--surface); box-shadow:var(--shadow); }
+html[data-theme] .reset-page .auth-card h1 { margin:0 0 10px; font-size:26px; text-align:center; }
+html[data-theme] .reset-page .auth-card>p { margin:0 0 16px; text-align:center; font-size:16px; }
+html[data-theme] .reset-page .reset-brand { display:flex; align-items:center; justify-content:center; gap:10px; font-size:20px; }
+html[data-theme] .reset-page form { display:grid; gap:14px; margin:0 0 16px; }
+html[data-theme] .reset-page a { color:var(--accent); font-weight:600; }
+
+/* Goal prediction record: always fits, with labelled scores on small screens. */
+html[data-theme] .goal-center .prediction-ledger table { min-width:0; width:100%; }
+html[data-theme] .goal-center .prediction-ledger td small { white-space:normal; }
+html[data-theme] .goal-center .ie-date-card { margin-top:0; }
+html[data-theme] .goal-center .goal-performance-controls { margin-top:0; }
+@media (max-width:900px) {
+  html[data-theme] .goal-center .prediction-ledger table, html[data-theme] .goal-center .prediction-ledger tbody { display:block; }
+  html[data-theme] .goal-center .prediction-ledger thead { display:none; }
+  html[data-theme] .goal-center .prediction-ledger tr { display:grid; grid-template-columns:1fr 1fr; gap:8px 14px; padding:14px 0; border-bottom:1px solid var(--line); }
+  html[data-theme] .goal-center .prediction-ledger td { display:block; min-width:0; padding:0; border:0; }
+  html[data-theme] .goal-center .prediction-ledger td:first-child, html[data-theme] .goal-center .prediction-ledger td[colspan] { grid-column:1 / -1; }
+  html[data-theme] .goal-center .prediction-ledger td[data-label]::before { content:attr(data-label); display:block; color:var(--muted); font-size:16px; }
+  html[data-theme] .goal-center .prediction-ledger td.ledger-result { grid-column:1 / -1; justify-self:start; padding:4px 12px; }
+}
+
+/* Second pass after screenshots. */
+html[data-theme] #fixed-games .team-letters, html[data-theme] .goal-team .team-letters { width:52px; height:36px; }
+html[data-theme] .gameboard-card, html[data-theme] .live-center { padding-top:22px; }
+html[data-theme] .schedule-form, html[data-theme] .live-center>.ie-date-card { margin-top:0; }
+html[data-theme] .schedule-form .ie-date-card { margin-top:0; }
+html[data-theme] #guide-nhl, html[data-theme] #guide-rules, html[data-theme] #guide-points { grid-column:1 / -1; }
+html[data-theme] .account-panel { max-width:none; }
+html[data-theme] .reset-page .auth-message:empty { display:none; }
+html[data-theme] .reset-page .auth-card>p:last-child { margin-bottom:0; }
+html[data-theme] .standings-table td, html[data-theme] .standings-table th { padding-left:8px; padding-right:8px; white-space:nowrap; }
+html[data-theme] .standings-table tr.standings-selected td { background:var(--accent-soft); }
+@media (min-width:901px) { html[data-theme] .standings-table { font-variant-numeric:tabular-nums; } html[data-theme] .standings-table th:first-child, html[data-theme] .standings-table td:first-child { width:25%; } }
+@media (max-width:640px) {
+  html[data-theme] .goal-center.panel, html[data-theme] .live-center.panel { padding:12px; }
+  html[data-theme] .goal-row { grid-template-columns:minmax(0,1fr) 72px 48px; gap:6px; }
+  html[data-theme] .sheet-card { padding:14px; }
+  html[data-theme] #fixed-games .goal-team .team-letters { flex-basis:8px; width:8px; min-width:0; height:30px; border-radius:3px; clip-path:none; font-size:0; }
+  html[data-theme] .goal-team { gap:10px; font-size:16px; }
+  html[data-theme] .goal-titles .goal-long { display:none; }
+}
+html[data-theme] .archive-day-head>span { padding:4px 12px; }
+@media (max-width:640px) { html[data-theme] .dash-filters { flex-wrap:nowrap; gap:6px; width:100%; } html[data-theme] .dash-filter { flex:1 1 auto; padding:6px 7px; white-space:nowrap; } html[data-theme] .dash-filter b { margin-left:2px; } }

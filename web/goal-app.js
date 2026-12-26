@@ -34,12 +34,8 @@
   }
   function badge(id, name) {
     const fallback = () => make('span', sport === 'nhl' && id ? id : name.split(' ').map(word => word[0]).slice(0, 3).join(''), 'team-shield badge-fallback');
-    if (!id) return fallback();
-    const image = make('img', undefined, 'team-shield');
-    image.src = `/logos/${encodeURIComponent(id)}.svg`;  // NHL-only since 2026-12-16
-    image.alt = name; image.loading = 'lazy';
-    image.addEventListener('error', () => image.replaceWith(fallback()), {once: true});
-    return image;
+    const colors = window.IceTeamColors;
+    return id && colors && colors.badge ? colors.badge(id, name) : fallback();  // letters, never club logos
   }
   function team(game, side, compact = false) {
     const item = make('div', undefined, compact ? 'goal-ledger-team' : 'score-team ' + side);
