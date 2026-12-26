@@ -49,6 +49,7 @@ PAGE_ROUTES = {
     '/performance': ('performance', 'Performance', 'Prediction performance', f'Performance since {auth.PERFORMANCE_START_DATE}, when the model changed.'),
     '/archive': ('archive', 'Season Archive', 'Season archive', 'Every played game, score and result, newest first.'),
     '/teams': ('teams', 'Team Records', 'Team records', 'Standings, recent form and previous game results.'),
+    '/guide': ('guide', 'Hockey Guide', 'Hockey guide', 'The NHL, its rules and how to read IceEdge, in two minutes.'),
     '/account': ('account', 'Account', 'Account', 'Your sign-in details.'),
 }
 
