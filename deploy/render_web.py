@@ -25,6 +25,7 @@ sys.path.insert(0, str(PROJECT))
 
 import auth  # noqa: E402
 import db_backend  # noqa: E402
+import page_render  # noqa: E402
 import web_snapshots  # noqa: E402
 from web_common import (PAGE_ROUTES, AccountServerMixin, CommonHandler, WSGIAdapter,  # noqa: E402
                         hosted_options, wsgi_application)
@@ -151,6 +152,20 @@ class SlimHandler(CommonHandler):
             body = rewrite(body, captured_at)
         self._send_bytes(status, body, content_type)
 
+    def _fixed_goals(self):
+        """Whether the fixed goal model is active, as last published by the full app (its file is not on this server)."""
+        try:
+            hit = self._snapshot(web_snapshots.key_for('/goal-prediction'))
+        except Exception as exc:  # database hiccup: the page itself still opens
+            logging.getLogger(__name__).warning('Goal page check skipped: %s', type(exc).__name__)
+            hit = None
+        return hit is None or hit[0] != 200 or b'/fixed-goals.js' in hit[2]
+
+    def _send_page(self, path):
+        fixed = path in ('/goal-prediction', '/goal-performance') and self._fixed_goals()
+        self._send_bytes(200, page_render.render_page(path, fixed_goals=fixed).encode('utf-8'),
+                         'text/html; charset=utf-8')
+
     def _status(self):
         hit = self._snapshot('GET /api/status')
         return json.loads(hit[2]) if hit and hit[0] == 200 else {}
@@ -211,7 +226,7 @@ class SlimHandler(CommonHandler):
             if sport != 'nhl' or competition not in (None, 'nhl', 'auto'):
                 self._redirect('/' if sport != 'nhl' else path)
                 return True
-            self._send_snapshot(web_snapshots.key_for(path))
+            self._send_page(path)
             return True
         api = {'/api/backtest', '/api/goals', '/api/model-info', '/api/status', '/api/schedule', '/api/live',
                '/api/estimates', '/api/predictions', '/api/archive', '/api/history', '/api/nhl/standings',

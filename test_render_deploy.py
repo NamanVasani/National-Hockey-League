@@ -86,6 +86,7 @@ def check_postgres_store_and_slim_server(url):
     os.environ['DATABASE_URL'] = url
     import db_backend
     import web_snapshots
+    import page_render
     import render_web
     with db_backend.postgres_connection() as connection:
         connection.raw.execute('DROP TABLE IF EXISTS web_snapshots, web_snapshot_runs')
@@ -119,7 +120,7 @@ def check_postgres_store_and_slim_server(url):
     cookie = next(value.split(';')[0] for name, value in signup['headers']
                   if name == 'Set-Cookie' and value.startswith('ie_session='))
     page = _request(application, '/', cookie=cookie)
-    assert page['status'].startswith('200') and page['body'] == b'<html>dashboard</html>', page
+    assert page['status'].startswith('200') and page['body'] == page_render.render_page('/').encode(), page['status']
     assert dict(page['headers'])['Content-Security-Policy'].startswith("default-src 'self'")
     payload = json.loads(_request(application, f'/api/live?date={today}', cookie=cookie)['body'])
     assert payload['polled_at'] != 'old' and payload['data_age_seconds'] >= 0

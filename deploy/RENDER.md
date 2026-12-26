@@ -4,7 +4,7 @@ How it works, in one line each:
 
 - **Supabase (free Postgres, 500 MB)** keeps accounts, saved picks, and a ready-made copy of every page and answer.
 - **GitHub Actions (free for public repos)** does the heavy work every 30 minutes and once a day: saves picks 5 hours
-  before each game, reads final scores, marks right/wrong, retrains, and refreshes the ready-made pages in Supabase.
+  before each game, reads final scores, marks right/wrong, retrains, and refreshes the ready-made answers in Supabase.
 - **Render (free web service, 512 MB)** runs a small web server: sign-in, sign-up and pages. It loads no models.
 - **Hugging Face (free private dataset)** keeps the model and pipeline files between Actions runs.
 
@@ -70,7 +70,7 @@ Then **Actions → NHL pipeline → Run workflow → mode `daily`** once. It fil
 
 | Job | Where | When |
 |---|---|---|
-| Sign-in, pages, JSON | Render (`deploy/render_web.py`) | on every visit |
+| Sign-in, pages, JSON | Render (`deploy/render_web.py`) | on every visit; page design (`web/`, `page_render.py`) updates with each deploy |
 | 5-hour picks, lineups, finals, right/wrong, learning | Actions (`deploy/actions_job.py cycle`) | every 30 min |
 | Goal-model training + full page refresh | Actions (`deploy/actions_job.py daily`) | 10:15 UTC daily |
 | Model and pipeline files | Hugging Face private dataset (`deploy/actions_state.py`) | saved after every run |
