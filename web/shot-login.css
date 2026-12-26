@@ -91,3 +91,5 @@ body.card-open .shot-canvas{cursor:default}
   .auth-divider{margin:10px 0}
 }
 .auth-row.is-signup #forgot-link,.auth-row.is-signup #forgot-note{display:none}
+.auth-row:has(#forgot-note:not([hidden])){flex-direction:column;align-items:flex-start;gap:6px}
+.auth-row:has(#forgot-note:not([hidden])) .forgot-note{text-align:left}
