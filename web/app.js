@@ -698,7 +698,7 @@ async function loadPredictionScore(gameDate, request, scores) {
   if (request !== liveRequest) return;
   const days = localScoreDays(payload);
   renderAccuracyChart(days, payload.reliability?.overall?.home_baseline);
-  renderAccuracyBars(days, payload.reliability?.overall?.home_baseline);
+  renderAccuracyBars(days);
   // Day score box and the 4-number strip removed from Performance (owner request, 26 Dec 2026).
   renderReliability(payload.reliability);
 }
@@ -1243,6 +1243,7 @@ function renderReliability(reliability) {
     svgPart(svg, 'polygon', {points: band.join(' '), class: 'track-band'}, 'Likely range');
     const top = weeks.map((w, i) => `${x(i)},${y(w.accuracy)}`);
     svgPart(svg, 'polygon', {points: [`${x(0)},${y(lo)}`, ...top, `${x(weeks.length - 1)},${y(lo)}`].join(' '), class: 'track-fill'});
+    svgPart(svg, 'polygon', {points: band.join(' '), class: 'track-band-edge'});
     svgPart(svg, 'polyline', {points: top.join(' '), class: 'track-line'});
   }
   svgPart(svg, 'line', {x1: L, x2: W - R, y1: y(overall.expected), y2: y(overall.expected), class: 'track-expected'}, `Expected: ${percent(overall.expected)}`);
@@ -1259,81 +1260,98 @@ function renderReliability(reliability) {
     }
   });
   const legend = node('p', 'chart-legend');
-  for (const [cls, text] of [['lg-week', 'Weekly accuracy'], ['lg-band', 'Likely range'], ['lg-expected', `Expected ${percent(overall.expected)}`], ['lg-home', `Always home ${percent(overall.home_baseline)}`]]) {
+  for (const [cls, text] of [['lg-week', 'Right each week'], ['lg-band', 'Normal ups and downs'], ['lg-expected', `Expected ${percent(overall.expected)}`], ['lg-home', `Always home ${percent(overall.home_baseline)}`]]) {
     const item = node('span', cls); item.append(node('i'), document.createTextNode(text)); legend.append(item);
   }
+  const defs = svgNode('defs'), fade = svgNode('linearGradient', {id: 'track-fade', x1: 0, y1: 0, x2: 0, y2: 1});
+  fade.append(svgNode('stop', {offset: '0%', class: 'fade-top'}), svgNode('stop', {offset: '100%', class: 'fade-end'}));
+  defs.append(fade); svg.prepend(defs);
+  const of100 = (rate) => Math.round(rate * 100);
+  const state = overall.expected < overall.low ? 'Better than expected.' : overall.expected > overall.high ? 'Not right now.' : 'Yes.';
+  const answer = node('p', 'track-answer');
+  answer.append(node('strong', '', state), ` About ${of100(overall.accuracy)} of every 100 winner picks are right this season. We expected about ${of100(overall.expected)}. Always picking the home team gets about ${of100(overall.home_baseline)}.`);
   const plot = node('div', 'chart-plot track-plot');
   plot.append(svg);
-  card.replaceChildren(node('div', 'chart-heading', ''), plot, legend);
+  card.replaceChildren(node('div', 'chart-heading', ''), answer, plot, legend);
   card.firstChild.append(node('h3', '', 'Is the model on track?'));
 }
 
 
 let accuracyBarsMode = 'week';
 let accuracyBarsData = null;
-function renderAccuracyBars(days, homeBaseline) {
-  // Owner request 26 Dec 2026: accuracy over time, Day / Week / Month buttons above, no % signs on bars.
+function renderAccuracyBars(days) {
+  // Owner request 26 Dec 2026: must make sense to anyone. One bar = one day/week/month; right + wrong picks, real counts.
   const host = $('#accuracy-chart');
   if (!host) return;
-  if (days) accuracyBarsData = {days, homeBaseline};
+  if (days) accuracyBarsData = days;
   if (!accuracyBarsData) return;
+  const mode = accuracyBarsMode;
   const label = host.parentElement && host.parentElement.querySelector('.accuracy-trend-label');
-  if (label) label.textContent = 'Picks right over time';
-  const scored = accuracyBarsData.days.filter((d) => d.success_points + d.failure_points > 0)
-    .sort((a, b) => a.date.localeCompare(b.date));
+  if (label) label.textContent = 'Right and wrong winner picks';
   const groups = new Map();
   const keyOf = (date) => {
-    if (accuracyBarsMode === 'day') return date;
-    if (accuracyBarsMode === 'month') return date.slice(0, 7);
-    const d = new Date(`${date}T12:00:00Z`); const back = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - back);
+    if (mode === 'day') return date;
+    if (mode === 'month') return date.slice(0, 7);
+    const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
     return d.toISOString().slice(0, 10);
   };
+  const scored = accuracyBarsData.filter((d) => d.success_points + d.failure_points > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
   for (const d of scored) {
-    const k = keyOf(d.date); const g = groups.get(k) || {key: k, right: 0, total: 0};
-    g.right += d.success_points; g.total += d.success_points + d.failure_points; groups.set(k, g);
+    const k = keyOf(d.date), g = groups.get(k) || {key: k, right: 0, wrong: 0};
+    g.right += d.success_points; g.wrong += d.failure_points; groups.set(k, g);
   }
-  const limit = {day: 14, week: 8, month: 12}[accuracyBarsMode];
-  const bars = [...groups.values()].slice(-limit);
-  const dayName = (iso, opts) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IN', {timeZone: 'UTC', ...opts});
-  const name = (g) => accuracyBarsMode === 'month' ? dayName(`${g.key}-01`, {month: 'short'})
-    : dayName(g.key, {day: 'numeric', month: 'short'});
-  const long = (g) => accuracyBarsMode === 'month' ? dayName(`${g.key}-01`, {month: 'long', year: 'numeric'})
-    : accuracyBarsMode === 'week' ? `Week of ${dayName(g.key, {day: 'numeric', month: 'short'})}` : dayName(g.key, {weekday: 'short', day: 'numeric', month: 'short'});
+  const bars = [...groups.values()].slice(-{day: 14, week: 8, month: 12}[mode]);
+  const show = (iso, opts) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-IN', {timeZone: 'UTC', ...opts});
+  const name = (g) => mode === 'month' ? show(`${g.key}-01`, {month: 'short'}) : show(g.key, {day: 'numeric', month: 'short'});
+  const long = (g) => mode === 'month' ? show(`${g.key}-01`, {month: 'long', year: 'numeric'})
+    : mode === 'week' ? `Week of ${name(g)}` : show(g.key, {weekday: 'short', day: 'numeric', month: 'short'});
+  const words = (g) => `${long(g)}: ${g.right} right, ${g.wrong} wrong`;
   const tabs = node('div', 'acc-tabs');
-  tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show accuracy by');
-  for (const [mode, text] of [['day', 'Day'], ['week', 'Week'], ['month', 'Month']]) {
-    const btn = node('button', 'acc-tab' + (mode === accuracyBarsMode ? ' is-on' : ''), text);
-    btn.type = 'button'; btn.setAttribute('aria-pressed', String(mode === accuracyBarsMode));
-    btn.addEventListener('click', () => { accuracyBarsMode = mode; renderAccuracyBars(); });
+  tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Show picks by');
+  for (const [value, text] of [['day', 'Day'], ['week', 'Week'], ['month', 'Month']]) {
+    const btn = node('button', 'acc-tab' + (value === mode ? ' is-on' : ''), text);
+    btn.type = 'button'; btn.setAttribute('aria-pressed', String(value === mode));
+    btn.addEventListener('click', () => { accuracyBarsMode = value; renderAccuracyBars(); host.querySelector('.acc-tab.is-on')?.focus(); });
     tabs.append(btn);
   }
-  if (!bars.length) { host.replaceChildren(tabs, node('p', 'empty-state', 'Bars appear after picks are settled.')); return; }
-  const W = Math.max(300, Math.round(host.clientWidth || 480)), H = 280, L = 40, R = 8, T = 30, B = 34;
-  const y = (p) => T + (1 - Math.min(Math.max(p, 0), 1)) * (H - T - B);
-  const svg = svgNode('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', class: 'ie-hist',
-    'aria-label': bars.map((g) => `${long(g)}: ${g.right} of ${g.total} right`).join('; ')});
-  const add = (tag, attrs, text, title) => { const el = svgNode(tag, attrs); if (text != null) el.textContent = text; if (title) { const t = svgNode('title'); t.textContent = title; el.append(t); } svg.append(el); return el; };
-  for (const p of [0, 0.25, 0.5, 0.75, 1]) {
-    add('line', {x1: L, x2: W - R, y1: y(p), y2: y(p), class: 'hist-grid'});
-    add('text', {x: L - 8, y: y(p) + 5, 'text-anchor': 'end', class: 'hist-axis'}, String(Math.round(p * 100)));
-  }
-  const home = accuracyBarsData.homeBaseline;
-  if (typeof home === 'number') add('line', {x1: L, x2: W - R, y1: y(home), y2: y(home), class: 'hist-said'}, null, `Always pick home: ${Math.round(home * 100)} out of 100`);
-  const slot = (W - L - R) / bars.length, bw = Math.min(48, slot * 0.64);
-  const labelEvery = Math.max(1, Math.ceil(64 / slot));
+  if (!bars.length) { host.replaceChildren(tabs, node('p', 'empty-state', 'Bars appear after the first games finish.')); return; }
+  const right = bars.reduce((sum, g) => sum + g.right, 0), all = right + bars.reduce((sum, g) => sum + g.wrong, 0);
+  const period = mode === 'month' ? 'This season' : bars.length === 1 ? `Last ${mode === 'day' ? 'game day' : 'week'}`
+    : `Last ${bars.length} ${mode === 'day' ? 'game days' : 'weeks'}`;
+  const summary = node('p', 'acc-summary');
+  summary.append(`${period}: `, node('strong', '', `${right} of ${all}`), ' winner picks were right.');
+  const W = Math.max(280, Math.round(host.clientWidth || 480)), H = 250, L = 4, R = 4, T = 10, B = 30;
+  const most = Math.max(...bars.map((g) => g.right + g.wrong)), scale = (H - T - B) / most, base = H - B;
+  const svg = svgNode('svg', {viewBox: `0 0 ${W} ${H}`, role: 'group', class: 'ie-picks', 'aria-label': 'Right and wrong winner picks'});
+  const put = (parent, tag, attrs, text) => { const el = svgNode(tag, attrs); if (text != null) el.textContent = text; parent.append(el); return el; };
+  put(svg, 'line', {x1: L, x2: W - R, y1: base, y2: base, class: 'picks-base'});
+  const slot = (W - L - R) / bars.length, bw = Math.min(64, slot * 0.74), last = bars.length - 1;
+  const every = Math.max(1, Math.ceil(62 / slot));
+  const detail = node('p', 'acc-detail');
+  detail.setAttribute('aria-live', 'polite');
+  const groupsOnScreen = [];
+  const pick = (index) => { detail.textContent = words(bars[index]); groupsOnScreen.forEach((el, i) => el.classList.toggle('is-picked', i === index)); };
   bars.forEach((g, i) => {
-    const cx = L + slot * (i + 0.5), rate = g.right / g.total;
-    add('rect', {x: cx - bw / 2, y: y(rate), width: bw, height: Math.max(2, y(0) - y(rate)), rx: 5, class: 'hist-bar'}, null, `${long(g)}: ${g.right} of ${g.total} right`);
-    if (slot >= 30) add('text', {x: cx, y: y(rate) - 8, 'text-anchor': 'middle', class: 'hist-value'}, String(Math.round(rate * 100)));
-    const lastI = bars.length - 1;
-    if (i === lastI || (i % labelEvery === 0 && lastI - i >= labelEvery)) add('text', {x: cx, y: H - 8, 'text-anchor': 'middle', class: 'hist-count'}, name(g));
+    const cx = L + slot * (i + 0.5), rh = g.right * scale, wh = g.wrong * scale;
+    const bar = put(svg, 'g', {class: 'picks-bar', role: 'button', tabindex: '0', 'aria-label': words(g)});
+    put(bar, 'rect', {x: cx - slot / 2, y: 0, width: slot, height: H, class: 'picks-hit'});
+    if (g.right) put(bar, 'rect', {x: cx - bw / 2, y: base - rh, width: bw, height: rh, class: 'picks-right'});
+    if (g.wrong) put(bar, 'rect', {x: cx - bw / 2, y: base - rh - wh, width: bw, height: Math.max(1, wh - (g.right ? 2 : 0)), class: 'picks-wrong'});
+    if (bw >= 24 && rh >= 22) put(bar, 'text', {x: cx, y: base - rh / 2 + 6, 'text-anchor': 'middle', class: 'picks-count'}, String(g.right));
+    if (bw >= 24 && wh >= 22) put(bar, 'text', {x: cx, y: base - rh - wh / 2 + 5, 'text-anchor': 'middle', class: 'picks-count'}, String(g.wrong));
+    if (i === last || (i % every === 0 && last - i >= every)) {
+      put(bar, 'text', {x: i === last && every > 1 ? W - R : i === 0 && every > 1 ? L : cx, y: H - 7,
+        'text-anchor': i === last && every > 1 ? 'end' : i === 0 && every > 1 ? 'start' : 'middle', class: 'picks-date'}, name(g));
+    }
+    for (const event of ['click', 'pointerenter', 'focus']) bar.addEventListener(event, () => pick(i));
+    bar.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pick(i); } });
+    groupsOnScreen.push(bar);
   });
-  const legend = node('p', 'chart-legend');
-  for (const [cls, text] of [['lg-bar', 'Picks right (out of 100)'], ['lg-expected', 'Always pick home']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
-  host.replaceChildren(tabs, svg, legend);
-}
-function binName(bin) {
-  return `${Math.round(bin.from * 100)}${bin.to >= 1 ? '%+' : '–' + Math.round(bin.to * 100) + '%'}`;
+  pick(last);
+  const legend = node('p', 'chart-legend picks-legend');
+  for (const [cls, text] of [['lg-right', 'Right'], ['lg-wrong', 'Wrong']]) { const it = node('span', cls); it.append(node('i'), document.createTextNode(text)); legend.append(it); }
+  host.replaceChildren(tabs, summary, legend, svg, detail);
 }
 
 function renderAccuracyChart(days, homeBaseline) {
